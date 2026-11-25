@@ -1,0 +1,151 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/models/category_model.dart';
+import '../../data/models/equalizer_state.dart';
+import '../../data/models/radio_station.dart';
+import '../../data/repositories/radio_repository.dart';
+import '../../services/audio/equalizer_service.dart';
+import '../../services/audio/radio_audio_handler.dart';
+import '../../services/audio/radio_player_service.dart';
+import '../../services/network/connectivity_service.dart';
+import '../../services/storage/brand_config_service.dart';
+import '../../services/storage/favorites_service.dart';
+import '../../services/storage/settings_service.dart';
+
+// Brand & Reseller dynamic config provider
+final brandConfigProvider = ChangeNotifierProvider<BrandConfigService>((ref) {
+  return BrandConfigService.instance;
+});
+
+// Service providers overridden at runtime in main.dart
+final audioHandlerProvider = Provider<RadioAudioHandler>((ref) {
+  throw UnimplementedError('AudioHandler must be initialized');
+});
+
+final favoritesServiceProvider = Provider<FavoritesService>((ref) {
+  throw UnimplementedError('FavoritesService must be initialized');
+});
+
+final settingsServiceProvider = Provider<SettingsService>((ref) {
+  throw UnimplementedError('SettingsService must be initialized');
+});
+
+final connectivityServiceProvider = Provider<ConnectivityService>((ref) {
+  final service = ConnectivityService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final isConnectedProvider = StreamProvider<bool>((ref) {
+  final service = ref.watch(connectivityServiceProvider);
+  return service.onConnectivityChanged;
+});
+
+// Repository provider
+final radioRepositoryProvider = Provider<RadioRepository>((ref) {
+  return RadioRepository();
+});
+
+// Stations list providers
+final allStationsProvider = FutureProvider<List<RadioStation>>((ref) async {
+  final repo = ref.watch(radioRepositoryProvider);
+  final stations = await repo.getAllStations();
+  ref.read(radioPlayerServiceProvider).setStationList(stations);
+  return stations;
+});
+
+final featuredStationsProvider = FutureProvider<List<RadioStation>>((ref) async {
+  final repo = ref.watch(radioRepositoryProvider);
+  return repo.getFeaturedStations();
+});
+
+// Category & Filter Providers
+final categoriesProvider = FutureProvider<List<StationCategory>>((ref) async {
+  final repo = ref.watch(radioRepositoryProvider);
+  return repo.getCategories();
+});
+
+final selectedCategoryProvider = StateProvider<String>((ref) => 'all');
+final searchQueryProvider = StateProvider<String>((ref) => '');
+
+final filteredStationsProvider = Provider<AsyncValue<List<RadioStation>>>((ref) {
+  final stationsAsync = ref.watch(allStationsProvider);
+  final selectedCategory = ref.watch(selectedCategoryProvider);
+  final query = ref.watch(searchQueryProvider).trim().toLowerCase();
+
+  return stationsAsync.whenData((stations) {
+    return stations.where((station) {
+      final matchesCategory =
+          selectedCategory == 'all' || station.category == selectedCategory;
+      final matchesQuery = query.isEmpty ||
+          station.name.toLowerCase().contains(query) ||
+          station.tamilName.toLowerCase().contains(query) ||
+          station.description.toLowerCase().contains(query) ||
+          station.location.toLowerCase().contains(query);
+      return matchesCategory && matchesQuery;
+    }).toList();
+  });
+});
+
+// Player Service Provider
+final radioPlayerServiceProvider =
+    ChangeNotifierProvider<RadioPlayerService>((ref) {
+  final handler = ref.watch(audioHandlerProvider);
+  final favService = ref.watch(favoritesServiceProvider);
+  return RadioPlayerService(
+    audioHandler: handler,
+    favoritesService: favService,
+  );
+});
+
+// State for Favorites
+class FavoritesNotifier extends StateNotifier<List<String>> {
+  final FavoritesService _service;
+
+  FavoritesNotifier(this._service) : super(_service.getFavoriteIds());
+
+  Future<void> toggle(String id) async {
+    await _service.toggleFavorite(id);
+    state = _service.getFavoriteIds();
+  }
+}
+
+final favoriteIdsProvider =
+    StateNotifierProvider<FavoritesNotifier, List<String>>((ref) {
+  final service = ref.watch(favoritesServiceProvider);
+  return FavoritesNotifier(service);
+});
+
+final favoriteStationsProvider = Provider<AsyncValue<List<RadioStation>>>((ref) {
+  final stationsAsync = ref.watch(allStationsProvider);
+  final favIds = ref.watch(favoriteIdsProvider);
+
+  return stationsAsync.whenData((stations) {
+    return stations.where((s) => favIds.contains(s.id)).toList();
+  });
+});
+
+final recentlyPlayedStationsProvider =
+    Provider<AsyncValue<List<RadioStation>>>((ref) {
+  final stationsAsync = ref.watch(allStationsProvider);
+  final service = ref.watch(favoritesServiceProvider);
+  final recentIds = service.getRecentlyPlayedIds();
+
+  return stationsAsync.whenData((stations) {
+    final map = {for (var s in stations) s.id: s};
+    final List<RadioStation> list = [];
+    for (var id in recentIds) {
+      final station = map[id];
+      if (station != null) {
+        list.add(station);
+      }
+    }
+    return list;
+  });
+});
+
+// Equalizer Provider
+final equalizerProvider =
+    StateNotifierProvider<EqualizerNotifier, EqualizerState>((ref) {
+  final audioHandler = ref.watch(audioHandlerProvider);
+  return EqualizerNotifier(audioHandler: audioHandler);
+});

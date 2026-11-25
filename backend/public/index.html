@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Isai Paravai FM • Reseller Command Center & MySQL Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-midnight: #18002F;
+      --bg-darker: #100020;
+      --card-bg: #22053D;
+      --card-border: #4B087A;
+      --card-hover: #2E0B52;
+      --magenta: #E6007E;
+      --orange: #FF5A24;
+      --gold: #FFD21F;
+      --text-primary: #FFFFFF;
+      --text-secondary: #D8CBEB;
+      --text-muted: #9580B2;
+      --live-green: #22C55E;
+      --error-red: #EF4444;
+      --gradient-brand: linear-gradient(135deg, #E6007E 0%, #FF5A24 50%, #FFD21F 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-midnight);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image: 
+        radial-gradient(circle at 10% 20%, rgba(230, 0, 126, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 90% 80%, rgba(255, 90, 36, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 50% 50%, rgba(75, 8, 122, 0.15) 0%, transparent 60%);
+      background-attachment: fixed;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 80px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo-img {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      object-fit: cover;
+      box-shadow: 0 8px 24px rgba(230, 0, 126, 0.4);
+      background: var(--gradient-brand);
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, #FFFFFF, var(--text-secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .db-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--live-green);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--live-green);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.9); opacity: 0.8; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+      70% { transform: scale(1.1); opacity: 1; box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+      100% { transform: scale(0.9); opacity: 0.8; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    .btn {
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: none;
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--gradient-brand);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(230, 0, 126, 0.3);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(230, 0, 126, 0.5);
+    }
+
+    .btn-secondary {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover {
+      background: var(--card-hover);
+    }
+
+    /* Tabs Navigation */
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 28px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      padding: 12px 20px;
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      color: #FFFFFF;
+      border-bottom-color: var(--magenta);
+      background: rgba(230, 0, 126, 0.08);
+      border-radius: 8px 8px 0 0;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Metric Cards Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+
+    .metric-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .metric-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--card-accent, var(--gradient-brand));
+    }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .metric-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .metric-icon {
+      font-size: 20px;
+    }
+
+    .metric-val {
+      font-size: 28px;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: -0.5px;
+    }
+
+    .metric-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .panel-title {
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Form controls */
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-control {
+      width: 100%;
+      background: rgba(24, 0, 47, 0.7);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    .form-control:focus {
+      border-color: var(--magenta);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    /* Theme Customizer & Mockup */
+    .theme-layout {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 28px;
+    }
+
+    @media (max-width: 1024px) {
+      .theme-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .color-picker-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(24, 0, 47, 0.5);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .color-picker-label {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .color-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .color-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .color-input-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .color-input-wrapper input[type="color"] {
+      -webkit-appearance: none;
+      border: 2px solid #fff;
+      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      cursor: pointer;
+      background: transparent;
+    }
+
+    .color-input-wrapper input[type="text"] {
+      width: 90px;
+      background: rgba(24, 0, 47, 0.8);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    /* Live Phone Mockup Preview */
+    .phone-mockup {
+      width: 300px;
+      height: 580px;
+      border-radius: 40px;
+      border: 8px solid #2A084E;
+      background: #18002F;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .phone-notch {
+      width: 110px;
+      height: 18px;
+      background: #2A084E;
+      border-radius: 0 0 12px 12px;
+      margin: 0 auto 12px;
+    }
+
+    .mock-header {
+      padding: 0 16px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mock-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--gradient-brand);
+      object-fit: cover;
+    }
+
+    .mock-card {
+      margin: 0 16px 14px;
+      padding: 14px;
+      border-radius: 16px;
+      background: #2A084E;
+      border: 1px solid #4B087A;
+    }
+
+    .mock-player {
+      margin: auto 16px 16px;
+      padding: 16px;
+      border-radius: 20px;
+      background: #2A084E;
+      border: 1px solid #4B087A;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mock-play-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #E6007E;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 18px;
+    }
+
+    /* Table styles */
+    .table-container {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th {
+      padding: 12px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    td {
+      padding: 14px;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(75, 8, 122, 0.25);
+      vertical-align: middle;
+    }
+
+    tr:hover td {
+      background: rgba(75, 8, 122, 0.15);
+    }
+
+    .station-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: var(--bg-darker);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .badge-live {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--live-green);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+
+    .action-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .action-btn:hover {
+      background: rgba(230, 0, 126, 0.2);
+      color: #FFFFFF;
+    }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(16, 0, 32, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      max-width: 600px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 28px;
+    }
+
+    /* Embedded Floating Player */
+    .audio-player-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(34, 5, 61, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+      border-radius: 40px;
+      padding: 8px 24px;
+      display: none;
+      align-items: center;
+      gap: 16px;
+      z-index: 999;
+    }
+
+    .audio-player-bar.active {
+      display: flex;
+    }
+
+    .toast-msg {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: var(--live-green);
+      color: #000;
+      font-weight: 700;
+      padding: 12px 20px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      display: none;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+  <div class="toast-msg" id="toast">Settings Saved Successfully!</div>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand-title">
+        <img id="header-logo" src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80" class="brand-logo-img" alt="">
+        <div>
+          <h1 id="header-app-name">Isai Paravai FM</h1>
+          <div class="brand-subtitle" id="header-author">White-Label Reseller & Mobile App Control Center</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="db-badge">
+          <div class="pulse-dot"></div>
+          <span id="db-status-text">MySQL 8.0 CONNECTED</span>
+        </div>
+        <button class="btn btn-secondary" onclick="loadAll()">🔄 Refresh</button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('analytics')">📊 Live Analytics</button>
+      <button class="tab-btn" onclick="switchTab('branding')">🏷️ App Branding & Reseller</button>
+      <button class="tab-btn" onclick="switchTab('theme')">🎨 Brand Colors & Themes</button>
+      <button class="tab-btn" onclick="switchTab('stations')">📻 Radio Stations</button>
+      <button class="tab-btn" onclick="switchTab('categories')">📂 Categories</button>
+      <button class="tab-btn" onclick="switchTab('database')">🗄️ MySQL Database</button>
+    </div>
+
+    <!-- TAB 1: LIVE ANALYTICS -->
+    <div id="tab-analytics" class="tab-content active">
+      <div class="metrics-grid">
+        <div class="metric-card" style="--card-accent: var(--live-green);">
+          <div class="metric-header">
+            <span class="metric-title">Active Listeners Now</span>
+            <span class="metric-icon">👥</span>
+          </div>
+          <div class="metric-val" id="val-active-listeners">0</div>
+          <div class="metric-sub">Live mobile app streams right now</div>
+        </div>
+
+        <div class="metric-card" style="--card-accent: var(--magenta);">
+          <div class="metric-header">
+            <span class="metric-title">Total Listen Duration</span>
+            <span class="metric-icon">⏱️</span>
+          </div>
+          <div class="metric-val" id="val-listen-duration">0s</div>
+          <div class="metric-sub" id="val-listen-seconds">Accumulated listener time</div>
+        </div>
+
+        <div class="metric-card" style="--card-accent: var(--orange);">
+          <div class="metric-header">
+            <span class="metric-title">Total Plays & Views</span>
+            <span class="metric-icon">📻</span>
+          </div>
+          <div class="metric-val" id="val-total-plays">0</div>
+          <div class="metric-sub" id="val-total-views">0 station views tracked</div>
+        </div>
+
+        <div class="metric-card" style="--card-accent: var(--gold);">
+          <div class="metric-header">
+            <span class="metric-title">Live Stations</span>
+            <span class="metric-icon">📡</span>
+          </div>
+          <div class="metric-val" id="val-total-stations">0</div>
+          <div class="metric-sub">Active stations in MySQL catalog</div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">🏆 Top Stations by Listen Time</h2>
+            <span style="font-size: 12px; color: var(--text-muted);">Real-time MySQL aggregation</span>
+          </div>
+          <div id="leaderboard-container">Loading leaderboard...</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">⚡ Live App Telemetry Feed</h2>
+            <span class="pulse-dot"></span>
+          </div>
+          <div id="event-log-container" style="max-height: 400px; overflow-y: auto;">Waiting for mobile events...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: BRANDING & RESELLER SETTINGS -->
+    <div id="tab-branding" class="tab-content">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">🏷️ White-Label App Branding</h2>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Change these fields to instantly rebrand the mobile application for resale or your own radio network.
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveBranding()">💾 Save Branding</button>
+        </div>
+
+        <form id="branding-form" onsubmit="event.preventDefault(); saveBranding();">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Application Name *</label>
+              <input type="text" id="b-app-name" class="form-control" required placeholder="e.g. Isai Paravai FM">
+            </div>
+            <div class="form-group">
+              <label>App Subtitle</label>
+              <input type="text" id="b-app-subtitle" class="form-control" placeholder="e.g. Tamil Radio">
+            </div>
+            <div class="form-group">
+              <label>Author / Company Name</label>
+              <input type="text" id="b-author" class="form-control" placeholder="e.g. Isai Paravai Media Network">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tamil Tagline</label>
+              <input type="text" id="b-tagline" class="form-control" placeholder="e.g. உங்கள் இசை... உங்கள் வானொலி">
+            </div>
+            <div class="form-group">
+              <label>English Tagline</label>
+              <input type="text" id="b-tagline-en" class="form-control" placeholder="e.g. Your Music... Your Radio">
+            </div>
+            <div class="form-group">
+              <label>App Version</label>
+              <input type="text" id="b-version" class="form-control" placeholder="1.0.0">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>App Logo Artwork (Upload File or Paste URL)</label>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <input type="text" id="b-logo-url" class="form-control" placeholder="Paste URL or click Upload..." oninput="updateImagePreview('b-logo-url', 'preview-b-logo')">
+                <label class="btn btn-secondary" style="white-space: nowrap; margin-bottom: 0; cursor: pointer;">
+                  📁 Upload
+                  <input type="file" accept="image/*" style="display: none;" onchange="handleFileUpload(event, 'b-logo-url', 'preview-b-logo')">
+                </label>
+              </div>
+              <div style="margin-top: 8px; display: flex; align-items: center; gap: 10px;">
+                <img id="preview-b-logo" src="" style="width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #18002F; border: 1px solid var(--card-border); display: none;">
+                <span style="font-size: 11px; color: var(--text-muted);">Preview will show here</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Launcher Icon Artwork (Upload File or Paste URL)</label>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <input type="text" id="b-launcher-url" class="form-control" placeholder="Paste URL or click Upload..." oninput="updateImagePreview('b-launcher-url', 'preview-b-launcher')">
+                <label class="btn btn-secondary" style="white-space: nowrap; margin-bottom: 0; cursor: pointer;">
+                  📁 Upload
+                  <input type="file" accept="image/*" style="display: none;" onchange="handleFileUpload(event, 'b-launcher-url', 'preview-b-launcher')">
+                </label>
+              </div>
+              <div style="margin-top: 8px; display: flex; align-items: center; gap: 10px;">
+                <img id="preview-b-launcher" src="" style="width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #18002F; border: 1px solid var(--card-border); display: none;">
+                <span style="font-size: 11px; color: var(--text-muted);">Preview will show here</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Support Email</label>
+              <input type="email" id="b-support-email" class="form-control" placeholder="support@tamilradioisai.com">
+            </div>
+            <div class="form-group">
+              <label>Official Website</label>
+              <input type="url" id="b-website-url" class="form-control" placeholder="https://tamilradioisai.com">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Announcement Banner (Broadcast to mobile users)</label>
+            <input type="text" id="b-announcement" class="form-control" placeholder="Welcome announcement or maintenance notice...">
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- TAB 3: THEME & COLOR CUSTOMIZER -->
+    <div id="tab-theme" class="tab-content">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">🎨 Dynamic Brand Theme & Colors</h2>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Live mobile color styling. Choose a curated preset or customize hex colors directly.
+            </div>
+          </div>
+          <div style="display: flex; gap: 12px;">
+            <select id="theme-presets" class="form-control" style="width: 220px;" onchange="applyThemePreset(this.value)">
+              <option value="">-- Apply Preset --</option>
+              <option value="modern_purple">Modern Purple & Magenta (Default)</option>
+              <option value="cyberpunk">Cyberpunk Neon (Cyan & Pink)</option>
+              <option value="royal_gold">Royal Gold & Navy</option>
+              <option value="sunset_flame">Sunset Flame (Orange & Crimson)</option>
+              <option value="emerald_forest">Emerald Forest (Deep Pine & Mint)</option>
+            </select>
+            <button class="btn btn-primary" onclick="saveTheme()">💾 Save Theme</button>
+          </div>
+        </div>
+
+        <div class="theme-layout">
+          <!-- Color Pickers -->
+          <div id="color-pickers-list">
+            <!-- Dynamically populated -->
+          </div>
+
+          <!-- Live Mobile Mockup Preview -->
+          <div>
+            <div style="text-align: center; margin-bottom: 12px; font-size: 12px; font-weight: 700; color: var(--text-muted);">
+              📱 LIVE MOBILE PREVIEW (REAL-TIME REFLECTION)
+            </div>
+            <div class="phone-mockup" id="mock-phone">
+              <div class="phone-notch"></div>
+              
+              <div class="mock-header">
+                <img id="mock-logo-img" src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80" class="mock-logo" alt="">
+                <div>
+                  <div id="mock-app-title" style="font-size: 14px; font-weight: 800; color: #fff;">Isai Paravai FM</div>
+                  <div id="mock-app-tagline" style="font-size: 10px; color: #D8CBEB;">உங்கள் இசை... உங்கள் வானொலி</div>
+                </div>
+              </div>
+
+              <div class="mock-card" id="mock-featured-card">
+                <div style="font-size: 10px; font-weight: 800; color: #FFD21F; margin-bottom: 4px;" id="mock-badge">FEATURED STATION</div>
+                <div style="font-size: 13px; font-weight: 700; color: #fff;">Isai FM Tamil</div>
+                <div style="font-size: 10px; color: #D8CBEB; margin-top: 2px;">Chennai, India • 24x7 Hits</div>
+              </div>
+
+              <div class="mock-player" id="mock-player-box">
+                <div class="mock-play-btn" id="mock-play-btn">▶</div>
+                <div style="flex: 1;">
+                  <div style="font-size: 12px; font-weight: 700; color: #fff;">Big FM 92.7</div>
+                  <div style="font-size: 10px; color: #22C55E;">● LIVE STREAMING</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: STATIONS -->
+    <div id="tab-stations" class="tab-content">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">📻 Dynamic Radio Stations (MySQL)</h2>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Manage streams, bitrates, categories, and live status. Updates apply to mobile devices instantly.
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="openAddStationModal()">➕ Add Station</button>
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;">
+          <input type="text" id="station-search" class="form-control" style="max-width: 300px;" placeholder="Search stations..." oninput="filterStations()">
+          <select id="category-filter" class="form-control" style="max-width: 200px;" onchange="filterStations()">
+            <option value="all">All Genres</option>
+            <option value="chennai_fm">Chennai FM</option>
+            <option value="tamil_hits">Tamil Hits</option>
+            <option value="composer_specials">Composer Specials</option>
+            <option value="srilanka_tamil">Sri Lanka Tamil</option>
+            <option value="worldwide_tamil">Worldwide Tamil</option>
+            <option value="melodies_retro">Melodies & Retro</option>
+            <option value="devotional">Devotional</option>
+          </select>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Station</th>
+                <th>Category</th>
+                <th>Location</th>
+                <th>Bitrate</th>
+                <th>Status</th>
+                <th>Views</th>
+                <th>Listen Time</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stations-table-body">
+              <tr><td colspan="8" style="text-align: center; padding: 40px;">Loading MySQL stations...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4.5: CATEGORIES -->
+    <div id="tab-categories" class="tab-content">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">📂 Station Categories & Genres</h2>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Manage radio categories and genres. Changes reflect dynamically across the mobile app explore screen.
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="openAddCategoryModal()">➕ Add Category</button>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Preview</th>
+                <th>Category ID (Slug)</th>
+                <th>English Name</th>
+                <th>Tamil Name</th>
+                <th>Icon Name</th>
+                <th>Sort Order</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="categories-table-body">
+              <tr><td colspan="7" style="text-align: center; padding: 30px;">Loading MySQL categories...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: MYSQL DATABASE -->
+    <div id="tab-database" class="tab-content">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">🗄️ MySQL Database Connection & Architecture</h2>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card" style="--card-accent: var(--live-green);">
+            <div class="metric-header"><span class="metric-title">Engine</span></div>
+            <div class="metric-val" style="font-size: 20px;">MySQL 8.0</div>
+            <div class="metric-sub">InnoDB • UTF8MB4</div>
+          </div>
+          <div class="metric-card" style="--card-accent: var(--magenta);">
+            <div class="metric-header"><span class="metric-title">Database Name</span></div>
+            <div class="metric-val" style="font-size: 20px;" id="db-name-val">isai_paravai_radio</div>
+            <div class="metric-sub">Auto-migrated schema</div>
+          </div>
+          <div class="metric-card" style="--card-accent: var(--gold);">
+            <div class="metric-header"><span class="metric-title">Host & Port</span></div>
+            <div class="metric-val" style="font-size: 20px;" id="db-host-val">localhost:3306</div>
+            <div class="metric-sub">User: root</div>
+          </div>
+        </div>
+
+        <div style="background: rgba(24, 0, 47, 0.6); border: 1px solid var(--card-border); border-radius: 14px; padding: 20px; font-family: monospace; font-size: 13px; line-height: 1.6; color: var(--text-secondary);">
+          <div style="color: var(--gold); font-weight: bold; margin-bottom: 8px;">📋 Active MySQL Tables:</div>
+          • <strong>app_branding</strong>: Full reseller configuration (app_name, logo_url, author, taglines, support_email)<br>
+          • <strong>app_theme</strong>: Full dynamic color styling (midnight_purple, electric_magenta, sunset_orange, bright_gold)<br>
+          • <strong>stations</strong>: Complete radio station catalog with stream URLs, bitrates, views, total_listen_seconds<br>
+          • <strong>categories</strong>: Dynamic categories catalog with Tamil titles, icons, images, and sort ordering<br>
+          • <strong>analytics_events</strong>: Real-time telemetry log for mobile screen views and listen duration sessions<br>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Player Floating Bar -->
+  <div class="audio-player-bar" id="audio-player-bar">
+    <span id="playing-station-name" style="font-weight: 700; font-size: 13px;">Playing Audio</span>
+    <audio id="stream-audio" controls style="height: 32px;"></audio>
+    <button class="action-btn" onclick="stopAudioStream()">✕ Close</button>
+  </div>
+
+  <!-- Add/Edit Station Modal -->
+  <div class="modal-backdrop" id="station-modal">
+    <div class="modal-content">
+      <div class="panel-header">
+        <h3 id="modal-title" style="font-size: 18px; font-weight: 800;">Add Radio Station</h3>
+        <button class="action-btn" onclick="closeModal()">✕</button>
+      </div>
+      <form id="station-form" onsubmit="handleSaveStation(event)">
+        <input type="hidden" id="form-station-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Name (English) *</label>
+            <input type="text" id="form-name" class="form-control" required placeholder="e.g. Isai FM Gold">
+          </div>
+          <div class="form-group">
+            <label>Tamil Name</label>
+            <input type="text" id="form-tamil-name" class="form-control" placeholder="e.g. இசை FM">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Live Stream URL *</label>
+          <input type="url" id="form-stream-url" class="form-control" required placeholder="https://stream.zeno.fm/...">
+        </div>
+        <div class="form-group">
+          <label>Station Logo Artwork (Upload File or Paste URL)</label>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="text" id="form-logo-url" class="form-control" placeholder="Paste URL or click Upload..." oninput="updateImagePreview('form-logo-url', 'preview-form-logo')">
+            <label class="btn btn-secondary" style="white-space: nowrap; margin-bottom: 0; cursor: pointer;">
+              📁 Upload
+              <input type="file" accept="image/*" style="display: none;" onchange="handleFileUpload(event, 'form-logo-url', 'preview-form-logo')">
+            </label>
+          </div>
+          <div style="margin-top: 8px; display: flex; align-items: center; gap: 10px;">
+            <img id="preview-form-logo" src="" style="width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #18002F; border: 1px solid var(--card-border); display: none;">
+            <span style="font-size: 11px; color: var(--text-muted);">Preview will show here</span>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Category</label>
+            <select id="form-category" class="form-control">
+              <option value="tamil_hits">Tamil Hits</option>
+              <option value="chennai_fm">Chennai FM</option>
+              <option value="composer_specials">Composer Specials</option>
+              <option value="srilanka_tamil">Sri Lanka Tamil</option>
+              <option value="worldwide_tamil">Worldwide Tamil</option>
+              <option value="melodies_retro">Melodies & Retro</option>
+              <option value="devotional">Devotional</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Location</label>
+            <input type="text" id="form-location" class="form-control" placeholder="Chennai, India">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Frequency</label>
+            <input type="text" id="form-frequency" class="form-control" placeholder="Online Web & App">
+          </div>
+          <div class="form-group">
+            <label>Bitrate (kbps)</label>
+            <input type="number" id="form-bitrate" class="form-control" value="128">
+          </div>
+        </div>
+        <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
+          <input type="checkbox" id="form-is-featured" style="width: 18px; height: 18px; accent-color: var(--magenta);">
+          <label for="form-is-featured" style="margin: 0; cursor: pointer;">Feature on App Home Banner</label>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save to MySQL</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add/Edit Category Modal -->
+  <div class="modal-backdrop" id="category-modal">
+    <div class="modal-content">
+      <div class="panel-header">
+        <h3 id="cat-modal-title" style="font-size: 18px; font-weight: 800;">Add Category</h3>
+        <button class="action-btn" onclick="closeCategoryModal()">✕</button>
+      </div>
+      <form id="category-form" onsubmit="handleSaveCategory(event)">
+        <input type="hidden" id="form-cat-is-edit" value="0">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Category ID (Slug) *</label>
+            <input type="text" id="form-cat-id" class="form-control" required placeholder="e.g. carnatic_radio">
+            <small style="color: var(--text-muted); font-size: 11px;">Unique identifier used by stations</small>
+          </div>
+          <div class="form-group">
+            <label>Sort Order</label>
+            <input type="number" id="form-cat-order" class="form-control" value="0">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Name (English) *</label>
+            <input type="text" id="form-cat-name-en" class="form-control" required placeholder="e.g. Carnatic Music">
+          </div>
+          <div class="form-group">
+            <label>Tamil Name</label>
+            <input type="text" id="form-cat-name-ta" class="form-control" placeholder="e.g. கர்நாடக இசை">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Material Icon Name</label>
+          <input type="text" id="form-cat-icon" class="form-control" placeholder="e.g. music_note, radio, album, star, temple_hindu">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+            <span class="action-btn" style="border: 1px solid var(--card-border); font-size: 11px;" onclick="document.getElementById('form-cat-icon').value='radio'">📻 radio</span>
+            <span class="action-btn" style="border: 1px solid var(--card-border); font-size: 11px;" onclick="document.getElementById('form-cat-icon').value='music_note'">🎵 music_note</span>
+            <span class="action-btn" style="border: 1px solid var(--card-border); font-size: 11px;" onclick="document.getElementById('form-cat-icon').value='album'">💿 album</span>
+            <span class="action-btn" style="border: 1px solid var(--card-border); font-size: 11px;" onclick="document.getElementById('form-cat-icon').value='star'">⭐ star</span>
+            <span class="action-btn" style="border: 1px solid var(--card-border); font-size: 11px;" onclick="document.getElementById('form-cat-icon').value='temple_hindu'">🛕 temple_hindu</span>
+            <span class="action-btn" style="border: 1px solid var(--card-border); font-size: 11px;" onclick="document.getElementById('form-cat-icon').value='newspaper'">📰 newspaper</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Category Artwork Image (Upload File or Paste URL)</label>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="text" id="form-cat-image-url" class="form-control" placeholder="Paste URL or click Upload..." oninput="updateImagePreview('form-cat-image-url', 'preview-form-cat-img')">
+            <label class="btn btn-secondary" style="white-space: nowrap; margin-bottom: 0; cursor: pointer;">
+              📁 Upload
+              <input type="file" accept="image/*" style="display: none;" onchange="handleFileUpload(event, 'form-cat-image-url', 'preview-form-cat-img')">
+            </label>
+          </div>
+          <div style="margin-top: 8px; display: flex; align-items: center; gap: 10px;">
+            <img id="preview-form-cat-img" src="" style="width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #18002F; border: 1px solid var(--card-border); display: none;">
+            <span style="font-size: 11px; color: var(--text-muted);">Preview will show here</span>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
+          <button type="button" class="btn btn-secondary" onclick="closeCategoryModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let allStations = [];
+    let allCategories = [];
+    let currentTheme = {};
+
+    const themeColorsDef = [
+      { key: 'midnight_purple', label: 'Canvas Background', desc: 'Main background color', default: '#18002F' },
+      { key: 'card_background', label: 'Card & Container', desc: 'Station cards & bottom sheets', default: '#2A084E' },
+      { key: 'deep_violet', label: 'Card Border & Dividers', desc: 'Outlines & separators', default: '#4B087A' },
+      { key: 'electric_magenta', label: 'Primary Hero Accent', desc: 'Play buttons & glowing icons', default: '#E6007E' },
+      { key: 'sunset_orange', label: 'Secondary Warm Accent', desc: 'Volume sliders & secondary glow', default: '#FF5A24' },
+      { key: 'bright_gold', label: 'Bright Gold & Badges', desc: 'LIVE badges & highlights', default: '#FFD21F' },
+      { key: 'white', label: 'Primary Text', desc: 'Headings & primary titles', default: '#FFFFFF' },
+      { key: 'text_secondary', label: 'Secondary Text', desc: 'Subtitles & metadata', default: '#D8CBEB' }
+    ];
+
+    const presets = {
+      modern_purple: {
+        midnight_purple: '#18002F', card_background: '#2A084E', deep_violet: '#4B087A',
+        electric_magenta: '#E6007E', sunset_orange: '#FF5A24', bright_gold: '#FFD21F',
+        white: '#FFFFFF', text_secondary: '#D8CBEB'
+      },
+      cyberpunk: {
+        midnight_purple: '#0A0A12', card_background: '#141424', deep_violet: '#00F0FF',
+        electric_magenta: '#FF0055', sunset_orange: '#FFE600', bright_gold: '#00F0FF',
+        white: '#FFFFFF', text_secondary: '#A0A0C0'
+      },
+      royal_gold: {
+        midnight_purple: '#0A1128', card_background: '#1C2541', deep_violet: '#3A506B',
+        electric_magenta: '#F4D06F', sunset_orange: '#FF8811', bright_gold: '#F4D06F',
+        white: '#FFFFFF', text_secondary: '#CCD6F6'
+      },
+      sunset_flame: {
+        midnight_purple: '#1F0B0B', card_background: '#361515', deep_violet: '#661A1A',
+        electric_magenta: '#FF4500', sunset_orange: '#FF7F50', bright_gold: '#FFD700',
+        white: '#FFFFFF', text_secondary: '#F5C6CB'
+      },
+      emerald_forest: {
+        midnight_purple: '#051910', card_background: '#0B291B', deep_violet: '#134D33',
+        electric_magenta: '#00D084', sunset_orange: '#06D6A0', bright_gold: '#70E000',
+        white: '#FFFFFF', text_secondary: '#B7E4C7'
+      }
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 3000);
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('tab-' + name).classList.add('active');
+    }
+
+    async function loadAll() {
+      await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories()]);
+    }
+
+    async function loadSummary() {
+      try {
+        const res = await fetch('/api/analytics/summary');
+        const data = await res.json();
+        document.getElementById('val-active-listeners').innerText = data.activeListenersNow || 0;
+        document.getElementById('val-listen-duration').innerText = data.formattedTotalListenTime || '0s';
+        document.getElementById('val-listen-seconds').innerText = `${Math.round(data.totalListenSeconds || 0)} total seconds streamed`;
+        document.getElementById('val-total-plays').innerText = Number(data.totalPlays || 0).toLocaleString();
+        document.getElementById('val-total-views').innerText = `${Number(data.totalViews || 0).toLocaleString()} views recorded`;
+        document.getElementById('val-total-stations').innerText = data.totalStations || 0;
+
+        renderLeaderboard(data.topByListenTime || []);
+        renderEvents(data.recentEvents || []);
+      } catch (err) {
+        console.error('Summary load error:', err);
+      }
+    }
+
+    function renderLeaderboard(list) {
+      const c = document.getElementById('leaderboard-container');
+      if (!list || list.length === 0) {
+        c.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center;">No listen duration logged yet.</div>';
+        return;
+      }
+      c.innerHTML = list.map((item, idx) => `
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: rgba(24, 0, 47, 0.4); border: 1px solid rgba(75, 8, 122, 0.4); border-radius: 12px; margin-bottom: 8px;">
+          <div style="font-weight: 800; color: var(--gold); width: 26px;">#${idx + 1}</div>
+          <div style="flex: 1; margin: 0 12px;">
+            <div style="font-size: 14px; font-weight: 700; color: #fff;">${escapeHtml(item.name)} <span style="font-size: 11px; color: var(--gold);">${escapeHtml(item.tamilName || '')}</span></div>
+            <div style="font-size: 11px; color: var(--text-muted);">${item.playCount || 0} plays • ${item.views || 0} views</div>
+          </div>
+          <div style="font-weight: 700; font-size: 13px; color: var(--magenta); background: rgba(230, 0, 126, 0.12); padding: 4px 10px; border-radius: 8px;">${item.formattedTime || '0s'}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderEvents(events) {
+      const c = document.getElementById('event-log-container');
+      if (!events || events.length === 0) {
+        c.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center;">Waiting for mobile streams...</div>';
+        return;
+      }
+      c.innerHTML = events.slice(0, 15).map(e => `
+        <div style="padding: 10px 12px; border-radius: 10px; background: rgba(24, 0, 47, 0.5); border-left: 3px solid ${e.type === 'listen' ? 'var(--magenta)' : 'var(--gold)'}; margin-bottom: 8px; font-size: 12px; display: flex; justify-content: space-between;">
+          <div>
+            <strong style="color: #fff;">${escapeHtml(e.stationName)}</strong> • ${e.type === 'listen' ? `🎧 Listened ${e.durationSeconds}s` : '👁️ Viewed'}
+            <div style="font-size: 10px; color: var(--text-muted);">${e.platform} • ${escapeHtml((e.deviceId || '').substring(0, 12))}</div>
+          </div>
+          <div style="font-size: 10px; color: var(--text-muted);">${new Date(e.timestamp).toLocaleTimeString()}</div>
+        </div>
+      `).join('');
+    }
+
+    async function loadBranding() {
+      try {
+        const res = await fetch('/api/branding');
+        const b = await res.json();
+        document.getElementById('b-app-name').value = b.app_name || '';
+        document.getElementById('b-app-subtitle').value = b.app_subtitle || '';
+        document.getElementById('b-author').value = b.author || '';
+        document.getElementById('b-tagline').value = b.app_tagline || '';
+        document.getElementById('b-tagline-en').value = b.app_tagline_en || '';
+        document.getElementById('b-version').value = b.version || '1.0.0';
+        document.getElementById('b-logo-url').value = b.logo_url || '';
+        document.getElementById('b-launcher-url').value = b.launcher_icon_url || '';
+        document.getElementById('b-support-email').value = b.support_email || '';
+        document.getElementById('b-website-url').value = b.website_url || '';
+        document.getElementById('b-announcement').value = b.announcement || '';
+
+        updateImagePreview('b-logo-url', 'preview-b-logo');
+        updateImagePreview('b-launcher-url', 'preview-b-launcher');
+
+        // Update header & mockup
+        document.getElementById('header-app-name').innerText = b.app_name || 'Isai Paravai FM';
+        document.getElementById('header-author').innerText = b.author ? `${b.author} • White-Label Control` : 'White-Label Control Center';
+        if (b.logo_url) {
+          document.getElementById('header-logo').src = b.logo_url;
+          document.getElementById('mock-logo-img').src = b.logo_url;
+        }
+        document.getElementById('mock-app-title').innerText = b.app_name || 'Isai Paravai FM';
+        document.getElementById('mock-app-tagline').innerText = b.app_tagline || 'உங்கள் இசை... உங்கள் வானொலி';
+      } catch (err) {
+        console.error('Branding load error:', err);
+      }
+    }
+
+    async function saveBranding() {
+      const payload = {
+        appName: document.getElementById('b-app-name').value.trim(),
+        appSubtitle: document.getElementById('b-app-subtitle').value.trim(),
+        author: document.getElementById('b-author').value.trim(),
+        appTagline: document.getElementById('b-tagline').value.trim(),
+        appTaglineEn: document.getElementById('b-tagline-en').value.trim(),
+        version: document.getElementById('b-version').value.trim(),
+        logoUrl: document.getElementById('b-logo-url').value.trim(),
+        launcherIconUrl: document.getElementById('b-launcher-url').value.trim(),
+        supportEmail: document.getElementById('b-support-email').value.trim(),
+        websiteUrl: document.getElementById('b-website-url').value.trim(),
+        announcement: document.getElementById('b-announcement').value.trim()
+      };
+
+      try {
+        const res = await fetch('/api/branding', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          showToast('✅ Branding Saved to MySQL & Broadcasted!');
+          loadBranding();
+        }
+      } catch (err) {
+        alert('Failed to save branding: ' + err.message);
+      }
+    }
+
+    async function loadTheme() {
+      try {
+        const res = await fetch('/api/theme');
+        currentTheme = await res.json();
+        renderColorPickers();
+        updateMockupPreview();
+      } catch (err) {
+        console.error('Theme load error:', err);
+      }
+    }
+
+    function renderColorPickers() {
+      const c = document.getElementById('color-pickers-list');
+      c.innerHTML = themeColorsDef.map(def => {
+        const val = currentTheme[def.key] || def.default;
+        return `
+          <div class="color-picker-card">
+            <div class="color-picker-label">
+              <span class="color-name">${def.label}</span>
+              <span class="color-desc">${def.desc}</span>
+            </div>
+            <div class="color-input-wrapper">
+              <input type="text" id="hex-${def.key}" value="${val}" oninput="syncColorInput('${def.key}', this.value)">
+              <input type="color" id="picker-${def.key}" value="${val}" oninput="syncHexInput('${def.key}', this.value)">
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncColorInput(key, hex) {
+      if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+        document.getElementById(`picker-${key}`).value = hex;
+        currentTheme[key] = hex;
+        updateMockupPreview();
+      }
+    }
+
+    function syncHexInput(key, hex) {
+      document.getElementById(`hex-${key}`).value = hex.toUpperCase();
+      currentTheme[key] = hex.toUpperCase();
+      updateMockupPreview();
+    }
+
+    function applyThemePreset(presetKey) {
+      if (!presets[presetKey]) return;
+      const p = presets[presetKey];
+      for (const [k, v] of Object.entries(p)) {
+        currentTheme[k] = v;
+      }
+      renderColorPickers();
+      updateMockupPreview();
+    }
+
+    function updateMockupPreview() {
+      const bg = currentTheme.midnight_purple || '#18002F';
+      const cardBg = currentTheme.card_background || '#2A084E';
+      const border = currentTheme.deep_violet || '#4B087A';
+      const magenta = currentTheme.electric_magenta || '#E6007E';
+      const gold = currentTheme.bright_gold || '#FFD21F';
+
+      const phone = document.getElementById('mock-phone');
+      phone.style.backgroundColor = bg;
+      document.getElementById('mock-featured-card').style.backgroundColor = cardBg;
+      document.getElementById('mock-featured-card').style.borderColor = border;
+      document.getElementById('mock-player-box').style.backgroundColor = cardBg;
+      document.getElementById('mock-player-box').style.borderColor = border;
+      document.getElementById('mock-play-btn').style.backgroundColor = magenta;
+      document.getElementById('mock-badge').style.color = gold;
+    }
+
+    async function saveTheme() {
+      const payload = {
+        themeName: 'Custom Rebrand Theme',
+        midnightPurple: currentTheme.midnight_purple,
+        deepViolet: currentTheme.deep_violet,
+        electricMagenta: currentTheme.electric_magenta,
+        sunsetOrange: currentTheme.sunset_orange,
+        brightGold: currentTheme.bright_gold,
+        white: currentTheme.white,
+        textSecondary: currentTheme.text_secondary,
+        cardBackground: currentTheme.card_background
+      };
+
+      try {
+        const res = await fetch('/api/theme', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          showToast('✅ Brand Theme Colors Saved to MySQL!');
+        }
+      } catch (err) {
+        alert('Failed to save theme: ' + err.message);
+      }
+    }
+
+    async function loadStations() {
+      try {
+        const res = await fetch('/api/stations');
+        const data = await res.json();
+        allStations = data.stations || [];
+        renderStationsTable(allStations);
+      } catch (err) {
+        console.error('Stations load error:', err);
+      }
+    }
+
+    function filterStations() {
+      const q = (document.getElementById('station-search').value || '').toLowerCase().trim();
+      const cat = document.getElementById('category-filter').value;
+      const filtered = allStations.filter(s => {
+        const matchesCat = (cat === 'all' || s.category === cat);
+        const matchesQ = !q || (
+          (s.name && s.name.toLowerCase().includes(q)) ||
+          (s.tamilName && s.tamilName.toLowerCase().includes(q)) ||
+          (s.location && s.location.toLowerCase().includes(q))
+        );
+        return matchesCat && matchesQ;
+      });
+      renderStationsTable(filtered);
+    }
+
+    function renderStationsTable(list) {
+      const tbody = document.getElementById('stations-table-body');
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 30px;">No stations found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(st => `
+        <tr>
+          <td>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <img src="${escapeHtml(st.logoUrl)}" class="station-thumb" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📻</text></svg>'">
+              <div>
+                <div style="font-weight: 700; color: #fff;">${escapeHtml(st.name)}</div>
+                <div style="font-size: 11px; color: var(--gold); font-family: 'Noto Sans Tamil', sans-serif;">${escapeHtml(st.tamilName || '')}</div>
+              </div>
+            </div>
+          </td>
+          <td><span style="color: var(--text-secondary); text-transform: capitalize;">${escapeHtml((st.category || '').replace(/_/g, ' '))}</span></td>
+          <td><span style="color: var(--text-muted); font-size: 12px;">${escapeHtml(st.location || 'Tamil Nadu')}</span></td>
+          <td><span style="color: var(--gold); font-weight: 700;">${st.bitrate || 128}k</span></td>
+          <td>
+            <span class="badge ${st.status === 'verifiedLive' ? 'badge-live' : ''}">${st.status === 'verifiedLive' ? 'LIVE' : 'OFFLINE'}</span>
+            ${st.isFeatured ? '<span class="badge" style="background: rgba(255, 210, 31, 0.2); color: var(--gold);">FEATURED</span>' : ''}
+          </td>
+          <td>${st.views || 0}</td>
+          <td><strong style="color: var(--magenta);">${st.formattedListenTime || formatSec(st.totalListenSeconds || 0)}</strong></td>
+          <td>
+            <div style="display: flex; gap: 4px;">
+              <button class="action-btn" style="color: var(--live-green);" onclick="playStream('${escapeHtml(st.name)}', '${escapeHtml(st.streamUrl)}')">▶ Play</button>
+              <button class="action-btn" onclick="openEditStationModal('${st.id}')">✏️</button>
+              <button class="action-btn" style="color: var(--error-red);" onclick="deleteStation('${st.id}', '${escapeHtml(st.name)}')">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function formatSec(s) {
+      const m = Math.floor(s / 60);
+      if (m > 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
+      return `${m}m ${s % 60}s`;
+    }
+
+    function playStream(name, url) {
+      const bar = document.getElementById('audio-player-bar');
+      const audio = document.getElementById('stream-audio');
+      document.getElementById('playing-station-name').innerText = `▶ ${name}`;
+      audio.src = url;
+      audio.play();
+      bar.classList.add('active');
+    }
+
+    function stopAudioStream() {
+      const bar = document.getElementById('audio-player-bar');
+      const audio = document.getElementById('stream-audio');
+      audio.pause();
+      audio.src = '';
+      bar.classList.remove('active');
+    }
+
+    function openAddStationModal() {
+      document.getElementById('modal-title').innerText = 'Add Station to MySQL';
+      document.getElementById('station-form').reset();
+      document.getElementById('form-station-id').value = '';
+      updateImagePreview('form-logo-url', 'preview-form-logo');
+      document.getElementById('station-modal').classList.add('active');
+    }
+
+    function openEditStationModal(id) {
+      const st = allStations.find(s => s.id === id);
+      if (!st) return;
+      document.getElementById('modal-title').innerText = 'Edit Station (MySQL)';
+      document.getElementById('form-station-id').value = st.id;
+      document.getElementById('form-name').value = st.name || '';
+      document.getElementById('form-tamil-name').value = st.tamilName || '';
+      document.getElementById('form-stream-url').value = st.streamUrl || '';
+      document.getElementById('form-logo-url').value = st.logoUrl || '';
+      document.getElementById('form-category').value = st.category || 'tamil_hits';
+      document.getElementById('form-location').value = st.location || '';
+      document.getElementById('form-frequency').value = st.frequency || '';
+      document.getElementById('form-bitrate').value = st.bitrate || 128;
+      document.getElementById('form-is-featured').checked = Boolean(st.isFeatured);
+      updateImagePreview('form-logo-url', 'preview-form-logo');
+      document.getElementById('station-modal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('station-modal').classList.remove('active');
+    }
+
+    async function handleSaveStation(e) {
+      e.preventDefault();
+      const id = document.getElementById('form-station-id').value;
+      const payload = {
+        name: document.getElementById('form-name').value.trim(),
+        tamilName: document.getElementById('form-tamil-name').value.trim(),
+        streamUrl: document.getElementById('form-stream-url').value.trim(),
+        logoUrl: document.getElementById('form-logo-url').value.trim(),
+        category: document.getElementById('form-category').value,
+        location: document.getElementById('form-location').value.trim(),
+        frequency: document.getElementById('form-frequency').value.trim(),
+        bitrate: parseInt(document.getElementById('form-bitrate').value, 10) || 128,
+        isFeatured: document.getElementById('form-is-featured').checked
+      };
+
+      const method = id ? 'PUT' : 'POST';
+      const url = id ? `/api/stations/${id}` : '/api/stations';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        closeModal();
+        showToast('Station Saved to MySQL!');
+        await loadAll();
+      }
+    }
+
+    async function deleteStation(id, name) {
+      if (!confirm(`Delete station "${name}" from MySQL?`)) return;
+      const res = await fetch(`/api/stations/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('Station Deleted');
+        await loadAll();
+      }
+    }
+
+    // ==========================================
+    // IMAGE UPLOAD & PREVIEW HELPERS (DUAL-MODE)
+    // ==========================================
+    async function handleFileUpload(event, inputId, previewImgId) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async function() {
+        try {
+          showToast('⏳ Uploading image to server...');
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              filename: file.name,
+              data: reader.result
+            })
+          });
+          const data = await res.json();
+          if (data.success && (data.fullUrl || data.url)) {
+            const input = document.getElementById(inputId);
+            if (input) {
+              input.value = data.fullUrl || data.url;
+              updateImagePreview(inputId, previewImgId);
+            }
+            showToast('✅ Image uploaded successfully!');
+          } else {
+            alert('Upload failed: ' + (data.error || 'Server error'));
+          }
+        } catch (err) {
+          alert('Upload error: ' + err.message);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateImagePreview(inputId, previewImgId) {
+      const url = (document.getElementById(inputId)?.value || '').trim();
+      const img = document.getElementById(previewImgId);
+      if (!img) return;
+      if (url) {
+        img.src = url;
+        img.style.display = 'block';
+        img.onerror = () => { img.style.display = 'none'; };
+      } else {
+        img.style.display = 'none';
+      }
+    }
+
+    // ==========================================
+    // CATEGORIES MANAGEMENT (MYSQL)
+    // ==========================================
+    async function loadCategories() {
+      try {
+        const res = await fetch('/api/categories');
+        const data = await res.json();
+        allCategories = data.categories || [];
+        renderCategoriesTable(allCategories);
+        populateCategoryDropdowns(allCategories);
+      } catch (err) {
+        console.error('Categories load error:', err);
+      }
+    }
+
+    function populateCategoryDropdowns(cats) {
+      const stationCatSelect = document.getElementById('form-category');
+      const filterCatSelect = document.getElementById('category-filter');
+
+      if (stationCatSelect) {
+        const currentVal = stationCatSelect.value;
+        stationCatSelect.innerHTML = cats.map(c => 
+          `<option value="${c.id}">${escapeHtml(c.nameEn)} (${escapeHtml(c.nameTa || '')})</option>`
+        ).join('');
+        if (currentVal && cats.some(c => c.id === currentVal)) {
+          stationCatSelect.value = currentVal;
+        }
+      }
+
+      if (filterCatSelect) {
+        const currentFilter = filterCatSelect.value;
+        filterCatSelect.innerHTML = `<option value="all">All Categories</option>` +
+          cats.map(c => `<option value="${c.id}">${escapeHtml(c.nameEn)}</option>`).join('');
+        if (currentFilter) {
+          filterCatSelect.value = currentFilter;
+        }
+      }
+    }
+
+    function renderCategoriesTable(list) {
+      const tbody = document.getElementById('categories-table-body');
+      if (!tbody) return;
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 30px;">No categories found. Click Add Category to create one.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(c => `
+        <tr>
+          <td>
+            ${c.imageUrl ? `<img src="${escapeHtml(c.imageUrl)}" style="width: 38px; height: 38px; border-radius: 8px; object-fit: cover;" onerror="this.style.display='none'">` : `<div style="width: 38px; height: 38px; border-radius: 8px; background: rgba(230,0,126,0.15); display: flex; align-items: center; justify-content: center; font-size: 16px;">📁</div>`}
+          </td>
+          <td><code style="color: var(--gold); font-size: 12px;">${escapeHtml(c.id)}</code></td>
+          <td><strong style="color: #fff;">${escapeHtml(c.nameEn)}</strong></td>
+          <td style="color: var(--text-secondary); font-family: 'Noto Sans Tamil', sans-serif;">${escapeHtml(c.nameTa || '')}</td>
+          <td><span class="badge" style="background: rgba(75,8,122,0.5); color: var(--gold);">${escapeHtml(c.iconName || 'radio')}</span></td>
+          <td><span style="font-weight: 700; color: var(--text-muted);">${c.displayOrder || 0}</span></td>
+          <td>
+            <div style="display: flex; gap: 4px;">
+              <button class="action-btn" onclick="openEditCategoryModal('${c.id}')">✏️ Edit</button>
+              <button class="action-btn" style="color: var(--error-red);" onclick="deleteCategory('${c.id}', '${escapeHtml(c.nameEn)}')">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openAddCategoryModal() {
+      document.getElementById('cat-modal-title').innerText = 'Add Category to MySQL';
+      document.getElementById('category-form').reset();
+      document.getElementById('form-cat-is-edit').value = '0';
+      document.getElementById('form-cat-id').readOnly = false;
+      updateImagePreview('form-cat-image-url', 'preview-form-cat-img');
+      document.getElementById('category-modal').classList.add('active');
+    }
+
+    function openEditCategoryModal(id) {
+      const c = allCategories.find(cat => cat.id === id);
+      if (!c) return;
+      document.getElementById('cat-modal-title').innerText = 'Edit Category (MySQL)';
+      document.getElementById('form-cat-is-edit').value = '1';
+      document.getElementById('form-cat-id').value = c.id;
+      document.getElementById('form-cat-id').readOnly = true;
+      document.getElementById('form-cat-name-en').value = c.nameEn || '';
+      document.getElementById('form-cat-name-ta').value = c.nameTa || '';
+      document.getElementById('form-cat-icon').value = c.iconName || 'radio';
+      document.getElementById('form-cat-image-url').value = c.imageUrl || '';
+      document.getElementById('form-cat-order').value = c.displayOrder || 0;
+      updateImagePreview('form-cat-image-url', 'preview-form-cat-img');
+      document.getElementById('category-modal').classList.add('active');
+    }
+
+    function closeCategoryModal() {
+      document.getElementById('category-modal').classList.remove('active');
+    }
+
+    async function handleSaveCategory(e) {
+      e.preventDefault();
+      const isEdit = document.getElementById('form-cat-is-edit').value === '1';
+      const id = document.getElementById('form-cat-id').value.trim();
+      const payload = {
+        id: id,
+        nameEn: document.getElementById('form-cat-name-en').value.trim(),
+        nameTa: document.getElementById('form-cat-name-ta').value.trim(),
+        iconName: document.getElementById('form-cat-icon').value.trim() || 'radio',
+        imageUrl: document.getElementById('form-cat-image-url').value.trim(),
+        displayOrder: parseInt(document.getElementById('form-cat-order').value, 10) || 0
+      };
+
+      const method = isEdit ? 'PUT' : 'POST';
+      const url = isEdit ? `/api/categories/${id}` : '/api/categories';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        closeCategoryModal();
+        showToast('Category Saved to MySQL!');
+        await loadCategories();
+      } else {
+        const err = await res.json();
+        alert('Failed to save category: ' + (err.error || 'Server error'));
+      }
+    }
+
+    async function deleteCategory(id, name) {
+      if (!confirm(`Delete category "${name}" (${id}) from MySQL?`)) return;
+      const res = await fetch(`/api/categories/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('Category Deleted');
+        await loadCategories();
+      }
+    }
+
+    function escapeHtml(t) {
+      if (!t) return '';
+      return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    setInterval(loadSummary, 8000);
+    loadAll();
+  </script>
+</body>
+</html>

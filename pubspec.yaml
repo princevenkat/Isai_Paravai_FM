@@ -1,0 +1,46 @@
+name: fmradio
+description: "Isai Paravai FM - Tamil Radio: Premium Tamil Internet Radio Streaming Application"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # UI and Icons
+  cupertino_icons: ^1.0.8
+  google_fonts: ^6.2.1
+  flutter_svg: ^2.0.17
+  cached_network_image: ^3.4.1
+
+  # State Management & Routing
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.8.1
+
+  # Audio Streaming & Background Service
+  just_audio: ^0.9.46
+  audio_service: ^0.18.18
+  audio_session: ^0.1.25
+
+  # Storage & Utilities
+  shared_preferences: ^2.5.3
+  connectivity_plus: ^6.1.4
+  intl: ^0.20.2
+  url_launcher: ^6.3.1
+  share_plus: ^10.1.4
+  http: ^1.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/icons/

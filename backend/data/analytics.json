@@ -1,0 +1,27 @@
+{
+  "totalViews": 1,
+  "totalPlays": 1,
+  "totalListenSeconds": 120,
+  "events": [
+    {
+      "id": "mwvn6bkgkapd",
+      "type": "view",
+      "stationId": "big_fm_tamil",
+      "stationName": "Big FM 92.7 Tamil",
+      "durationSeconds": 0,
+      "deviceId": "anonymous_mobile_client",
+      "platform": "android",
+      "timestamp": "2026-11-25T04:47:02.416Z"
+    },
+    {
+      "id": "mwvmxuwnuti7",
+      "type": "listen",
+      "stationId": "isai_fm_flagship",
+      "stationName": "Isai FM Tamil",
+      "durationSeconds": 120,
+      "deviceId": "mobile_test_device",
+      "platform": "android",
+      "timestamp": "2026-11-25T04:40:27.575Z"
+    }
+  ]
+}

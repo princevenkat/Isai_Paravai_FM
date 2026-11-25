@@ -1,0 +1,22 @@
+{
+  "name": "isai-paravai-backend",
+  "version": "1.0.0",
+  "description": "Dynamic Web Backend & Analytics Tracking for Isai Paravai FM - Tamil Radio",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "python scripts/seed.py"
+  },
+  "keywords": [
+    "radio",
+    "backend",
+    "analytics",
+    "tamil-radio",
+    "streaming"
+  ],
+  "author": "Isai Paravai FM Team",
+  "license": "MIT",
+  "dependencies": {
+    "mysql2": "^3.24.6"
+  }
+}
