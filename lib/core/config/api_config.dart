@@ -4,10 +4,17 @@ import 'package:flutter/foundation.dart';
 class ApiConfig {
   ApiConfig._();
 
+  // Load from environment variable (supplied via --dart-define or --dart-define-from-file=.env)
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+
   // Default development backend URLs:
+  // - If provided via --dart-define-from-file=.env (or --dart-define=API_BASE_URL=...), use that
   // - Android Emulator maps host localhost to 10.0.2.2
   // - iOS Simulator & Web & Desktop use localhost
   static String get defaultBaseUrl {
+    if (_envBaseUrl.isNotEmpty) {
+      return _envBaseUrl;
+    }
     if (kIsWeb) {
       return 'http://localhost:3000';
     }
