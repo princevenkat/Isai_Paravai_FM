@@ -50,3 +50,7 @@ backend/.env
 *.env.local
 !.env.example
 !backend/.env.example
+
+# Node modules
+node_modules/
+backend/node_modules/

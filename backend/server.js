@@ -6,8 +6,12 @@ const db = require('./db');
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const UPLOADS_DIR = path.join(PUBLIC_DIR, 'uploads');
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+try {
+  if (!fs.existsSync(UPLOADS_DIR)) {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  }
+} catch (_) {
+  // Read-only filesystem in serverless environments (e.g. Vercel)
 }
 
 // In-memory active listeners: Map<deviceId, { stationId, lastHeartbeat: timestamp }>
@@ -329,26 +333,43 @@ const server = http.createServer(async (req, res) => {
             storage: 'vercel-blob'
           });
         } catch (blobErr) {
-          console.error('Vercel Blob upload failed, falling back to local disk:', blobErr.message);
+          console.error('Vercel Blob upload failed:', blobErr.message);
+          return sendJson(500, { error: `Vercel Blob storage error: ${blobErr.message}` });
         }
       }
 
-      // 2. Local Filesystem Storage (Development fallback)
-      const filePath = path.join(UPLOADS_DIR, safeFilename);
-      fs.writeFileSync(filePath, buffer);
+      // 2. Serverless Detection (Vercel / AWS Lambda)
+      // On Vercel, the filesystem (/var/task) is strictly read-only.
+      // If BLOB_READ_WRITE_TOKEN is missing, return a clear, actionable guide.
+      const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION);
+      if (isServerless) {
+        return sendJson(400, {
+          error: 'Vercel Blob Storage is not enabled. In Vercel Dashboard, go to Storage -> Create Store -> Blob, link it to your project, then redeploy. Alternatively, paste an image URL directly into the field.'
+        });
+      }
 
-      const relativeUrl = `/uploads/${safeFilename}`;
-      const host = req.headers.host || `localhost:${PORT}`;
-      const protocol = req.headers['x-forwarded-proto'] || 'http';
-      const fullUrl = `${protocol}://${host}${relativeUrl}`;
+      // 3. Local Filesystem Storage (Development fallback)
+      try {
+        const filePath = path.join(UPLOADS_DIR, safeFilename);
+        fs.writeFileSync(filePath, buffer);
 
-      return sendJson(200, {
-        success: true,
-        filename: safeFilename,
-        url: relativeUrl,
-        fullUrl: fullUrl,
-        storage: 'local'
-      });
+        const relativeUrl = `/uploads/${safeFilename}`;
+        const host = req.headers.host || `localhost:${PORT}`;
+        const protocol = req.headers['x-forwarded-proto'] || 'http';
+        const fullUrl = `${protocol}://${host}${relativeUrl}`;
+
+        return sendJson(200, {
+          success: true,
+          filename: safeFilename,
+          url: relativeUrl,
+          fullUrl: fullUrl,
+          storage: 'local'
+        });
+      } catch (fsErr) {
+        return sendJson(500, {
+          error: `Storage write failed: ${fsErr.message}. If deploying to cloud, enable Vercel Blob Storage.`
+        });
+      }
     }
 
     // ==========================================
