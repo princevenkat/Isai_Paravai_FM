@@ -1,27 +1,21 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
-
 class ApiConfig {
   ApiConfig._();
+
+  // Production Vercel live backend URL
+  static const String productionBaseUrl = 'https://isaiparavaifm.vercel.app';
 
   // Load from environment variable (supplied via --dart-define or --dart-define-from-file=.env)
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
-  // Default development backend URLs:
+  // Default backend URL:
   // - If provided via --dart-define-from-file=.env (or --dart-define=API_BASE_URL=...), use that
-  // - Android Emulator maps host localhost to 10.0.2.2
-  // - iOS Simulator & Web & Desktop use localhost
+  // - Otherwise, defaults to live production server (https://isaiparavaifm.vercel.app)
+  //   so plain `flutter run` and release APKs always connect to your live Vercel backend!
   static String get defaultBaseUrl {
     if (_envBaseUrl.isNotEmpty) {
       return _envBaseUrl;
     }
-    if (kIsWeb) {
-      return 'http://localhost:3000';
-    }
-    if (Platform.isAndroid) {
-      return 'http://10.0.2.2:3000';
-    }
-    return 'http://localhost:3000';
+    return productionBaseUrl;
   }
 
   // Runtime configurable base URL (can be overridden with LAN IP or production server)

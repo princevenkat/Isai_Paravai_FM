@@ -27,11 +27,24 @@ class HomeScreen extends ConsumerWidget {
         decoration: BoxDecoration(gradient: AppColors.backgroundGradient),
         child: SafeArea(
           bottom: false,
-          child: CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              // Header
-              SliverToBoxAdapter(child: _buildHeader(context)),
+          child: RefreshIndicator(
+            color: AppColors.brightGold,
+            backgroundColor: AppColors.midnightPurple,
+            onRefresh: () async {
+              await Future.wait([
+                ref.refresh(allStationsProvider.future),
+                ref.refresh(featuredStationsProvider.future),
+                ref.refresh(categoriesProvider.future),
+                ref.read(brandConfigProvider).fetchRemoteConfig(),
+              ]);
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              slivers: [
+                // Header
+                SliverToBoxAdapter(child: _buildHeader(context)),
 
               // Featured Section
               SliverToBoxAdapter(
@@ -217,7 +230,8 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildHeader(BuildContext context) {

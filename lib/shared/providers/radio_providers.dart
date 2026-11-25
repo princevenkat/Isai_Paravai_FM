@@ -47,6 +47,8 @@ final radioRepositoryProvider = Provider<RadioRepository>((ref) {
 
 // Stations list providers
 final allStationsProvider = FutureProvider<List<RadioStation>>((ref) async {
+  // Auto-refresh when BrandConfigService syncs or receives a live backend broadcast
+  ref.watch(brandConfigProvider);
   final repo = ref.watch(radioRepositoryProvider);
   final stations = await repo.getAllStations();
   ref.read(radioPlayerServiceProvider).setStationList(stations);
@@ -54,12 +56,14 @@ final allStationsProvider = FutureProvider<List<RadioStation>>((ref) async {
 });
 
 final featuredStationsProvider = FutureProvider<List<RadioStation>>((ref) async {
+  ref.watch(brandConfigProvider);
   final repo = ref.watch(radioRepositoryProvider);
   return repo.getFeaturedStations();
 });
 
 // Category & Filter Providers
 final categoriesProvider = FutureProvider<List<StationCategory>>((ref) async {
+  ref.watch(brandConfigProvider);
   final repo = ref.watch(radioRepositoryProvider);
   return repo.getCategories();
 });
