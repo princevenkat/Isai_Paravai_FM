@@ -87,12 +87,15 @@ class BrandConfigService extends ChangeNotifier {
       final response = await http.get(uri).timeout(const Duration(seconds: 2));
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
-        if (data is Map<String, dynamic>) {
-          final changed = _applyConfig(data);
-          if (changed) {
-            _saveToCache(response.body);
-            notifyListeners();
+        final contentType = response.headers['content-type'] ?? '';
+        if (contentType.contains('application/json')) {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
+          if (data is Map<String, dynamic>) {
+            final changed = _applyConfig(data);
+            if (changed) {
+              _saveToCache(response.body);
+              notifyListeners();
+            }
           }
         }
       }

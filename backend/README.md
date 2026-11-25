@@ -122,6 +122,23 @@ In your Vercel Dashboard -> Your Project -> **Settings** -> **Environment Variab
 DATABASE_URL=mysql://user:password@host:port/database?ssl={"rejectUnauthorized":false}
 ```
 
+---
+
+## 🗄️ Vercel Blob Storage (Cloud Uploads)
+
+To permanently store uploaded station logos, app logos, and category icons on Vercel's global CDN:
+
+1. Open your project on the **[Vercel Dashboard](https://vercel.com/dashboard)**.
+2. Go to the **Storage** tab.
+3. Click **Create Database** or **Create Store** → select **Blob**.
+4. Choose a name (e.g. `isai-paravai-storage`) and click **Create**.
+5. Connect it to your project (`isai-paravai-radio` or `fmradio`).
+6. Vercel automatically creates the environment variable:
+   ```
+   BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
+   ```
+7. That's it! When you upload any image in the Web Admin dashboard, the backend automatically detects `BLOB_READ_WRITE_TOKEN`, uploads the image to Vercel Blob, and returns a public global CDN URL (e.g. `https://xxxx.public.blob.vercel-storage.com/...`).
+
 ### Auto-Fallback (Safe Mode)
 Even if your cloud database credentials are not yet configured on Vercel, the backend automatically enters **Safe Mode**:
 - `GET /api/stations` returns all 35 Tamil stations from local bundled data.

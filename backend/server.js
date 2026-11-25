@@ -306,9 +306,36 @@ const server = http.createServer(async (req, res) => {
       const ext = path.extname(body.filename) || '.png';
       const cleanBase = path.basename(body.filename, ext).replace(/[^a-zA-Z0-9_\-]/g, '_');
       const safeFilename = `${Date.now()}_${cleanBase}${ext}`;
-      const filePath = path.join(UPLOADS_DIR, safeFilename);
+      const buffer = Buffer.from(base64Data, 'base64');
 
-      fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
+      // 1. Vercel Blob Storage Integration
+      // When BLOB_READ_WRITE_TOKEN is set (in Vercel Dashboard > Storage > Blob),
+      // files are uploaded directly to Vercel's global CDN.
+      if (process.env.BLOB_READ_WRITE_TOKEN) {
+        try {
+          const { put } = require('@vercel/blob');
+          const contentType = MIME_TYPES[ext.toLowerCase()] || 'image/png';
+          const blob = await put(`uploads/${safeFilename}`, buffer, {
+            access: 'public',
+            contentType,
+            addRandomSuffix: false
+          });
+
+          return sendJson(200, {
+            success: true,
+            filename: safeFilename,
+            url: blob.url,
+            fullUrl: blob.url,
+            storage: 'vercel-blob'
+          });
+        } catch (blobErr) {
+          console.error('Vercel Blob upload failed, falling back to local disk:', blobErr.message);
+        }
+      }
+
+      // 2. Local Filesystem Storage (Development fallback)
+      const filePath = path.join(UPLOADS_DIR, safeFilename);
+      fs.writeFileSync(filePath, buffer);
 
       const relativeUrl = `/uploads/${safeFilename}`;
       const host = req.headers.host || `localhost:${PORT}`;
@@ -319,7 +346,8 @@ const server = http.createServer(async (req, res) => {
         success: true,
         filename: safeFilename,
         url: relativeUrl,
-        fullUrl
+        fullUrl: fullUrl,
+        storage: 'local'
       });
     }
 

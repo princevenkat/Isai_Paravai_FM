@@ -20,16 +20,19 @@ class RemoteStationDataSource implements StationDataSource {
       final response = await _client.get(uri).timeout(const Duration(seconds: 4));
 
       if (response.statusCode == 200) {
-        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-        if (decoded is Map<String, dynamic> && decoded.containsKey('stations')) {
-          final list = (decoded['stations'] as List<dynamic>)
-              .map((e) => RadioStation.fromJson(e as Map<String, dynamic>))
-              .toList();
+        final contentType = response.headers['content-type'] ?? '';
+        if (contentType.contains('application/json')) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is Map<String, dynamic> && decoded.containsKey('stations')) {
+            final list = (decoded['stations'] as List<dynamic>)
+                .map((e) => RadioStation.fromJson(e as Map<String, dynamic>))
+                .toList();
 
-          if (list.isNotEmpty) {
-            // Save to offline persistent cache
-            _saveToCache(response.body);
-            return list;
+            if (list.isNotEmpty) {
+              // Save to offline persistent cache
+              _saveToCache(response.body);
+              return list;
+            }
           }
         }
       }

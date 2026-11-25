@@ -17,6 +17,7 @@
   "author": "Isai Paravai FM Team",
   "license": "MIT",
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "mysql2": "^3.24.6"
   }
 }
