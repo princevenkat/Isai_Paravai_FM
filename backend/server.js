@@ -1,7 +1,6 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const url = require('url');
 const db = require('./db');
 
 const PORT = process.env.PORT || 3000;
@@ -36,7 +35,10 @@ function pruneActiveListeners() {
     }
   }
 }
-setInterval(pruneActiveListeners, 15000);
+// Active listener cleanup interval (only when running as standalone server)
+if (require.main === module) {
+  setInterval(pruneActiveListeners, 15000);
+}
 
 // MIME types for static files
 const MIME_TYPES = {
@@ -71,9 +73,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const parsedUrl = url.parse(req.url, true);
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
-  const query = parsedUrl.query;
+  const query = Object.fromEntries(parsedUrl.searchParams.entries());
 
   // JSON Body Parser Helper
   function readBody() {
@@ -381,11 +383,15 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`=======================================================`);
-  console.log(`🚀 Isai Paravai FM - MySQL Powered Web Backend Running`);
-  console.log(`📡 URL: http://localhost:${PORT}`);
-  console.log(`📊 Reseller & Control Dashboard: http://localhost:${PORT}/`);
-  console.log(`🗄️ Database: MySQL 8.0 [isai_paravai_radio]`);
-  console.log(`=======================================================`);
-});
+if (require.main === module) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`=======================================================`);
+    console.log(`🚀 Isai Paravai FM - MySQL Powered Web Backend Running`);
+    console.log(`📡 URL: http://localhost:${PORT}`);
+    console.log(`📊 Reseller & Control Dashboard: http://localhost:${PORT}/`);
+    console.log(`🗄️ Database: MySQL 8.0 [isai_paravai_radio]`);
+    console.log(`=======================================================`);
+  });
+}
+
+module.exports = server;

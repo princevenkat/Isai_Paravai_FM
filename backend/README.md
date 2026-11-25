@@ -86,3 +86,46 @@ Update without rebuilding the app:
 - In Android Emulator: uses `http://10.0.2.2:3000`.
 - On Physical Android Device: set `defaultBaseUrl` in `api_config.dart` to your PC's local IP (e.g., `http://192.168.1.100:3000`) or your hosted domain.
 - **Offline First**: All branding and stations are cached locally using `SharedPreferences`, so if the server is offline or unreachable, the mobile app launches instantly without any delay.
+
+---
+
+## ☁️ Deploying to Vercel (Production)
+
+### Why `ECONNREFUSED 127.0.0.1:3306` Happened
+Vercel is a serverless cloud environment (AWS Lambda). On Vercel:
+1. `localhost` / `127.0.0.1` refers to the isolated serverless container, **not your computer**. There is no MySQL server running inside Vercel.
+2. To use MySQL on Vercel, you need a **cloud-hosted MySQL database**.
+
+### Free Cloud MySQL Providers (Recommended)
+1. **TiDB Cloud (Free Serverless)**:
+   - Go to [tidbcloud.com](https://tidbcloud.com) -> Create free Serverless cluster.
+   - Click **Connect** -> Copy connection parameters or standard MySQL connection string.
+2. **Aiven for MySQL**:
+   - Go to [aiven.io](https://aiven.io) -> Free MySQL service.
+3. **Railway**:
+   - Go to [railway.app](https://railway.app) -> New Project -> Provision MySQL -> Copy `DATABASE_URL`.
+
+### Setting Environment Variables in Vercel
+In your Vercel Dashboard -> Your Project -> **Settings** -> **Environment Variables**, add:
+
+| Variable | Example Value | Description |
+| :--- | :--- | :--- |
+| `DB_HOST` | `gateway01.us-east-1.prod.aws.tidbcloud.com` | Cloud MySQL host |
+| `DB_PORT` | `4000` (or `3306`) | Cloud MySQL port |
+| `DB_USER` | `xxxx.root` | Database username |
+| `DB_PASSWORD` | `your_secret_password` | Database password |
+| `DB_NAME` | `isai_paravai_radio` | Database name |
+| `DB_SSL` | `true` | Required for secure cloud connections |
+
+*Alternatively, you can provide a single `DATABASE_URL`:*
+```
+DATABASE_URL=mysql://user:password@host:port/database?ssl={"rejectUnauthorized":false}
+```
+
+### Auto-Fallback (Safe Mode)
+Even if your cloud database credentials are not yet configured on Vercel, the backend automatically enters **Safe Mode**:
+- `GET /api/stations` returns all 35 Tamil stations from local bundled data.
+- `GET /api/categories` returns all 11 default genres.
+- `GET /api/branding` and `GET /api/theme` return full brand configurations.
+- The web dashboard loads properly and reports database status in the Database Health panel.
+- The deprecated `url.parse()` warning has been replaced with the modern WHATWG `new URL()` API.
