@@ -319,17 +319,28 @@ const server = http.createServer(async (req, res) => {
         try {
           const { put } = require('@vercel/blob');
           const contentType = MIME_TYPES[ext.toLowerCase()] || 'image/png';
-          const blob = await put(`uploads/${safeFilename}`, buffer, {
-            access: 'public',
-            contentType,
-            addRandomSuffix: false
-          });
+          let blob;
+          try {
+            blob = await put(`uploads/${safeFilename}`, buffer, {
+              access: 'public',
+              contentType,
+              addRandomSuffix: false
+            });
+          } catch (pubErr) {
+            // Support stores created with Private access mode
+            blob = await put(`uploads/${safeFilename}`, buffer, {
+              access: 'private',
+              contentType,
+              addRandomSuffix: false
+            });
+          }
 
+          const fileUrl = blob.url || blob.downloadUrl;
           return sendJson(200, {
             success: true,
             filename: safeFilename,
-            url: blob.url,
-            fullUrl: blob.url,
+            url: fileUrl,
+            fullUrl: fileUrl,
             storage: 'vercel-blob'
           });
         } catch (blobErr) {
