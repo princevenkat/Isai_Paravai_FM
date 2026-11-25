@@ -108,6 +108,16 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   }
 
+  function sanitizeMediaUrl(mediaUrl) {
+    if (!mediaUrl || typeof mediaUrl !== 'string') return mediaUrl;
+    if (mediaUrl.includes('.private.blob.vercel-storage.com')) {
+      const host = req.headers.host || `localhost:${PORT}`;
+      const protocol = req.headers['x-forwarded-proto'] || 'https';
+      return `${protocol}://${host}/api/media/blob?url=${encodeURIComponent(mediaUrl)}`;
+    }
+    return mediaUrl;
+  }
+
   try {
     // ==========================================
     // 1. HEALTH & DATABASE STATUS
@@ -153,6 +163,10 @@ const server = http.createServer(async (req, res) => {
     // ==========================================
     if (pathname === '/api/branding' && req.method === 'GET') {
       const branding = await db.getBranding();
+      if (branding) {
+        branding.logo_url = sanitizeMediaUrl(branding.logo_url);
+        branding.launcher_icon_url = sanitizeMediaUrl(branding.launcher_icon_url);
+      }
       return sendJson(200, branding || {});
     }
 
@@ -183,12 +197,20 @@ const server = http.createServer(async (req, res) => {
     // ==========================================
     if (pathname === '/api/config' && req.method === 'GET') {
       const branding = await db.getBranding();
+      if (branding) {
+        branding.logo_url = sanitizeMediaUrl(branding.logo_url);
+        branding.launcher_icon_url = sanitizeMediaUrl(branding.launcher_icon_url);
+      }
       const theme = await db.getTheme();
       const categories = await db.getAllCategories();
+      const sanitizedCategories = categories.map(c => ({
+        ...c,
+        imageUrl: sanitizeMediaUrl(c.imageUrl)
+      }));
       return sendJson(200, {
         branding: branding || {},
         theme: theme || {},
-        categories: categories || [],
+        categories: sanitizedCategories || [],
         announcement: branding?.announcement || '',
         streamTimeoutMs: branding?.stream_timeout_ms || 12000,
         version: branding?.version || '1.0.0',
@@ -210,6 +232,7 @@ const server = http.createServer(async (req, res) => {
 
       const enhanced = stations.map(st => ({
         ...st,
+        logoUrl: sanitizeMediaUrl(st.logoUrl),
         activeListeners: activeMap[st.id] || 0
       }));
 
@@ -296,6 +319,35 @@ const server = http.createServer(async (req, res) => {
     // ==========================================
     // 7. FILE UPLOAD (FOR LOGO, LAUNCHER, STATIONS & CATEGORIES)
     // ==========================================
+    if (pathname === '/api/media/blob' && req.method === 'GET') {
+      const blobUrl = query.url;
+      if (!blobUrl) return sendJson(400, { error: 'url parameter required' });
+
+      try {
+        const { get } = require('@vercel/blob');
+        const result = await get(blobUrl, { access: 'private' });
+        if (!result) return sendJson(404, { error: 'Image not found in blob store' });
+
+        const contentType = result.blob?.contentType || 'image/png';
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Access-Control-Allow-Origin': '*'
+        });
+
+        const { Readable } = require('stream');
+        if (result.stream && typeof Readable.fromWeb === 'function') {
+          Readable.fromWeb(result.stream).pipe(res);
+        } else {
+          res.end();
+        }
+        return;
+      } catch (err) {
+        console.error('Blob proxy fetch error:', err.message);
+        return sendJson(500, { error: err.message });
+      }
+    }
+
     if (pathname === '/api/upload' && req.method === 'POST') {
       const body = await readBody();
       if (!body.filename || (!body.data && !body.base64)) {
@@ -335,7 +387,15 @@ const server = http.createServer(async (req, res) => {
             });
           }
 
-          const fileUrl = blob.url || blob.downloadUrl;
+          let fileUrl = blob.url || blob.downloadUrl;
+
+          // If store is Private, convert to public proxy URL so <img> and mobile app load it directly
+          if (fileUrl && fileUrl.includes('.private.blob.vercel-storage.com')) {
+            const host = req.headers.host || `localhost:${PORT}`;
+            const protocol = req.headers['x-forwarded-proto'] || 'https';
+            fileUrl = `${protocol}://${host}/api/media/blob?url=${encodeURIComponent(fileUrl)}`;
+          }
+
           return sendJson(200, {
             success: true,
             filename: safeFilename,

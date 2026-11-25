@@ -1261,8 +1261,8 @@
         document.getElementById('header-app-name').innerText = b.app_name || 'Isai Paravai FM';
         document.getElementById('header-author').innerText = b.author ? `${b.author} • White-Label Control` : 'White-Label Control Center';
         if (b.logo_url) {
-          document.getElementById('header-logo').src = b.logo_url;
-          document.getElementById('mock-logo-img').src = b.logo_url;
+          document.getElementById('header-logo').src = resolveMediaUrl(b.logo_url);
+          document.getElementById('mock-logo-img').src = resolveMediaUrl(b.logo_url);
         }
         document.getElementById('mock-app-title').innerText = b.app_name || 'Isai Paravai FM';
         document.getElementById('mock-app-tagline').innerText = b.app_tagline || 'உங்கள் இசை... உங்கள் வானொலி';
@@ -1591,12 +1591,20 @@
       reader.readAsDataURL(file);
     }
 
+    function resolveMediaUrl(url) {
+      if (!url) return '';
+      if (url.includes('.private.blob.vercel-storage.com')) {
+        return '/api/media/blob?url=' + encodeURIComponent(url);
+      }
+      return url;
+    }
+
     function updateImagePreview(inputId, previewImgId) {
       const url = (document.getElementById(inputId)?.value || '').trim();
       const img = document.getElementById(previewImgId);
       if (!img) return;
       if (url) {
-        img.src = url;
+        img.src = resolveMediaUrl(url);
         img.style.display = 'block';
         img.onerror = () => { img.style.display = 'none'; };
       } else {
