@@ -236,7 +236,7 @@ class HomeScreen extends ConsumerWidget {
 
   Widget _buildHeader(BuildContext context) {
     final brand = BrandConfigService.instance;
-    final logo = brand.launcherIconUrl.isNotEmpty ? brand.launcherIconUrl : brand.logoUrl;
+    final logo = brand.logoUrl.isNotEmpty ? brand.logoUrl : brand.launcherIconUrl;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -269,20 +269,24 @@ class HomeScreen extends ConsumerWidget {
                                 width: 44,
                                 height: 44,
                                 fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) => Container(
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: AppColors.primaryGradient,
-                                  ),
-                                  child: const Icon(Icons.radio, color: Colors.white, size: 24),
+                                placeholder: (_, __) => Image.asset(
+                                  'assets/images/app_logo_full.png',
+                                  width: 44,
+                                  height: 44,
+                                  fit: BoxFit.cover,
+                                ),
+                                errorWidget: (_, __, ___) => Image.asset(
+                                  'assets/images/app_logo_full.png',
+                                  width: 44,
+                                  height: 44,
+                                  fit: BoxFit.cover,
                                 ),
                               )
-                            : Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: AppColors.primaryGradient,
-                                ),
-                                child: const Icon(Icons.radio, color: Colors.white, size: 24),
+                            : Image.asset(
+                                'assets/images/app_logo_full.png',
+                                width: 44,
+                                height: 44,
+                                fit: BoxFit.cover,
                               ),
                       ),
                     ),

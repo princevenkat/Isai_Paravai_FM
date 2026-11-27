@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/constants/app_colors.dart';
 import '../../services/storage/brand_config_service.dart';
@@ -14,6 +15,22 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _checkNotificationPermissionSync();
+  }
+
+  Future<void> _checkNotificationPermissionSync() async {
+    final status = await Permission.notification.status;
+    if (mounted && status.isDenied) {
+      final settingsService = ref.read(settingsServiceProvider);
+      if (settingsService.getNotificationsEnabled()) {
+        await settingsService.setNotificationsEnabled(false);
+        setState(() {});
+      }
+    }
+  }
   @override
   Widget build(BuildContext context) {
     ref.watch(brandConfigProvider);
@@ -118,8 +135,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   value: settingsService.getNotificationsEnabled(),
                   activeColor: AppColors.neonHighlight,
                   onChanged: (val) async {
+                    if (val) {
+                      final status = await Permission.notification.status;
+                      if (!status.isGranted) {
+                        final requested = await Permission.notification.request();
+                        if (!requested.isGranted) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: const Text('Notification permission is required to display playback controls.'),
+                                action: SnackBarAction(
+                                  label: 'Open Settings',
+                                  onPressed: () => openAppSettings(),
+                                ),
+                              ),
+                            );
+                          }
+                          await settingsService.setNotificationsEnabled(false);
+                          setState(() {});
+                          return;
+                        }
+                      }
+                    }
                     await settingsService.setNotificationsEnabled(val);
-                    setState(() {});
+                    if (context.mounted) {
+                      setState(() {});
+                    }
                   },
                 ),
               ]),
@@ -134,13 +175,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       color: AppColors.neonHighlight),
                   title: const Text('Share App'),
                   subtitle: Text(
-                    'Share Isai Paravai FM with friends and family',
+                    'Share ${BrandConfigService.instance.appName} with friends and family',
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                   trailing: const Icon(Icons.chevron_right, color: Colors.white),
-                  onTap: () {
-                    Share.share(
-                      'Download ${BrandConfigService.instance.appFullName}! Listen to 24x7 live Tamil radio stations. ${BrandConfigService.instance.appTagline}.',
+                  onTap: () async {
+                    final brand = BrandConfigService.instance;
+                    final box = context.findRenderObject() as RenderBox?;
+                    final origin = box != null
+                        ? box.localToGlobal(Offset.zero) & box.size
+                        : null;
+                    final appUrl = brand.websiteUrl.isNotEmpty
+                        ? brand.websiteUrl
+                        : 'https://play.google.com/store/apps/details?id=com.tamilradio.isai.fmradio';
+                    final shareText = '🎵 ${brand.appFullName}\n'
+                        '${brand.appTagline} • ${brand.appTaglineEn}\n\n'
+                        'Tune in to 24x7 non-stop Tamil FM radio stations live:\n'
+                        '$appUrl';
+                    await Share.share(
+                      shareText,
+                      subject: brand.appFullName,
+                      sharePositionOrigin: origin,
                     );
                   },
                 ),

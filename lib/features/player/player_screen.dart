@@ -150,8 +150,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   color: Colors.white,
                                 ),
                                 onPressed: () {
+                                  final box = context.findRenderObject() as RenderBox?;
+                                  final origin = box != null
+                                      ? box.localToGlobal(Offset.zero) & box.size
+                                      : null;
+                                  final link = station.websiteUrl.isNotEmpty
+                                      ? station.websiteUrl
+                                      : (BrandConfigService.instance.websiteUrl.isNotEmpty
+                                          ? BrandConfigService.instance.websiteUrl
+                                          : 'https://play.google.com/store/apps/details?id=com.tamilradio.isai.fmradio');
                                   Share.share(
-                                    'Listen to ${station.name} on ${BrandConfigService.instance.appFullName}!\n${station.websiteUrl}',
+                                    '📻 Listening to ${station.name} on ${BrandConfigService.instance.appFullName}!\n\n👉 Tune in: $link',
+                                    subject: station.name,
+                                    sharePositionOrigin: origin,
                                   );
                                 },
                               ),
