@@ -43,6 +43,8 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       _session = await AudioSession.instance;
       await _session?.configure(const AudioSessionConfiguration.music());
 
+      bool playInterrupted = false;
+
       _session?.interruptionEventStream.listen((event) {
         if (event.begin) {
           switch (event.type) {
@@ -51,7 +53,10 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
               break;
             case AudioInterruptionType.pause:
             case AudioInterruptionType.unknown:
-              _player.pause();
+              if (_player.playing) {
+                playInterrupted = true;
+                _player.pause();
+              }
               break;
           }
         } else {
@@ -60,9 +65,13 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
               _player.setVolume(1.0);
               break;
             case AudioInterruptionType.pause:
-              _player.play();
+              if (playInterrupted) {
+                playInterrupted = false;
+                _player.play();
+              }
               break;
             case AudioInterruptionType.unknown:
+              playInterrupted = false;
               break;
           }
         }
@@ -181,12 +190,43 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> play() => _player.play();
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() async {
+    await _player.pause();
+    playbackState.add(playbackState.value.copyWith(
+      processingState: AudioProcessingState.ready,
+      playing: false,
+      controls: [
+        MediaControl.skipToPrevious,
+        MediaControl.play,
+        MediaControl.stop,
+        MediaControl.skipToNext,
+      ],
+    ));
+  }
 
   @override
   Future<void> stop() async {
     await _player.stop();
+    playbackState.add(playbackState.value.copyWith(
+      processingState: AudioProcessingState.idle,
+      playing: false,
+      controls: [
+        MediaControl.play,
+      ],
+    ));
     return super.stop();
+  }
+
+  @override
+  Future<void> onTaskRemoved() async {
+    // Completely stop audio and destroy foreground service when app is swiped away from Android recent tasks
+    await stop();
+  }
+
+  @override
+  Future<void> onNotificationDeleted() async {
+    // Completely stop audio and release audio resources when notification is swiped away
+    await stop();
   }
 
   @override
