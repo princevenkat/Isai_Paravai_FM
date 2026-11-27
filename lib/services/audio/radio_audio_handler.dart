@@ -17,6 +17,9 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   List<double> _eqGains = const [0.0, 0.0, 0.0, 0.0, 0.0];
   double _eqBassBoost = 0.2;
 
+  // Interruption state tracking
+  bool _playInterrupted = false;
+
   // Callbacks for next/previous station switching
   Future<void> Function()? onNextStation;
   Future<void> Function()? onPreviousStation;
@@ -25,10 +28,12 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
     _pipeline = AudioPipeline(
       androidAudioEffects: [_equalizer, _loudnessEnhancer],
     );
-    // Explicitly disable offload scheduling so Android audio effects are not bypassed by DSP offload
+    // Explicitly disable offload scheduling so Android audio effects are not bypassed by DSP offload.
+    // Also disable handleInterruptions so just_audio does not auto-play on focus restoration when paused.
     _player = AudioPlayer(
       audioPipeline: _pipeline,
       androidOffloadSchedulingEnabled: false,
+      handleInterruptions: false,
     );
     _init();
   }
@@ -43,8 +48,6 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       _session = await AudioSession.instance;
       await _session?.configure(const AudioSessionConfiguration.music());
 
-      bool playInterrupted = false;
-
       _session?.interruptionEventStream.listen((event) {
         if (event.begin) {
           switch (event.type) {
@@ -54,7 +57,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
             case AudioInterruptionType.pause:
             case AudioInterruptionType.unknown:
               if (_player.playing) {
-                playInterrupted = true;
+                _playInterrupted = true;
                 _player.pause();
               }
               break;
@@ -65,13 +68,15 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
               _player.setVolume(1.0);
               break;
             case AudioInterruptionType.pause:
-              if (playInterrupted) {
-                playInterrupted = false;
+              if (_playInterrupted && !_player.playing) {
+                _playInterrupted = false;
                 _player.play();
+              } else {
+                _playInterrupted = false;
               }
               break;
             case AudioInterruptionType.unknown:
-              playInterrupted = false;
+              _playInterrupted = false;
               break;
           }
         }
@@ -79,6 +84,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
 
       // Handle headphones unplugged (becoming noisy)
       _session?.becomingNoisyEventStream.listen((_) {
+        _playInterrupted = false;
         _player.pause();
       });
     } catch (e) {
@@ -187,10 +193,14 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() {
+    _playInterrupted = false;
+    return _player.play();
+  }
 
   @override
   Future<void> pause() async {
+    _playInterrupted = false;
     await _player.pause();
     playbackState.add(playbackState.value.copyWith(
       processingState: AudioProcessingState.ready,
@@ -206,6 +216,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    _playInterrupted = false;
     await _player.stop();
     playbackState.add(playbackState.value.copyWith(
       processingState: AudioProcessingState.idle,

@@ -28,10 +28,10 @@ class _TamilRadioAppState extends ConsumerState<TamilRadioApp> with WidgetsBindi
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.detached) {
       // App is being completely closed/killed
-      final player = ref.read(radioPlayerServiceProvider);
-      if (!player.state.isPlaying) {
+      try {
+        final player = ref.read(radioPlayerServiceProvider);
         player.stop();
-      }
+      } catch (_) {}
     }
   }
 

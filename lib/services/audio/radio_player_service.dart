@@ -197,18 +197,20 @@ class RadioPlayerService extends ChangeNotifier {
 
   Future<void> pause() async {
     AnalyticsService.instance.stopListening();
+    _state = _state.copyWith(status: PlayerStatus.paused);
+    notifyListeners();
     await _audioHandler.pause();
   }
 
   Future<void> stop() async {
     AnalyticsService.instance.stopListening();
-    await _audioHandler.stop();
     _state = _state.copyWith(status: PlayerStatus.idle);
     notifyListeners();
+    await _audioHandler.stop();
   }
 
   Future<void> togglePlayPause() async {
-    if (_state.isPlaying) {
+    if (_state.isPlaying || _state.isLoading || _state.status == PlayerStatus.reconnecting) {
       await pause();
     } else {
       if (_state.currentStation != null) {

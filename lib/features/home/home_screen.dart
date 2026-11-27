@@ -376,9 +376,9 @@ class HomeScreen extends ConsumerWidget {
     if (featured.isEmpty) return const SizedBox.shrink();
     final primary = featured.first;
     final playerService = ref.watch(radioPlayerServiceProvider);
-    final isPlayingThis =
-        playerService.state.currentStation?.id == primary.id &&
-        playerService.state.isPlaying;
+    final isCurrent = playerService.state.currentStation?.id == primary.id;
+    final isPlayingThis = isCurrent &&
+        (playerService.state.isPlaying || playerService.state.isLoading);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 10, 20, 16),

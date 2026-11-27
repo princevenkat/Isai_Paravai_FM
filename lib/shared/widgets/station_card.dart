@@ -22,7 +22,7 @@ class StationCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final playerState = ref.watch(radioPlayerServiceProvider).state;
     final isCurrentStation = playerState.currentStation?.id == station.id;
-    final isPlayingThis = isCurrentStation && playerState.isPlaying;
+    final isPlayingThis = isCurrentStation && (playerState.isPlaying || playerState.isLoading);
     final favoriteIds = ref.watch(favoriteIdsProvider);
     final isFav = favoriteIds.contains(station.id);
 
