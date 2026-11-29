@@ -645,30 +645,31 @@
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.15);
       color: rgba(255, 255, 255, 0.35);
-      font-size: 14px;
+      font-size: 18px;
       line-height: 1;
-      padding: 5px 9px;
+      width: 32px;
+      height: 32px;
       border-radius: 8px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      font-weight: 600;
+      justify-content: center;
       transition: all 0.2s ease;
-      white-space: nowrap;
+      user-select: none;
+      flex-shrink: 0;
     }
     .star-btn:hover {
-      transform: scale(1.05);
+      transform: scale(1.15);
       border-color: var(--gold);
       color: var(--gold);
-      background: rgba(255, 210, 31, 0.15);
+      background: rgba(255, 210, 31, 0.18);
     }
     .star-btn.featured {
       color: var(--gold);
       border-color: var(--gold);
-      background: rgba(255, 210, 31, 0.2);
-      box-shadow: 0 0 12px rgba(255, 210, 31, 0.35);
-      font-weight: 700;
+      background: rgba(255, 210, 31, 0.22);
+      box-shadow: 0 0 12px rgba(255, 210, 31, 0.45);
+      text-shadow: 0 0 8px rgba(255, 210, 31, 0.6);
     }
     .badge-featured {
       background: rgba(255, 210, 31, 0.2);
@@ -1534,11 +1535,11 @@
           <td><span style="color: var(--text-muted); font-size: 12px;">${escapeHtml(st.location || 'Tamil Nadu')}</span></td>
           <td><span style="color: var(--gold); font-weight: 700;">${st.bitrate || 128}k</span></td>
           <td>
-            <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
               <button type="button" class="star-btn ${st.isFeatured ? 'featured' : ''}" 
                       title="${st.isFeatured ? 'Featured Station ⭐ (Click to remove from featured)' : 'Click to make Featured Station ⭐'}" 
                       onclick="toggleStationFeatured('${st.id}', ${!st.isFeatured}, event)">
-                ${st.isFeatured ? '★ Featured' : '☆ Feature'}
+                ${st.isFeatured ? '★' : '☆'}
               </button>
               <span class="badge ${st.status === 'verifiedLive' ? 'badge-live' : ''}">${st.status === 'verifiedLive' ? 'LIVE' : 'OFFLINE'}</span>
             </div>
