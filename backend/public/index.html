@@ -604,6 +604,91 @@
       display: none;
       z-index: 9999;
     }
+
+    /* Drag & Drop Reordering */
+    tr.draggable-row {
+      cursor: grab;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    tr.dragging {
+      opacity: 0.35 !important;
+      background: rgba(230, 0, 126, 0.25) !important;
+      outline: 2px dashed var(--magenta) !important;
+    }
+    tr.drag-over-top {
+      border-top: 3px solid var(--magenta) !important;
+      box-shadow: 0 -4px 12px rgba(230, 0, 126, 0.5);
+    }
+    tr.drag-over-bottom {
+      border-bottom: 3px solid var(--magenta) !important;
+      box-shadow: 0 4px 12px rgba(230, 0, 126, 0.5);
+    }
+    .drag-handle {
+      cursor: grab;
+      font-size: 18px;
+      color: var(--text-muted);
+      user-select: none;
+      width: 36px;
+      text-align: center;
+      transition: color 0.2s, transform 0.2s;
+    }
+    .drag-handle:hover {
+      color: var(--gold);
+      transform: scale(1.25);
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    /* Star / Featured Toggle Button */
+    .star-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: rgba(255, 255, 255, 0.35);
+      font-size: 14px;
+      line-height: 1;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+    .star-btn:hover {
+      transform: scale(1.05);
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(255, 210, 31, 0.15);
+    }
+    .star-btn.featured {
+      color: var(--gold);
+      border-color: var(--gold);
+      background: rgba(255, 210, 31, 0.2);
+      box-shadow: 0 0 12px rgba(255, 210, 31, 0.35);
+      font-weight: 700;
+    }
+    .badge-featured {
+      background: rgba(255, 210, 31, 0.2);
+      color: var(--gold);
+      border: 1px solid rgba(255, 210, 31, 0.4);
+      font-weight: 700;
+    }
+    .reorder-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--gold);
+      background: rgba(255, 210, 31, 0.1);
+      border: 1px solid rgba(255, 210, 31, 0.25);
+      padding: 4px 10px;
+      border-radius: 20px;
+      margin-left: 10px;
+      vertical-align: middle;
+    }
   </style>
 </head>
 <body>
@@ -860,7 +945,7 @@
       <div class="panel">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">📻 Dynamic Radio Stations (MySQL)</h2>
+            <h2 class="panel-title">📻 Dynamic Radio Stations (MySQL) <span class="reorder-hint">⠿ Drag rows to reorder</span></h2>
             <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
               Manage streams, bitrates, categories, and live status. Updates apply to mobile devices instantly.
             </div>
@@ -886,18 +971,19 @@
           <table>
             <thead>
               <tr>
+                <th style="width: 38px; text-align: center;" title="Drag & drop rows to reorder">↕</th>
                 <th>Station</th>
                 <th>Category</th>
                 <th>Location</th>
                 <th>Bitrate</th>
-                <th>Status</th>
+                <th>Status & ⭐ Featured</th>
                 <th>Views</th>
                 <th>Listen Time</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody id="stations-table-body">
-              <tr><td colspan="8" style="text-align: center; padding: 40px;">Loading MySQL stations...</td></tr>
+              <tr><td colspan="9" style="text-align: center; padding: 40px;">Loading MySQL stations...</td></tr>
             </tbody>
           </table>
         </div>
@@ -909,9 +995,9 @@
       <div class="panel">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">📂 Station Categories & Genres</h2>
+            <h2 class="panel-title">📂 Station Categories & Genres <span class="reorder-hint">⠿ Drag rows to reorder</span></h2>
             <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
-              Manage radio categories and genres. Changes reflect dynamically across the mobile app explore screen.
+              Manage radio categories and genres. Drag rows up or down to rearrange the explore screen order.
             </div>
           </div>
           <button class="btn btn-primary" onclick="openAddCategoryModal()">➕ Add Category</button>
@@ -921,17 +1007,18 @@
           <table>
             <thead>
               <tr>
+                <th style="width: 38px; text-align: center;" title="Drag & drop rows to reorder">↕</th>
                 <th>Preview</th>
                 <th>Category ID (Slug)</th>
                 <th>English Name</th>
                 <th>Tamil Name</th>
                 <th>Icon Name</th>
-                <th>Sort Order</th>
+                <th>Order</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody id="categories-table-body">
-              <tr><td colspan="7" style="text-align: center; padding: 30px;">Loading MySQL categories...</td></tr>
+              <tr><td colspan="8" style="text-align: center; padding: 30px;">Loading MySQL categories...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1428,11 +1515,12 @@
     function renderStationsTable(list) {
       const tbody = document.getElementById('stations-table-body');
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 30px;">No stations found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px;">No stations found.</td></tr>';
         return;
       }
       tbody.innerHTML = list.map(st => `
-        <tr>
+        <tr class="draggable-row" data-id="${st.id}">
+          <td class="drag-handle" title="Drag to reorder station">⠿</td>
           <td>
             <div style="display: flex; align-items: center; gap: 10px;">
               <img src="${escapeHtml(st.logoUrl)}" class="station-thumb" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📻</text></svg>'">
@@ -1446,8 +1534,14 @@
           <td><span style="color: var(--text-muted); font-size: 12px;">${escapeHtml(st.location || 'Tamil Nadu')}</span></td>
           <td><span style="color: var(--gold); font-weight: 700;">${st.bitrate || 128}k</span></td>
           <td>
-            <span class="badge ${st.status === 'verifiedLive' ? 'badge-live' : ''}">${st.status === 'verifiedLive' ? 'LIVE' : 'OFFLINE'}</span>
-            ${st.isFeatured ? '<span class="badge" style="background: rgba(255, 210, 31, 0.2); color: var(--gold);">FEATURED</span>' : ''}
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <button type="button" class="star-btn ${st.isFeatured ? 'featured' : ''}" 
+                      title="${st.isFeatured ? 'Featured Station ⭐ (Click to remove from featured)' : 'Click to make Featured Station ⭐'}" 
+                      onclick="toggleStationFeatured('${st.id}', ${!st.isFeatured}, event)">
+                ${st.isFeatured ? '★ Featured' : '☆ Feature'}
+              </button>
+              <span class="badge ${st.status === 'verifiedLive' ? 'badge-live' : ''}">${st.status === 'verifiedLive' ? 'LIVE' : 'OFFLINE'}</span>
+            </div>
           </td>
           <td>${st.views || 0}</td>
           <td><strong style="color: var(--magenta);">${st.formattedListenTime || formatSec(st.totalListenSeconds || 0)}</strong></td>
@@ -1460,6 +1554,31 @@
           </td>
         </tr>
       `).join('');
+
+      initTableDragAndDrop('stations-table-body', handleStationsReorder);
+    }
+
+    async function toggleStationFeatured(id, newFeatured, e) {
+      if (e) e.stopPropagation();
+      const st = allStations.find(s => s.id === id);
+      if (!st) return;
+      const oldVal = st.isFeatured;
+      st.isFeatured = newFeatured;
+      renderStationsTable(allStations);
+
+      try {
+        const res = await fetch(`/api/stations/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isFeatured: newFeatured })
+        });
+        if (!res.ok) throw new Error('Server returned error');
+        showToast(newFeatured ? `⭐ "${st.name}" marked as Featured!` : `☆ "${st.name}" removed from Featured`);
+      } catch (err) {
+        st.isFeatured = oldVal;
+        renderStationsTable(allStations);
+        alert('Failed to update featured status: ' + err.message);
+      }
     }
 
     function formatSec(s) {
@@ -1655,11 +1774,12 @@
       const tbody = document.getElementById('categories-table-body');
       if (!tbody) return;
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 30px;">No categories found. Click Add Category to create one.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 30px;">No categories found. Click Add Category to create one.</td></tr>';
         return;
       }
-      tbody.innerHTML = list.map(c => `
-        <tr>
+      tbody.innerHTML = list.map((c, index) => `
+        <tr class="draggable-row" data-id="${c.id}">
+          <td class="drag-handle" title="Drag to reorder category">⠿</td>
           <td>
             ${c.imageUrl ? `<img src="${escapeHtml(c.imageUrl)}" style="width: 38px; height: 38px; border-radius: 8px; object-fit: cover;" onerror="this.style.display='none'">` : `<div style="width: 38px; height: 38px; border-radius: 8px; background: rgba(230,0,126,0.15); display: flex; align-items: center; justify-content: center; font-size: 16px;">📁</div>`}
           </td>
@@ -1667,7 +1787,7 @@
           <td><strong style="color: #fff;">${escapeHtml(c.nameEn)}</strong></td>
           <td style="color: var(--text-secondary); font-family: 'Noto Sans Tamil', sans-serif;">${escapeHtml(c.nameTa || '')}</td>
           <td><span class="badge" style="background: rgba(75,8,122,0.5); color: var(--gold);">${escapeHtml(c.iconName || 'radio')}</span></td>
-          <td><span style="font-weight: 700; color: var(--text-muted);">${c.displayOrder || 0}</span></td>
+          <td><span class="badge" style="background: rgba(230,0,126,0.18); color: var(--magenta); font-weight: 700;">#${index + 1}</span></td>
           <td>
             <div style="display: flex; gap: 4px;">
               <button class="action-btn" onclick="openEditCategoryModal('${c.id}')">✏️ Edit</button>
@@ -1676,6 +1796,127 @@
           </td>
         </tr>
       `).join('');
+
+      initTableDragAndDrop('categories-table-body', handleCategoriesReorder);
+    }
+
+    // ==========================================
+    // DRAG & DROP TABLE REORDERING
+    // ==========================================
+    function initTableDragAndDrop(tbodyId, onReorderCallback) {
+      const tbody = document.getElementById(tbodyId);
+      if (!tbody) return;
+
+      let draggedRow = null;
+
+      tbody.querySelectorAll('tr.draggable-row').forEach(row => {
+        row.setAttribute('draggable', 'true');
+
+        row.addEventListener('dragstart', (e) => {
+          draggedRow = row;
+          row.classList.add('dragging');
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', row.dataset.id || '');
+        });
+
+        row.addEventListener('dragend', () => {
+          if (draggedRow) {
+            draggedRow.classList.remove('dragging');
+            draggedRow = null;
+          }
+          tbody.querySelectorAll('tr').forEach(r => r.classList.remove('drag-over-top', 'drag-over-bottom'));
+          
+          const newOrder = Array.from(tbody.querySelectorAll('tr.draggable-row')).map(r => r.dataset.id);
+          if (onReorderCallback) onReorderCallback(newOrder);
+        });
+
+        row.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (!draggedRow || draggedRow === row) return;
+
+          const rect = row.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          tbody.querySelectorAll('tr').forEach(r => {
+            if (r !== row) r.classList.remove('drag-over-top', 'drag-over-bottom');
+          });
+
+          if (e.clientY < midY) {
+            row.classList.add('drag-over-top');
+            row.classList.remove('drag-over-bottom');
+          } else {
+            row.classList.add('drag-over-bottom');
+            row.classList.remove('drag-over-top');
+          }
+        });
+
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (!draggedRow || draggedRow === row) return;
+
+          const rect = row.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          if (e.clientY < midY) {
+            tbody.insertBefore(draggedRow, row);
+          } else {
+            tbody.insertBefore(draggedRow, row.nextSibling);
+          }
+          row.classList.remove('drag-over-top', 'drag-over-bottom');
+        });
+      });
+    }
+
+    async function handleStationsReorder(newOrder) {
+      const idMap = new Map();
+      newOrder.forEach((id, idx) => idMap.set(id, idx));
+      allStations.sort((a, b) => {
+        const orderA = idMap.has(a.id) ? idMap.get(a.id) : 9999;
+        const orderB = idMap.has(b.id) ? idMap.get(b.id) : 9999;
+        return orderA - orderB;
+      });
+      allStations.forEach(s => {
+        if (idMap.has(s.id)) s.sortOrder = idMap.get(s.id);
+      });
+
+      try {
+        const res = await fetch('/api/stations/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderedIds: newOrder })
+        });
+        if (!res.ok) throw new Error('Server returned error');
+        showToast('📻 Radio stations reordered successfully!');
+      } catch (err) {
+        showToast('⚠️ Error saving station order: ' + err.message);
+      }
+    }
+
+    async function handleCategoriesReorder(newOrder) {
+      const idMap = new Map();
+      newOrder.forEach((id, idx) => idMap.set(id, idx));
+      allCategories.sort((a, b) => {
+        const orderA = idMap.has(a.id) ? idMap.get(a.id) : 9999;
+        const orderB = idMap.has(b.id) ? idMap.get(b.id) : 9999;
+        return orderA - orderB;
+      });
+      allCategories.forEach(c => {
+        if (idMap.has(c.id)) c.displayOrder = idMap.get(c.id);
+      });
+
+      renderCategoriesTable(allCategories);
+      populateCategoryDropdowns(allCategories);
+
+      try {
+        const res = await fetch('/api/categories/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderedIds: newOrder })
+        });
+        if (!res.ok) throw new Error('Server returned error');
+        showToast('📂 Categories reordered successfully!');
+      } catch (err) {
+        showToast('⚠️ Error saving category order: ' + err.message);
+      }
     }
 
     function openAddCategoryModal() {

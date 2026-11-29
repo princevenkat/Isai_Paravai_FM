@@ -608,7 +608,8 @@ async function updateStation(id, data) {
       status = COALESCE(?, status),
       frequency = COALESCE(?, frequency),
       bitrate = COALESCE(?, bitrate),
-      is_featured = COALESCE(?, is_featured)
+      is_featured = COALESCE(?, is_featured),
+      sort_order = COALESCE(?, sort_order)
     WHERE id = ?
   `, [
     data.name,
@@ -623,6 +624,7 @@ async function updateStation(id, data) {
     data.frequency,
     data.bitrate,
     data.isFeatured !== undefined ? (data.isFeatured ? 1 : 0) : null,
+    data.sortOrder !== undefined ? parseInt(data.sortOrder, 10) : null,
     id
   ]);
   return getStationById(id);
@@ -632,6 +634,52 @@ async function deleteStation(id) {
   if (!pool) return false;
   const [res] = await pool.query('DELETE FROM stations WHERE id = ?', [id]);
   return res.affectedRows > 0;
+}
+
+async function reorderStations(orderedIds) {
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return false;
+
+  if (pool) {
+    try {
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        for (let i = 0; i < orderedIds.length; i++) {
+          await connection.query('UPDATE stations SET sort_order = ? WHERE id = ?', [i, orderedIds[i]]);
+        }
+        await connection.commit();
+      } catch (err) {
+        await connection.rollback();
+        console.error('MySQL reorderStations transaction error:', err.message);
+      } finally {
+        connection.release();
+      }
+    } catch (e) {
+      console.error('MySQL pool reorderStations error:', e.message);
+    }
+  }
+
+  // Also update stations.json fallback file so ordering persists without MySQL
+  try {
+    const seedFile = path.join(__dirname, 'data', 'stations.json');
+    if (fs.existsSync(seedFile)) {
+      const stations = JSON.parse(fs.readFileSync(seedFile, 'utf-8'));
+      const idMap = new Map();
+      orderedIds.forEach((id, idx) => idMap.set(id, idx));
+      stations.forEach(s => {
+        if (idMap.has(s.id)) s.sortOrder = idMap.get(s.id);
+      });
+      stations.sort((a, b) => {
+        const orderA = idMap.has(a.id) ? idMap.get(a.id) : 9999;
+        const orderB = idMap.has(b.id) ? idMap.get(b.id) : 9999;
+        return orderA - orderB;
+      });
+      fs.writeFileSync(seedFile, JSON.stringify(stations, null, 2));
+    }
+  } catch (err) {
+    console.error('File fallback reorderStations error:', err.message);
+  }
+  return true;
 }
 
 async function recordAnalyticsEvent(event) {
@@ -832,6 +880,42 @@ async function deleteCategory(id) {
   return res.affectedRows > 0;
 }
 
+async function reorderCategories(orderedIds) {
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return false;
+
+  if (pool) {
+    try {
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        for (let i = 0; i < orderedIds.length; i++) {
+          await connection.query('UPDATE categories SET display_order = ? WHERE id = ?', [i, orderedIds[i]]);
+        }
+        await connection.commit();
+      } catch (err) {
+        await connection.rollback();
+        console.error('MySQL reorderCategories transaction error:', err.message);
+      } finally {
+        connection.release();
+      }
+    } catch (e) {
+      console.error('MySQL pool reorderCategories error:', e.message);
+    }
+  }
+
+  // Also update in-memory DEFAULT_CATEGORIES
+  try {
+    const idMap = new Map();
+    orderedIds.forEach((id, idx) => idMap.set(id, idx));
+    DEFAULT_CATEGORIES.forEach(c => {
+      if (idMap.has(c.id)) c.displayOrder = idMap.get(c.id);
+    });
+    DEFAULT_CATEGORIES.sort((a, b) => a.displayOrder - b.displayOrder);
+  } catch (_) {}
+
+  return true;
+}
+
 function getStatus() {
   return {
     connected: isConnected,
@@ -856,11 +940,13 @@ module.exports = {
   addStation,
   updateStation,
   deleteStation,
+  reorderStations,
   getAllCategories,
   getCategoryById,
   addCategory,
   updateCategory,
   deleteCategory,
+  reorderCategories,
   recordAnalyticsEvent,
   getAnalyticsSummary
 };

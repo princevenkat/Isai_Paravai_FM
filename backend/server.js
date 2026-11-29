@@ -242,6 +242,17 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (pathname === '/api/stations/reorder' && req.method === 'POST') {
+      const body = await readBody();
+      const orderedIds = Array.isArray(body) ? body : (body.orderedIds || body.ids || []);
+      if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+        return sendJson(400, { error: 'orderedIds array is required' });
+      }
+      await db.reorderStations(orderedIds);
+      broadcastRealtime('stations_updated', { action: 'reorder', orderedIds });
+      return sendJson(200, { success: true, message: 'Stations reordered successfully' });
+    }
+
     const stationMatch = pathname.match(/^\/api\/stations\/([a-zA-Z0-9_\-]+)$/);
 
     if (stationMatch && req.method === 'GET') {
@@ -281,6 +292,17 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/categories' && req.method === 'GET') {
       const categories = await db.getAllCategories();
       return sendJson(200, { total: categories.length, categories });
+    }
+
+    if (pathname === '/api/categories/reorder' && req.method === 'POST') {
+      const body = await readBody();
+      const orderedIds = Array.isArray(body) ? body : (body.orderedIds || body.ids || []);
+      if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+        return sendJson(400, { error: 'orderedIds array is required' });
+      }
+      await db.reorderCategories(orderedIds);
+      broadcastRealtime('categories_updated', { action: 'reorder', orderedIds });
+      return sendJson(200, { success: true, message: 'Categories reordered successfully' });
     }
 
     const catMatch = pathname.match(/^\/api\/categories\/([a-zA-Z0-9_\-]+)$/);
