@@ -990,7 +990,22 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/analytics/summary' && req.method === 'GET') {
       pruneActiveListeners();
-      const summary = await db.getAnalyticsSummary(activeListeners.size);
+      const activeList = [];
+      const activeMap = {};
+      for (const [deviceId, session] of activeListeners.entries()) {
+        activeMap[session.stationId] = (activeMap[session.stationId] || 0) + 1;
+        activeList.push({
+          deviceId: deviceId.length > 14 ? `${deviceId.substring(0, 12)}...` : deviceId,
+          stationId: session.stationId,
+          lastHeartbeat: session.lastHeartbeat,
+          secondsAgo: Math.max(0, Math.round((Date.now() - session.lastHeartbeat) / 1000))
+        });
+      }
+      const summary = await db.getAnalyticsSummary({
+        count: activeListeners.size,
+        activeMap,
+        activeList
+      });
       return sendJson(200, summary || {});
     }
 

@@ -732,6 +732,455 @@
     .m3u-copy-btn:hover {
       background: var(--magenta);
     }
+
+    /* =======================================================
+       MARKET-STANDARD LIVE ANALYTICS & RESPONSIVE STYLES
+       ======================================================= */
+    .analytics-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .analytics-live-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--live-green);
+    }
+
+    .analytics-refresh-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Active Streams Live Spotlight */
+    .active-streams-banner {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.12), rgba(24, 0, 47, 0.75));
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      border-radius: 16px;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      animation: glowPulse 3s infinite alternate;
+    }
+
+    @keyframes glowPulse {
+      0% { box-shadow: 0 0 15px rgba(34, 197, 94, 0.1); }
+      100% { box-shadow: 0 0 25px rgba(34, 197, 94, 0.28); }
+    }
+
+    .active-stream-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stream-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(24, 0, 47, 0.85);
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      border-radius: 30px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: #fff;
+    }
+
+    .stream-chip img {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    /* 6 KPI Cards Grid */
+    .analytics-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(230, 0, 126, 0.5);
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--kpi-accent, var(--gradient-brand));
+    }
+
+    .kpi-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .kpi-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .kpi-icon {
+      font-size: 18px;
+    }
+
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: -0.5px;
+      line-height: 1.1;
+    }
+
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 7-Day Chart Card */
+    .chart-panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    .svg-chart-container {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    /* 2-Column Responsive Layout */
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 22px;
+    }
+
+    /* Leaderboard Controls & Table */
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-pill:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .filter-pill.active {
+      background: rgba(230, 0, 126, 0.2);
+      border-color: var(--magenta);
+      color: #fff;
+    }
+
+    .leaderboard-search {
+      width: 100%;
+      background: rgba(16, 0, 32, 0.6);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: #fff;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+
+    .leaderboard-search:focus {
+      border-color: var(--magenta);
+    }
+
+    .station-rank-row {
+      display: flex;
+      align-items: center;
+      padding: 10px 12px;
+      background: rgba(24, 0, 47, 0.45);
+      border: 1px solid rgba(75, 8, 122, 0.35);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      transition: background 0.2s;
+      gap: 12px;
+    }
+
+    .station-rank-row:hover {
+      background: rgba(36, 0, 70, 0.65);
+    }
+
+    .rank-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .rank-1 { background: rgba(255, 215, 0, 0.2); color: #FFD700; border: 1px solid rgba(255, 215, 0, 0.4); }
+    .rank-2 { background: rgba(192, 192, 192, 0.2); color: #E0E0E0; border: 1px solid rgba(192, 192, 192, 0.4); }
+    .rank-3 { background: rgba(205, 127, 50, 0.2); color: #FFA07A; border: 1px solid rgba(205, 127, 50, 0.4); }
+    .rank-other { background: rgba(255, 255, 255, 0.05); color: var(--text-muted); }
+
+    .station-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      flex-shrink: 0;
+    }
+
+    .station-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .station-name-line {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .station-sub-line {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .station-progress-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 2px;
+      margin-top: 5px;
+      overflow: hidden;
+    }
+
+    .station-progress-fill {
+      height: 100%;
+      background: var(--gradient-brand);
+      border-radius: 2px;
+    }
+
+    .station-metric-badge {
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    /* Telemetry Feed Items */
+    .event-card-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(24, 0, 47, 0.5);
+      margin-bottom: 8px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-left: 3.5px solid transparent;
+      transition: background 0.2s;
+    }
+
+    .event-card-item:hover {
+      background: rgba(36, 0, 70, 0.7);
+    }
+
+    .event-listen {
+      border-left-color: var(--magenta);
+    }
+
+    .event-view {
+      border-left-color: var(--gold);
+    }
+
+    .platform-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      padding: 2px 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 4px;
+      color: var(--text-secondary);
+    }
+
+    /* Platform Distribution Widget */
+    .platform-bar-container {
+      display: flex;
+      height: 10px;
+      border-radius: 5px;
+      overflow: hidden;
+      margin: 12px 0 8px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .platform-bar-slice {
+      height: 100%;
+      transition: width 0.3s;
+    }
+
+    /* Global Mobile Responsiveness */
+    @media (max-width: 960px) {
+      .analytics-grid {
+        grid-template-columns: 1fr;
+      }
+      .analytics-kpi-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        padding: 12px 14px 60px;
+      }
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .header-actions {
+        width: 100%;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .nav-tabs {
+        gap: 4px;
+        margin-bottom: 18px;
+        padding-bottom: 4px;
+      }
+      .tab-btn {
+        padding: 9px 13px;
+        font-size: 12.5px;
+      }
+      .panel {
+        padding: 16px;
+        border-radius: 14px;
+      }
+      .analytics-kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .kpi-card {
+        padding: 13px;
+      }
+      .kpi-val {
+        font-size: 21px;
+      }
+      .kpi-title {
+        font-size: 10px;
+      }
+      .active-streams-banner {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .analytics-kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -805,61 +1254,164 @@
       <button class="tab-btn" onclick="switchTab('database')">🗄️ MySQL Database</button>
     </div>
 
-    <!-- TAB 1: LIVE ANALYTICS -->
+    <!-- TAB 1: LIVE ANALYTICS (MARKET STANDARD & MOBILE RESPONSIVE) -->
     <div id="tab-analytics" class="tab-content active">
-      <div class="metrics-grid">
-        <div class="metric-card" style="--card-accent: var(--live-green);">
-          <div class="metric-header">
-            <span class="metric-title">Active Listeners Now</span>
-            <span class="metric-icon">👥</span>
+      <!-- Toolbar & Live Controls -->
+      <div class="analytics-toolbar">
+        <div>
+          <div class="analytics-live-tag">
+            <span class="pulse-dot"></span>
+            <span>LIVE STREAM TELEMETRY</span>
           </div>
-          <div class="metric-val" id="val-active-listeners">0</div>
-          <div class="metric-sub">Live mobile app streams right now</div>
         </div>
-
-        <div class="metric-card" style="--card-accent: var(--magenta);">
-          <div class="metric-header">
-            <span class="metric-title">Total Listen Duration</span>
-            <span class="metric-icon">⏱️</span>
-          </div>
-          <div class="metric-val" id="val-listen-duration">0s</div>
-          <div class="metric-sub" id="val-listen-seconds">Accumulated listener time</div>
-        </div>
-
-        <div class="metric-card" style="--card-accent: var(--orange);">
-          <div class="metric-header">
-            <span class="metric-title">Total Plays & Views</span>
-            <span class="metric-icon">📻</span>
-          </div>
-          <div class="metric-val" id="val-total-plays">0</div>
-          <div class="metric-sub" id="val-total-views">0 station views tracked</div>
-        </div>
-
-        <div class="metric-card" style="--card-accent: var(--gold);">
-          <div class="metric-header">
-            <span class="metric-title">Live Stations</span>
-            <span class="metric-icon">📡</span>
-          </div>
-          <div class="metric-val" id="val-total-stations">0</div>
-          <div class="metric-sub">Active stations in MySQL catalog</div>
+        <div class="analytics-refresh-meta">
+          <span id="analytics-last-sync">Syncing live data...</span>
+          <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 11.5px;" onclick="loadSummary(true)">
+            🔄 Sync Now
+          </button>
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
-        <div class="panel">
-          <div class="panel-header">
-            <h2 class="panel-title">🏆 Top Stations by Listen Time</h2>
-            <span style="font-size: 12px; color: var(--text-muted);">Real-time MySQL aggregation</span>
+      <!-- Real-Time Active Stream Spotlight Banner -->
+      <div id="active-streams-spotlight" class="active-streams-banner" style="display: none;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 20px;">⚡</span>
+          <div>
+            <strong style="color: #fff; font-size: 13.5px;">Active Streams Streaming Right Now:</strong>
+            <div id="active-streams-desc" style="font-size: 11.5px; color: var(--live-green);">Listening live via mobile ExoPlayer</div>
           </div>
+        </div>
+        <div id="active-streams-chips" class="active-stream-chips"></div>
+      </div>
+
+      <!-- 6 Market-Standard KPI Metrics Cards -->
+      <div class="analytics-kpi-grid">
+        <!-- 1. Active Listeners -->
+        <div class="kpi-card" style="--kpi-accent: var(--live-green);">
+          <div class="kpi-header">
+            <span class="kpi-title">Active Listeners</span>
+            <span class="kpi-icon">👥</span>
+          </div>
+          <div class="kpi-val" id="val-active-listeners" style="color: var(--live-green);">0</div>
+          <div class="kpi-sub">
+            <span class="pulse-dot" style="width: 6px; height: 6px;"></span>
+            <span>Live ExoPlayer streams</span>
+          </div>
+        </div>
+
+        <!-- 2. Total Listen Duration -->
+        <div class="kpi-card" style="--kpi-accent: var(--magenta);">
+          <div class="kpi-header">
+            <span class="kpi-title">Total Listen Time</span>
+            <span class="kpi-icon">⏱️</span>
+          </div>
+          <div class="kpi-val" id="val-listen-duration">0s</div>
+          <div class="kpi-sub" id="val-today-listen">Today: 0s</div>
+        </div>
+
+        <!-- 3. Unique Listeners (Devices) -->
+        <div class="kpi-card" style="--kpi-accent: var(--cyan);">
+          <div class="kpi-header">
+            <span class="kpi-title">Unique Listeners</span>
+            <span class="kpi-icon">📱</span>
+          </div>
+          <div class="kpi-val" id="val-unique-devices">0</div>
+          <div class="kpi-sub" id="val-today-devices">Today: 0 devices</div>
+        </div>
+
+        <!-- 4. Total Stream Plays -->
+        <div class="kpi-card" style="--kpi-accent: var(--purple-light);">
+          <div class="kpi-header">
+            <span class="kpi-title">Stream Plays</span>
+            <span class="kpi-icon">🎧</span>
+          </div>
+          <div class="kpi-val" id="val-total-plays">0</div>
+          <div class="kpi-sub" id="val-today-plays">Today: 0 plays</div>
+        </div>
+
+        <!-- 5. Total Station Views -->
+        <div class="kpi-card" style="--kpi-accent: var(--gold);">
+          <div class="kpi-header">
+            <span class="kpi-title">Station Views</span>
+            <span class="kpi-icon">👁️</span>
+          </div>
+          <div class="kpi-val" id="val-total-views">0</div>
+          <div class="kpi-sub" id="val-today-views">Today: 0 views</div>
+        </div>
+
+        <!-- 6. Total Live Stations -->
+        <div class="kpi-card" style="--kpi-accent: var(--orange);">
+          <div class="kpi-header">
+            <span class="kpi-title">Live Catalog</span>
+            <span class="kpi-icon">📡</span>
+          </div>
+          <div class="kpi-val" id="val-total-stations">0</div>
+          <div class="kpi-sub">Active stations in MySQL</div>
+        </div>
+      </div>
+
+      <!-- 7-Day Interactive Stream Activity Chart Panel -->
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div>
+            <h2 class="panel-title" style="margin-bottom: 2px;">📈 7-Day Stream Activity Trends</h2>
+            <div style="font-size: 11.5px; color: var(--text-muted);">Daily stream plays and station views over the last 7 days</div>
+          </div>
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background: var(--magenta);"></span>Stream Plays</span>
+            <span><span class="legend-dot" style="background: var(--gold);"></span>Station Views</span>
+          </div>
+        </div>
+        <div class="svg-chart-container" id="activity-chart-container">
+          <div style="padding: 28px; text-align: center; color: var(--text-muted);">Rendering activity trend chart...</div>
+        </div>
+      </div>
+
+      <!-- Responsive 2-Column Layout (Leaderboard + Telemetry Feed) -->
+      <div class="analytics-grid">
+        <!-- Column 1: Top Stations Leaderboard -->
+        <div class="panel">
+          <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+              <h2 class="panel-title">🏆 Top Stations Leaderboard</h2>
+              <span style="font-size: 11.5px; color: var(--text-muted);">Ranked performance from MySQL telemetry</span>
+            </div>
+            <div class="filter-pills">
+              <button class="filter-pill active" id="btn-rank-listen" onclick="switchLeaderboardTab('listen')">⏱️ Listen Time</button>
+              <button class="filter-pill" id="btn-rank-plays" onclick="switchLeaderboardTab('plays')">🎧 Plays</button>
+              <button class="filter-pill" id="btn-rank-views" onclick="switchLeaderboardTab('views')">👁️ Views</button>
+            </div>
+          </div>
+
+          <input type="text" id="leaderboard-search-input" class="leaderboard-search" placeholder="🔍 Search station name or rank..." oninput="handleLeaderboardSearch(this.value)">
+
           <div id="leaderboard-container">Loading leaderboard...</div>
         </div>
 
-        <div class="panel">
-          <div class="panel-header">
-            <h2 class="panel-title">⚡ Live App Telemetry Feed</h2>
-            <span class="pulse-dot"></span>
+        <!-- Column 2: Platform Distribution & Real-Time Event Feed -->
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <!-- Platform Distribution Widget -->
+          <div class="panel" style="margin-bottom: 0;">
+            <div class="panel-header" style="margin-bottom: 10px;">
+              <h2 class="panel-title" style="font-size: 14.5px;">📱 Listener Platforms</h2>
+              <span id="platform-total-label" style="font-size: 11.5px; color: var(--text-muted);">0 events</span>
+            </div>
+            <div class="platform-bar-container" id="platform-bar"></div>
+            <div id="platform-pills" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
           </div>
-          <div id="event-log-container" style="max-height: 400px; overflow-y: auto;">Waiting for mobile events...</div>
+
+          <!-- Real-time Telemetry Stream -->
+          <div class="panel" style="flex: 1; margin-bottom: 0;">
+            <div class="panel-header" style="flex-wrap: wrap; gap: 8px;">
+              <h2 class="panel-title">⚡ Live Telemetry Stream</h2>
+              <div class="filter-pills">
+                <button class="filter-pill active" id="btn-event-all" onclick="filterEvents('all')">All</button>
+                <button class="filter-pill" id="btn-event-listen" onclick="filterEvents('listen')">🎧 Listens</button>
+                <button class="filter-pill" id="btn-event-view" onclick="filterEvents('view')">👁️ Views</button>
+              </div>
+            </div>
+            <div id="event-log-container" style="max-height: 480px; overflow-y: auto;">Waiting for mobile telemetry events...</div>
+          </div>
         </div>
       </div>
     </div>
@@ -1737,65 +2289,376 @@
     function switchTab(name) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      event.target.classList.add('active');
-      document.getElementById('tab-' + name).classList.add('active');
+      const activeBtn = document.querySelector(`.tab-btn[onclick*="'${name}'"]`) || (typeof event !== 'undefined' && event?.currentTarget ? event.currentTarget : null);
+      if (activeBtn) activeBtn.classList.add('active');
+      const targetContent = document.getElementById('tab-' + name);
+      if (targetContent) targetContent.classList.add('active');
+      if (name === 'analytics') {
+        loadSummary();
+      }
     }
 
     async function loadAll() {
       await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories(), loadCollections(), loadGDriveStatus()]);
     }
 
-    async function loadSummary() {
+    let currentAnalyticsData = null;
+    let currentLeaderboardTab = 'listen';
+    let currentLeaderboardSearch = '';
+    let currentEventFilter = 'all';
+
+    async function loadSummary(manual = false) {
       try {
+        const syncLabel = document.getElementById('analytics-last-sync');
+        if (syncLabel && manual) syncLabel.innerText = 'Syncing...';
+
         const res = await fetch('/api/analytics/summary');
         const data = await res.json();
+        currentAnalyticsData = data;
+
+        // 1. KPI Cards
         document.getElementById('val-active-listeners').innerText = data.activeListenersNow || 0;
         document.getElementById('val-listen-duration').innerText = data.formattedTotalListenTime || '0s';
-        document.getElementById('val-listen-seconds').innerText = `${Math.round(data.totalListenSeconds || 0)} total seconds streamed`;
+        if (document.getElementById('val-today-listen')) {
+          document.getElementById('val-today-listen').innerText = `Today: ${data.today?.formattedTime || '0s'}`;
+        }
+        if (document.getElementById('val-unique-devices')) {
+          document.getElementById('val-unique-devices').innerText = Number(data.uniqueDevices || 0).toLocaleString();
+        }
+        if (document.getElementById('val-today-devices')) {
+          document.getElementById('val-today-devices').innerText = `Today: ${data.today?.devices || 0} active devices`;
+        }
         document.getElementById('val-total-plays').innerText = Number(data.totalPlays || 0).toLocaleString();
-        document.getElementById('val-total-views').innerText = `${Number(data.totalViews || 0).toLocaleString()} views recorded`;
+        if (document.getElementById('val-today-plays')) {
+          document.getElementById('val-today-plays').innerText = `Today: ${data.today?.plays || 0} plays`;
+        }
+        document.getElementById('val-total-views').innerText = Number(data.totalViews || 0).toLocaleString();
+        if (document.getElementById('val-today-views')) {
+          document.getElementById('val-today-views').innerText = `Today: ${data.today?.views || 0} views`;
+        }
         document.getElementById('val-total-stations').innerText = data.totalStations || 0;
 
-        renderLeaderboard(data.topByListenTime || []);
-        renderEvents(data.recentEvents || []);
+        if (syncLabel) {
+          syncLabel.innerText = `Updated at ${new Date().toLocaleTimeString()}`;
+        }
+
+        // 2. Active Streams Spotlight Banner
+        renderActiveStreamsSpotlight(data.activeListenersNow || 0, data.activeSessions || []);
+
+        // 3. 7-Day Trend Chart
+        renderActivityChart(data.history || []);
+
+        // 4. Leaderboard
+        renderLeaderboard();
+
+        // 5. Platforms Widget
+        renderPlatforms(data.platforms || []);
+
+        // 6. Recent Telemetry Feed
+        renderEvents();
+
+        if (manual) showToast('Analytics Synchronized');
       } catch (err) {
         console.error('Summary load error:', err);
       }
     }
 
-    function renderLeaderboard(list) {
-      const c = document.getElementById('leaderboard-container');
-      if (!list || list.length === 0) {
-        c.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center;">No listen duration logged yet.</div>';
+    function renderActiveStreamsSpotlight(activeCount, sessions) {
+      const banner = document.getElementById('active-streams-spotlight');
+      const chipsContainer = document.getElementById('active-streams-chips');
+      const desc = document.getElementById('active-streams-desc');
+      if (!banner || !chipsContainer) return;
+
+      if (activeCount > 0 && sessions && sessions.length > 0) {
+        banner.style.display = 'flex';
+        desc.innerText = `${activeCount} listener${activeCount > 1 ? 's' : ''} currently streaming live on mobile`;
+        chipsContainer.innerHTML = sessions.map(s => `
+          <div class="stream-chip">
+            ${s.logoUrl ? `<img src="${resolveMediaUrl(s.logoUrl)}" onerror="this.src='https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&q=80'">` : '📻'}
+            <strong>${escapeHtml(s.stationName)}</strong>
+            <span style="font-size: 10px; color: var(--text-muted);">${s.secondsAgo}s ago</span>
+          </div>
+        `).join('');
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    function renderActivityChart(history) {
+      const container = document.getElementById('activity-chart-container');
+      if (!container) return;
+
+      if (!history || history.length === 0) {
+        container.innerHTML = '<div style="color: var(--text-muted); padding: 32px; text-align: center;">No 7-day activity history recorded yet.</div>';
         return;
       }
-      c.innerHTML = list.map((item, idx) => `
-        <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: rgba(24, 0, 47, 0.4); border: 1px solid rgba(75, 8, 122, 0.4); border-radius: 12px; margin-bottom: 8px;">
-          <div style="font-weight: 800; color: var(--gold); width: 26px;">#${idx + 1}</div>
-          <div style="flex: 1; margin: 0 12px;">
-            <div style="font-size: 14px; font-weight: 700; color: #fff;">${escapeHtml(item.name)} <span style="font-size: 11px; color: var(--gold);">${escapeHtml(item.tamilName || '')}</span></div>
-            <div style="font-size: 11px; color: var(--text-muted);">${item.playCount || 0} plays • ${item.views || 0} views</div>
+
+      // Compute max values for chart scale
+      const maxPlays = Math.max(...history.map(h => h.plays || 0), 10);
+      const maxViews = Math.max(...history.map(h => h.views || 0), 10);
+      const chartHeight = 160;
+      const barWidth = 14;
+      const groupWidth = 60;
+      const totalWidth = Math.max(history.length * groupWidth + 60, 480);
+
+      const items = history.map((h, i) => {
+        const x = 40 + i * groupWidth;
+        const playsHeight = Math.max(4, Math.round(((h.plays || 0) / maxPlays) * (chartHeight - 40)));
+        const viewsHeight = Math.max(4, Math.round(((h.views || 0) / maxViews) * (chartHeight - 40)));
+        const playsY = chartHeight - playsHeight - 20;
+        const viewsY = chartHeight - viewsHeight - 20;
+
+        // Format short date (e.g. Nov 29)
+        const dParts = (h.date || '').split('-');
+        const shortDate = dParts.length >= 3 ? `${dParts[1]}/${dParts[2]}` : h.date;
+
+        return `
+          <g class="chart-group" tabindex="0">
+            <title>${h.date}: ${h.plays} Plays, ${h.views} Views, ${h.formattedTime || '0s'} Listen Time</title>
+            <!-- Views Bar (Amber) -->
+            <rect x="${x + barWidth + 3}" y="${viewsY}" width="${barWidth}" height="${viewsHeight}" rx="4" fill="var(--gold)" opacity="0.85"></rect>
+            <!-- Plays Bar (Magenta) -->
+            <rect x="${x}" y="${playsY}" width="${barWidth}" height="${playsHeight}" rx="4" fill="var(--magenta)" opacity="0.95"></rect>
+            <!-- Values on Top -->
+            <text x="${x + barWidth / 2}" y="${Math.max(12, playsY - 4)}" fill="#fff" font-size="9" text-anchor="middle" font-weight="bold">${h.plays}</text>
+            <text x="${x + barWidth * 1.5 + 3}" y="${Math.max(12, viewsY - 4)}" fill="var(--gold)" font-size="9" text-anchor="middle">${h.views}</text>
+            <!-- Date Label -->
+            <text x="${x + barWidth}" y="${chartHeight - 4}" fill="var(--text-muted)" font-size="10" text-anchor="middle">${shortDate}</text>
+          </g>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${totalWidth} ${chartHeight}" style="width: 100%; height: ${chartHeight}px; overflow: visible;">
+          <!-- Grid lines -->
+          <line x1="20" y1="${chartHeight - 20}" x2="${totalWidth - 20}" y2="${chartHeight - 20}" stroke="rgba(255,255,255,0.08)" stroke-width="1"></line>
+          <line x1="20" y1="${(chartHeight - 20) / 2}" x2="${totalWidth - 20}" y2="${(chartHeight - 20) / 2}" stroke="rgba(255,255,255,0.04)" stroke-dasharray="3,3" stroke-width="1"></line>
+          ${items}
+        </svg>
+      `;
+    }
+
+    function switchLeaderboardTab(tab) {
+      currentLeaderboardTab = tab;
+      ['listen', 'plays', 'views'].forEach(t => {
+        const btn = document.getElementById(`btn-rank-${t}`);
+        if (btn) btn.classList.toggle('active', t === tab);
+      });
+      renderLeaderboard();
+    }
+
+    function handleLeaderboardSearch(query) {
+      currentLeaderboardSearch = (query || '').toLowerCase().trim();
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard() {
+      const c = document.getElementById('leaderboard-container');
+      if (!c) return;
+
+      if (!currentAnalyticsData) {
+        c.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center;">Loading leaderboard...</div>';
+        return;
+      }
+
+      const topMap = currentAnalyticsData.topStations || {};
+      let list = [];
+      if (currentLeaderboardTab === 'plays') {
+        list = topMap.byPlays || [];
+      } else if (currentLeaderboardTab === 'views') {
+        list = topMap.byViews || [];
+      } else {
+        list = topMap.byListen || currentAnalyticsData.topByListenTime || [];
+      }
+
+      if (currentLeaderboardSearch) {
+        list = list.filter(item => {
+          return (item.name || '').toLowerCase().includes(currentLeaderboardSearch) ||
+                 (item.tamilName || '').toLowerCase().includes(currentLeaderboardSearch) ||
+                 (item.category || '').toLowerCase().includes(currentLeaderboardSearch);
+        });
+      }
+
+      if (!list || list.length === 0) {
+        c.innerHTML = '<div style="color: var(--text-muted); padding: 24px; text-align: center;">No station metrics found.</div>';
+        return;
+      }
+
+      // Max value for progress bar calculation
+      let maxVal = 1;
+      if (currentLeaderboardTab === 'plays') {
+        maxVal = Math.max(...list.map(s => Number(s.playCount || 0)), 1);
+      } else if (currentLeaderboardTab === 'views') {
+        maxVal = Math.max(...list.map(s => Number(s.views || 0)), 1);
+      } else {
+        maxVal = Math.max(...list.map(s => Number(s.totalListenSeconds || 0)), 1);
+      }
+
+      c.innerHTML = list.map((item, idx) => {
+        let rankClass = 'rank-other';
+        let rankIcon = `#${idx + 1}`;
+        if (idx === 0) { rankClass = 'rank-1'; rankIcon = '🥇'; }
+        else if (idx === 1) { rankClass = 'rank-2'; rankIcon = '🥈'; }
+        else if (idx === 2) { rankClass = 'rank-3'; rankIcon = '🥉'; }
+
+        let metricDisplay = '';
+        let metricColor = 'var(--magenta)';
+        let percent = 0;
+
+        if (currentLeaderboardTab === 'plays') {
+          metricDisplay = `${Number(item.playCount || 0).toLocaleString()} plays`;
+          metricColor = 'var(--purple-light)';
+          percent = Math.round(((item.playCount || 0) / maxVal) * 100);
+        } else if (currentLeaderboardTab === 'views') {
+          metricDisplay = `${Number(item.views || 0).toLocaleString()} views`;
+          metricColor = 'var(--gold)';
+          percent = Math.round(((item.views || 0) / maxVal) * 100);
+        } else {
+          metricDisplay = item.formattedTime || '0s';
+          metricColor = 'var(--magenta)';
+          percent = Math.round(((item.totalListenSeconds || 0) / maxVal) * 100);
+        }
+
+        const avatarUrl = item.logoUrl
+          ? resolveMediaUrl(item.logoUrl)
+          : 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&q=80';
+
+        return `
+          <div class="station-rank-row">
+            <div class="rank-badge ${rankClass}">${rankIcon}</div>
+            <img src="${avatarUrl}" class="station-avatar" alt="" onerror="this.src='https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&q=80'">
+            <div class="station-info">
+              <div class="station-name-line">
+                <span>${escapeHtml(item.name)}</span>
+                ${item.tamilName ? `<span style="font-size: 11px; color: var(--gold); font-weight: normal;">• ${escapeHtml(item.tamilName)}</span>` : ''}
+              </div>
+              <div class="station-sub-line">
+                <span>🎧 ${Number(item.playCount || 0).toLocaleString()} plays</span>
+                <span>👁️ ${Number(item.views || 0).toLocaleString()} views</span>
+                ${item.category ? `<span style="text-transform: capitalize; opacity: 0.7;">📁 ${escapeHtml(item.category)}</span>` : ''}
+              </div>
+              <div class="station-progress-bar">
+                <div class="station-progress-fill" style="width: ${percent}%;"></div>
+              </div>
+            </div>
+            <div class="station-metric-badge" style="color: ${metricColor}; background: rgba(230, 0, 126, 0.12);">
+              ${metricDisplay}
+            </div>
           </div>
-          <div style="font-weight: 700; font-size: 13px; color: var(--magenta); background: rgba(230, 0, 126, 0.12); padding: 4px 10px; border-radius: 8px;">${item.formattedTime || '0s'}</div>
+        `;
+      }).join('');
+    }
+
+    function renderPlatforms(platforms) {
+      const bar = document.getElementById('platform-bar');
+      const pills = document.getElementById('platform-pills');
+      const totalLabel = document.getElementById('platform-total-label');
+      if (!bar || !pills) return;
+
+      if (!platforms || platforms.length === 0) {
+        bar.innerHTML = '<div class="platform-bar-slice" style="width: 100%; background: var(--live-green);"></div>';
+        pills.innerHTML = '<div class="platform-pill">🤖 Android (100%)</div>';
+        return;
+      }
+
+      const colors = {
+        android: 'var(--live-green)',
+        ios: 'var(--cyan)',
+        web: 'var(--gold)',
+        desktop: 'var(--magenta)'
+      };
+      const icons = {
+        android: '🤖 Android',
+        ios: '🍎 iOS',
+        web: '🌐 Web',
+        desktop: '💻 Desktop'
+      };
+
+      const totalEvents = platforms.reduce((a, b) => a + (b.count || 0), 0);
+      if (totalLabel) totalLabel.innerText = `${totalEvents.toLocaleString()} tracked events`;
+
+      bar.innerHTML = platforms.map(p => `
+        <div class="platform-bar-slice" style="width: ${p.percentage}%; background: ${colors[p.platform.toLowerCase()] || 'var(--magenta)'};" title="${p.platform}: ${p.count} (${p.percentage}%)"></div>
+      `).join('');
+
+      pills.innerHTML = platforms.map(p => `
+        <div class="platform-pill">
+          <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: ${colors[p.platform.toLowerCase()] || 'var(--magenta)'}; margin-right: 4px;"></span>
+          ${icons[p.platform.toLowerCase()] || p.platform} <strong>${p.percentage}%</strong> (${p.count})
         </div>
       `).join('');
     }
 
-    function renderEvents(events) {
+    function filterEvents(type) {
+      currentEventFilter = type;
+      ['all', 'listen', 'view'].forEach(t => {
+        const btn = document.getElementById(`btn-event-${t}`);
+        if (btn) btn.classList.toggle('active', t === type);
+      });
+      renderEvents();
+    }
+
+    function formatRelativeTime(dateInput) {
+      if (!dateInput) return '';
+      const now = Date.now();
+      const past = new Date(dateInput).getTime();
+      if (isNaN(past)) return '';
+      const diffSecs = Math.max(0, Math.round((now - past) / 1000));
+      if (diffSecs < 10) return 'Just now';
+      if (diffSecs < 60) return `${diffSecs}s ago`;
+      const diffMins = Math.floor(diffSecs / 60);
+      if (diffMins < 60) return `${diffMins}m ago`;
+      const diffHours = Math.floor(diffMins / 60);
+      if (diffHours < 24) return `${diffHours}h ago`;
+      const diffDays = Math.floor(diffHours / 24);
+      return `${diffDays}d ago`;
+    }
+
+    function renderEvents() {
       const c = document.getElementById('event-log-container');
-      if (!events || events.length === 0) {
+      if (!c) return;
+
+      if (!currentAnalyticsData || !currentAnalyticsData.recentEvents) {
         c.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center;">Waiting for mobile streams...</div>';
         return;
       }
-      c.innerHTML = events.slice(0, 15).map(e => `
-        <div style="padding: 10px 12px; border-radius: 10px; background: rgba(24, 0, 47, 0.5); border-left: 3px solid ${e.type === 'listen' ? 'var(--magenta)' : 'var(--gold)'}; margin-bottom: 8px; font-size: 12px; display: flex; justify-content: space-between;">
-          <div>
-            <strong style="color: #fff;">${escapeHtml(e.stationName)}</strong> • ${e.type === 'listen' ? `🎧 Listened ${e.durationSeconds}s` : '👁️ Viewed'}
-            <div style="font-size: 10px; color: var(--text-muted);">${e.platform} • ${escapeHtml((e.deviceId || '').substring(0, 12))}</div>
+
+      let events = currentAnalyticsData.recentEvents;
+      if (currentEventFilter !== 'all') {
+        events = events.filter(e => e.type === currentEventFilter);
+      }
+
+      if (!events || events.length === 0) {
+        c.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center;">No matching telemetry events.</div>';
+        return;
+      }
+
+      c.innerHTML = events.slice(0, 25).map(e => {
+        const isListen = e.type === 'listen';
+        const cardClass = isListen ? 'event-listen' : 'event-view';
+        const durationText = isListen ? (e.formattedDuration || `${e.durationSeconds}s`) : null;
+        const relativeTime = formatRelativeTime(e.timestamp);
+        const exactTime = new Date(e.timestamp).toLocaleString();
+        const devSnippet = (e.deviceId || '').substring(0, 14);
+
+        return `
+          <div class="event-card-item ${cardClass}">
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <strong style="color: #fff; font-size: 13px;">${escapeHtml(e.stationName)}</strong>
+                ${isListen ? `<span style="font-size: 11px; color: var(--magenta); font-weight: bold; background: rgba(230,0,126,0.15); padding: 2px 6px; border-radius: 6px;">🎧 ${durationText}</span>` : '<span style="font-size: 11px; color: var(--gold); font-weight: bold;">👁️ View</span>'}
+              </div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 6px;">
+                <span class="platform-pill">${e.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span>
+                <span>${devSnippet ? escapeHtml(devSnippet) : 'device'}</span>
+              </div>
+            </div>
+            <div style="font-size: 11px; color: var(--text-secondary); text-align: right; flex-shrink: 0;" title="${exactTime}">
+              ${relativeTime}
+            </div>
           </div>
-          <div style="font-size: 10px; color: var(--text-muted);">${new Date(e.timestamp).toLocaleTimeString()}</div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     async function loadBranding() {

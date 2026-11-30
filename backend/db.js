@@ -833,63 +833,191 @@ async function recordAnalyticsEvent(event) {
   return true;
 }
 
-async function getAnalyticsSummary(activeListenersCount = 0) {
+async function getAnalyticsSummary(activeParam = 0) {
+  const activeCount = typeof activeParam === 'object' ? (activeParam.count || 0) : Number(activeParam || 0);
+  const activeListRaw = typeof activeParam === 'object' ? (activeParam.activeList || []) : [];
+
   if (pool) {
     try {
+      // 1. Station Totals
       const [stationStats] = await pool.query(`
         SELECT
           COUNT(*) as total_stations,
-          SUM(views) as total_views,
-          SUM(play_count) as total_plays,
-          SUM(total_listen_seconds) as total_listen_seconds
+          COALESCE(SUM(views), 0) as total_views,
+          COALESCE(SUM(play_count), 0) as total_plays,
+          COALESCE(SUM(total_listen_seconds), 0) as total_listen_seconds
         FROM stations
       `);
 
+      // 2. Unique Devices / Listeners
+      const [deviceStats] = await pool.query(`
+        SELECT COUNT(DISTINCT device_id) as count
+        FROM analytics_events
+        WHERE device_id IS NOT NULL AND device_id != ''
+      `);
+
+      // 3. Last 24 Hours / Today Metrics
+      const [todayStats] = await pool.query(`
+        SELECT
+          COUNT(*) as today_events,
+          COALESCE(SUM(CASE WHEN type = 'listen' THEN 1 ELSE 0 END), 0) as today_plays,
+          COALESCE(SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END), 0) as today_views,
+          COALESCE(SUM(duration_seconds), 0) as today_listen_seconds,
+          COUNT(DISTINCT device_id) as today_devices
+        FROM analytics_events
+        WHERE created_at >= NOW() - INTERVAL 24 HOUR
+      `);
+
+      // 4. Top Stations by Listen Time
       const [topByListen] = await pool.query(`
-        SELECT id, name, tamil_name, total_listen_seconds, play_count, views
+        SELECT id, name, tamil_name, logo_url, category, total_listen_seconds, play_count, views
         FROM stations
-        ORDER BY total_listen_seconds DESC
-        LIMIT 8
+        ORDER BY total_listen_seconds DESC, play_count DESC
+        LIMIT 15
       `);
 
+      // 5. Top Stations by Plays
+      const [topByPlays] = await pool.query(`
+        SELECT id, name, tamil_name, logo_url, category, total_listen_seconds, play_count, views
+        FROM stations
+        ORDER BY play_count DESC, views DESC
+        LIMIT 15
+      `);
+
+      // 6. Top Stations by Views
+      const [topByViews] = await pool.query(`
+        SELECT id, name, tamil_name, logo_url, category, total_listen_seconds, play_count, views
+        FROM stations
+        ORDER BY views DESC, play_count DESC
+        LIMIT 15
+      `);
+
+      // 7. Platforms Breakdown
+      const [platformStats] = await pool.query(`
+        SELECT platform, COUNT(*) as count
+        FROM analytics_events
+        WHERE platform IS NOT NULL AND platform != ''
+        GROUP BY platform
+        ORDER BY count DESC
+      `);
+
+      // 8. 7-Day Daily History Trends
+      const [historyResult] = await pool.query(`
+        SELECT
+          DATE(created_at) as date,
+          COUNT(*) as events,
+          COALESCE(SUM(CASE WHEN type = 'listen' THEN 1 ELSE 0 END), 0) as plays,
+          COALESCE(SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END), 0) as views,
+          COALESCE(SUM(duration_seconds), 0) as listen_seconds
+        FROM analytics_events
+        WHERE created_at >= NOW() - INTERVAL 7 DAY
+        GROUP BY DATE(created_at)
+        ORDER BY date ASC
+      `);
+
+      // 9. Recent Telemetry Events
       const [recentEvents] = await pool.query(`
         SELECT id, type, station_id as stationId, station_name as stationName,
                duration_seconds as durationSeconds, device_id as deviceId, platform, created_at as timestamp
         FROM analytics_events
         ORDER BY created_at DESC
-        LIMIT 30
+        LIMIT 40
       `);
 
       const totalSecs = Number(stationStats[0]?.total_listen_seconds || 0);
+      const totalViews = Number(stationStats[0]?.total_views || 0);
+      const totalPlays = Number(stationStats[0]?.total_plays || 0);
+      const totalStations = Number(stationStats[0]?.total_stations || 0);
+      const uniqueDevices = Number(deviceStats[0]?.count || 0);
+
+      const todayPlays = Number(todayStats[0]?.today_plays || 0);
+      const todayViews = Number(todayStats[0]?.today_views || 0);
+      const todaySecs = Number(todayStats[0]?.today_listen_seconds || 0);
+      const todayDevices = Number(todayStats[0]?.today_devices || 0);
+      const todayEvents = Number(todayStats[0]?.today_events || 0);
+
+      // Map active listener details with station metadata
+      const allStationsList = await getAllStations();
+      const stationMap = new Map(allStationsList.map(s => [s.id, s]));
+      const activeSessions = activeListRaw.map(item => {
+        const st = stationMap.get(item.stationId);
+        return {
+          deviceId: item.deviceId,
+          stationId: item.stationId,
+          secondsAgo: item.secondsAgo,
+          stationName: st ? st.name : item.stationId,
+          tamilName: st ? st.tamilName : '',
+          logoUrl: st ? st.logoUrl : ''
+        };
+      });
+
+      // Calculate total platform events for percentages
+      const totalPlatformEvents = platformStats.reduce((acc, p) => acc + Number(p.count), 0);
+      const platforms = platformStats.map(p => ({
+        platform: p.platform || 'android',
+        count: Number(p.count),
+        percentage: totalPlatformEvents > 0 ? Math.round((Number(p.count) / totalPlatformEvents) * 100) : 0
+      }));
+
+      const mapStation = s => ({
+        id: s.id,
+        name: s.name,
+        tamilName: s.tamil_name,
+        logoUrl: s.logo_url || '',
+        category: s.category || '',
+        totalListenSeconds: Number(s.total_listen_seconds || 0),
+        formattedTime: formatSeconds(Number(s.total_listen_seconds || 0)),
+        playCount: Number(s.play_count || 0),
+        views: Number(s.views || 0)
+      });
 
       return {
-        totalStations: stationStats[0]?.total_stations || 0,
-        totalViews: stationStats[0]?.total_views || 0,
-        totalPlays: stationStats[0]?.total_plays || 0,
+        totalStations,
+        totalViews,
+        totalPlays,
         totalListenSeconds: totalSecs,
         formattedTotalListenTime: formatSeconds(totalSecs),
-        activeListenersNow: activeListenersCount,
-        topByListenTime: topByListen.map(s => ({
-          id: s.id,
-          name: s.name,
-          tamilName: s.tamil_name,
-          totalListenSeconds: Number(s.total_listen_seconds),
-          formattedTime: formatSeconds(Number(s.total_listen_seconds)),
-          playCount: s.play_count,
-          views: s.views
+        uniqueDevices,
+        activeListenersNow: activeCount,
+        activeSessions,
+        today: {
+          events: todayEvents,
+          plays: todayPlays,
+          views: todayViews,
+          listenSeconds: todaySecs,
+          formattedTime: formatSeconds(todaySecs),
+          devices: todayDevices
+        },
+        topStations: {
+          byListen: topByListen.map(mapStation),
+          byPlays: topByPlays.map(mapStation),
+          byViews: topByViews.map(mapStation)
+        },
+        topByListenTime: topByListen.map(mapStation),
+        platforms,
+        history: historyResult.map(h => ({
+          date: h.date instanceof Date ? h.date.toISOString().split('T')[0] : String(h.date).split('T')[0],
+          events: Number(h.events || 0),
+          plays: Number(h.plays || 0),
+          views: Number(h.views || 0),
+          listenSeconds: Number(h.listen_seconds || 0),
+          formattedTime: formatSeconds(Number(h.listen_seconds || 0))
         })),
         recentEvents: recentEvents.map(e => ({
           id: e.id,
           type: e.type,
           stationId: e.stationId,
           stationName: e.stationName,
-          durationSeconds: e.durationSeconds,
+          durationSeconds: Number(e.durationSeconds || 0),
+          formattedDuration: formatSeconds(Number(e.durationSeconds || 0)),
           deviceId: e.deviceId,
-          platform: e.platform,
+          platform: e.platform || 'android',
           timestamp: e.timestamp
         }))
       };
-    } catch (_) {}
+    } catch (err) {
+      console.error('getAnalyticsSummary error:', err);
+    }
   }
 
   const stations = await getAllStations();
@@ -899,8 +1027,14 @@ async function getAnalyticsSummary(activeListenersCount = 0) {
     totalPlays: 0,
     totalListenSeconds: 0,
     formattedTotalListenTime: '0s',
-    activeListenersNow: activeListenersCount,
+    uniqueDevices: 0,
+    activeListenersNow: activeCount,
+    activeSessions: [],
+    today: { events: 0, plays: 0, views: 0, listenSeconds: 0, formattedTime: '0s', devices: 0 },
+    topStations: { byListen: [], byPlays: [], byViews: [] },
     topByListenTime: [],
+    platforms: [],
+    history: [],
     recentEvents: []
   };
 }
@@ -1604,5 +1738,6 @@ module.exports = {
   saveGDriveConfig,
   saveGDriveTokens,
   updateGDriveAccessToken,
-  disconnectGDrive
+  disconnectGDrive,
+  getPool: () => pool
 };
