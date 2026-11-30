@@ -2614,6 +2614,19 @@
       return `${diffDays}d ago`;
     }
 
+    function formatDeviceLabel(deviceId) {
+      if (!deviceId) return 'Anonymous';
+      const parts = String(deviceId).split('_');
+      // If it matches pattern client_TIMESTAMP_RANDOM, show the unique random suffix
+      if (parts.length >= 3 && parts[parts.length - 1]) {
+        return `Device #${parts[parts.length - 1]}`;
+      }
+      if (deviceId.length > 10) {
+        return `Device …${deviceId.slice(-6)}`;
+      }
+      return deviceId;
+    }
+
     function renderEvents() {
       const c = document.getElementById('event-log-container');
       if (!c) return;
@@ -2639,7 +2652,7 @@
         const durationText = isListen ? (e.formattedDuration || `${e.durationSeconds}s`) : null;
         const relativeTime = formatRelativeTime(e.timestamp);
         const exactTime = new Date(e.timestamp).toLocaleString();
-        const devSnippet = (e.deviceId || '').substring(0, 14);
+        const devLabel = formatDeviceLabel(e.deviceId);
 
         return `
           <div class="event-card-item ${cardClass}">
@@ -2650,7 +2663,7 @@
               </div>
               <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 6px;">
                 <span class="platform-pill">${e.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span>
-                <span>${devSnippet ? escapeHtml(devSnippet) : 'device'}</span>
+                <span title="Full Device ID: ${escapeHtml(e.deviceId || '')}">${escapeHtml(devLabel)}</span>
               </div>
             </div>
             <div style="font-size: 11px; color: var(--text-secondary); text-align: right; flex-shrink: 0;" title="${exactTime}">

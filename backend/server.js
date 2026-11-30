@@ -994,8 +994,13 @@ const server = http.createServer(async (req, res) => {
       const activeMap = {};
       for (const [deviceId, session] of activeListeners.entries()) {
         activeMap[session.stationId] = (activeMap[session.stationId] || 0) + 1;
+        const devParts = String(deviceId).split('_');
+        const shortLabel = devParts.length >= 3 && devParts[devParts.length - 1]
+            ? `Device #${devParts[devParts.length - 1]}`
+            : (deviceId.length > 10 ? `Device …${deviceId.slice(-6)}` : deviceId);
         activeList.push({
-          deviceId: deviceId.length > 14 ? `${deviceId.substring(0, 12)}...` : deviceId,
+          deviceId: shortLabel,
+          rawDeviceId: deviceId,
           stationId: session.stationId,
           lastHeartbeat: session.lastHeartbeat,
           secondsAgo: Math.max(0, Math.round((Date.now() - session.lastHeartbeat) / 1000))
