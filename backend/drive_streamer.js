@@ -1,5 +1,6 @@
 const https = require('https');
 const http = require('http');
+const path = require('path');
 const { URL } = require('url');
 
 /**
@@ -355,8 +356,212 @@ function fetchWithRedirects(targetUrl, req, res, redirectCount) {
   });
 }
 
+/**
+ * Detects if a URL is a Google Drive Folder URL
+ */
+function isDriveFolderUrl(input) {
+  if (!input || typeof input !== 'string') return false;
+  return input.includes('/folders/') || input.includes('folderview') || input.includes('drive.google.com/drive/u/');
+}
+
+/**
+ * Extracts Google Drive Folder ID
+ */
+function extractDriveFolderId(input) {
+  if (!input || typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  const match = trimmed.match(/\/folders\/([a-zA-Z0-9_\-]+)/) ||
+                trimmed.match(/[?&]id=([a-zA-Z0-9_\-]+)/);
+  if (match) return match[1];
+  if (/^[a-zA-Z0-9_\-]{25,45}$/.test(trimmed)) return trimmed;
+  return null;
+}
+
+/**
+ * Cleans audio filename into title and artist
+ */
+function cleanTrackName(rawName) {
+  if (!rawName) return { title: 'Unknown Track', artist: '' };
+  let clean = rawName.replace(/\.(mp3|m4a|aac|wav|flac|ogg|opus|wma|mp4)$/i, '').trim();
+  clean = clean.replace(/^[0-9]{1,3}[\s\-._]+/, '').trim();
+  let artist = '';
+  let title = clean;
+  if (clean.includes(' - ')) {
+    const parts = clean.split(' - ');
+    artist = parts[0].trim();
+    title = parts.slice(1).join(' - ').trim();
+  }
+  return { title: title || rawName, artist, raw: rawName };
+}
+
+/**
+ * Lists all audio files from a Google Drive folder
+ */
+async function listDriveFolderContents(folderId, db) {
+  let accessToken = null;
+  let apiKey = '';
+  if (db) {
+    try {
+      accessToken = await getValidAccessToken(db);
+      const conf = await db.getGDriveConfig();
+      apiKey = conf.apiKey || process.env.GOOGLE_API_KEY || '';
+    } catch (_) {}
+  }
+
+  // 1. Try Google Drive API v3
+  if (accessToken || apiKey) {
+    const authHeaders = accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {};
+    const keyParam = (!accessToken && apiKey) ? `&key=${encodeURIComponent(apiKey)}` : '';
+
+    try {
+      let folderName = 'Google Drive Playlist';
+      try {
+        const meta = await getJson(`https://www.googleapis.com/drive/v3/files/${folderId}?fields=name${keyParam}`, authHeaders);
+        if (meta && meta.name) folderName = meta.name;
+      } catch (_) {}
+
+      const query = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+      const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,mimeType,size)&pageSize=1000&orderBy=name${keyParam}`;
+      const res = await getJson(listUrl, authHeaders);
+
+      if (res && Array.isArray(res.files)) {
+        const audioFiles = res.files.filter(f => {
+          const isAudioMime = f.mimeType && f.mimeType.startsWith('audio/');
+          const isAudioExt = /\.(mp3|m4a|aac|wav|flac|ogg|opus|wma)$/i.test(f.name);
+          return isAudioMime || isAudioExt;
+        });
+
+        const items = audioFiles.map((f, idx) => {
+          const { title, artist } = cleanTrackName(f.name);
+          return {
+            id: `itm_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 5)}`,
+            title,
+            artist,
+            originalUrl: `https://drive.google.com/file/d/${f.id}/view`,
+            streamUrl: `/api/drive/stream?id=${f.id}`,
+            gdriveFileId: f.id,
+            sortOrder: idx,
+            durationSeconds: 0
+          };
+        });
+
+        return {
+          folderName,
+          items,
+          total: items.length
+        };
+      }
+    } catch (apiErr) {
+      console.error('Drive API folder list error:', apiErr.message);
+      if (apiErr.message.includes('404') || apiErr.message.includes('403') || apiErr.message.includes('not found')) {
+        throw new Error(
+          `Google Drive folder is restricted (Private). To import, either:\n` +
+          `1. In Google Drive, click Share -> change General Access from "Restricted" to "Anyone with the link can view"\n` +
+          `2. OR click "🔗 Connect Google Drive" in the Admin Panel to authorize access to your private folders.`
+        );
+      }
+      throw apiErr;
+    }
+  }
+
+  // 2. If no OAuth token and no API key configured
+  throw new Error(
+    `Google Drive is not authenticated. To import this folder:\n` +
+    `1. In Google Drive, click Share -> change "Restricted" to "Anyone with the link can view", and configure an API Key in settings, OR\n` +
+    `2. Click "🔗 Connect Google Drive" in the Admin Panel to connect your Google Account.`
+  );
+}
+
+/**
+ * Parses remote M3U / M3U8 playlist URL into tracks
+ */
+async function parseM3uUrl(urlStr) {
+  const parsed = new URL(urlStr);
+  const client = parsed.protocol === 'https:' ? https : http;
+
+  const content = await new Promise((resolve, reject) => {
+    client.get(urlStr, { headers: { 'User-Agent': 'Mozilla/5.0' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        return parseM3uUrl(new URL(res.headers.location, urlStr).toString()).then(resolve).catch(reject);
+      }
+      let body = '';
+      res.on('data', chunk => { body += chunk; });
+      res.on('end', () => resolve(body));
+    }).on('error', reject);
+  });
+
+  const lines = content.split(/\r?\n/);
+  let playlistName = path.basename(parsed.pathname, path.extname(parsed.pathname)).replace(/[_-]+/g, ' ');
+  const items = [];
+  let currentExtinf = null;
+
+  for (let line of lines) {
+    line = line.trim();
+    if (!line) continue;
+    if (line.startsWith('#PLAYLIST:')) {
+      playlistName = line.substring(10).trim();
+    } else if (line.startsWith('#EXTINF:')) {
+      currentExtinf = line;
+    } else if (!line.startsWith('#') && (line.startsWith('http://') || line.startsWith('https://') || line.startsWith('/'))) {
+      let title = `Track ${items.length + 1}`;
+      let artist = '';
+      let coverUrl = '';
+      let durationSeconds = 0;
+
+      if (currentExtinf) {
+        const commaIdx = currentExtinf.indexOf(',');
+        if (commaIdx !== -1) {
+          const rawTitle = currentExtinf.substring(commaIdx + 1).trim();
+          if (rawTitle.includes(' - ')) {
+            const p = rawTitle.split(' - ');
+            artist = p[0].trim();
+            title = p.slice(1).join(' - ').trim();
+          } else {
+            title = rawTitle;
+          }
+        }
+        const logoMatch = currentExtinf.match(/tvg-logo="([^"]+)"/);
+        if (logoMatch) coverUrl = logoMatch[1];
+        const durMatch = currentExtinf.match(/#EXTINF:(-?[0-9]+)/);
+        if (durMatch) {
+          const d = parseInt(durMatch[1], 10);
+          if (d > 0) durationSeconds = d;
+        }
+      }
+
+      let playUrl = line;
+      if (playUrl.startsWith('/') && !playUrl.startsWith('//')) {
+        playUrl = new URL(playUrl, urlStr).toString();
+      }
+
+      const gdriveFileId = extractDriveFileId(playUrl) || '';
+      const streamUrl = gdriveFileId ? `/api/drive/stream?id=${gdriveFileId}` : playUrl;
+
+      items.push({
+        id: `itm_${Date.now()}_${items.length}_${Math.random().toString(36).substring(2, 5)}`,
+        title,
+        artist,
+        originalUrl: playUrl,
+        streamUrl,
+        gdriveFileId,
+        coverUrl,
+        durationSeconds,
+        sortOrder: items.length
+      });
+      currentExtinf = null;
+    }
+  }
+
+  return { playlistName, items, total: items.length };
+}
+
 module.exports = {
   extractDriveFileId,
+  isDriveFolderUrl,
+  extractDriveFolderId,
+  cleanTrackName,
+  listDriveFolderContents,
+  parseM3uUrl,
   generateOAuthUrl,
   exchangeCodeForTokens,
   refreshAccessToken,

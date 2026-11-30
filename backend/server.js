@@ -796,6 +796,87 @@ const server = http.createServer(async (req, res) => {
       return sendJson(201, { success: true, collection: created });
     }
 
+    // Import entire Google Drive Folder or M3U Playlist into a collection
+    if (pathname === '/api/collections/import-url' && req.method === 'POST') {
+      if (!requireAuth()) return;
+      const body = await readBody();
+      const rawUrl = (body.url || '').trim();
+      if (!rawUrl) return sendJson(400, { error: 'URL is required' });
+
+      let parsedTracks = [];
+      let detectedName = '';
+
+      if (driveStreamer.isDriveFolderUrl(rawUrl)) {
+        const folderId = driveStreamer.extractDriveFolderId(rawUrl);
+        if (!folderId) return sendJson(400, { error: 'Could not extract Google Drive folder ID from link' });
+        try {
+          const folderRes = await driveStreamer.listDriveFolderContents(folderId, db);
+          parsedTracks = folderRes.items || [];
+          detectedName = folderRes.folderName || 'Google Drive Playlist';
+        } catch (err) {
+          return sendJson(400, { error: err.message });
+        }
+      } else if (rawUrl.endsWith('.m3u') || rawUrl.endsWith('.m3u8') || rawUrl.includes('m3u')) {
+        try {
+          const m3uRes = await driveStreamer.parseM3uUrl(rawUrl);
+          parsedTracks = m3uRes.items || [];
+          detectedName = m3uRes.playlistName || 'Imported Playlist';
+        } catch (err) {
+          return sendJson(400, { error: `Failed to parse M3U playlist: ${err.message}` });
+        }
+      } else {
+        return sendJson(400, { error: 'Please enter a valid Google Drive folder link (e.g. drive.google.com/drive/folders/...) or an M3U playlist URL' });
+      }
+
+      if (parsedTracks.length === 0) {
+        return sendJson(400, { error: 'No audio tracks found in this folder/playlist' });
+      }
+
+      // If adding to existing collection:
+      let targetCollectionId = body.collectionId;
+      let targetCollection = null;
+
+      if (targetCollectionId) {
+        targetCollection = await db.getCollectionByIdOrSlug(targetCollectionId, false);
+        if (!targetCollection) return sendJson(404, { error: 'Collection not found' });
+      } else {
+        // Create new collection
+        const colName = (body.name || detectedName || 'Imported Playlist').trim();
+        targetCollection = await db.addCollection({
+          name: colName,
+          slug: body.slug || '',
+          genre: body.genre || 'Tamil',
+          description: body.description || `Imported ${parsedTracks.length} tracks from ${detectedName}`,
+          coverUrl: body.coverUrl || '',
+          isActive: true
+        });
+        targetCollectionId = targetCollection.id;
+      }
+
+      // Insert all tracks into the collection
+      const insertedItems = [];
+      for (const track of parsedTracks) {
+        const it = await db.addCollectionItem(targetCollectionId, {
+          title: track.title,
+          artist: track.artist || '',
+          originalUrl: track.originalUrl,
+          streamUrl: track.streamUrl,
+          coverUrl: track.coverUrl || '',
+          durationSeconds: track.durationSeconds || 0
+        });
+        if (it) insertedItems.push(it);
+      }
+
+      broadcastRealtime('collections_updated', { action: 'import_tracks', collectionId: targetCollectionId, count: insertedItems.length });
+      return sendJson(200, {
+        success: true,
+        collection: targetCollection,
+        collectionId: targetCollectionId,
+        count: insertedItems.length,
+        items: insertedItems
+      });
+    }
+
     // Collection item reorder: /api/collections/:id/items/reorder
     const itemReorderMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/items\/reorder$/);
     if (itemReorderMatch && req.method === 'POST') {
@@ -817,6 +898,26 @@ const server = http.createServer(async (req, res) => {
       if (!requireAuth()) return;
       const colId = colItemsMatch[1];
       const body = await readBody();
+      const rawUrl = (body.url || body.streamUrl || body.originalUrl || '').trim();
+
+      // If user pasted a folder link in single track box, automatically import all folder tracks!
+      if (driveStreamer.isDriveFolderUrl(rawUrl)) {
+        const folderId = driveStreamer.extractDriveFolderId(rawUrl);
+        if (!folderId) return sendJson(400, { error: 'Invalid Google Drive folder URL' });
+        try {
+          const folderRes = await driveStreamer.listDriveFolderContents(folderId, db);
+          const inserted = [];
+          for (const track of (folderRes.items || [])) {
+            const it = await db.addCollectionItem(colId, track);
+            if (it) inserted.push(it);
+          }
+          broadcastRealtime('collections_updated', { action: 'import_tracks', collectionId: colId, count: inserted.length });
+          return sendJson(201, { success: true, count: inserted.length, items: inserted, message: `Imported ${inserted.length} tracks from Google Drive folder` });
+        } catch (err) {
+          return sendJson(400, { error: err.message });
+        }
+      }
+
       const item = await db.addCollectionItem(colId, body);
       broadcastRealtime('collections_updated', { action: 'item_add', collectionId: colId, item });
       return sendJson(201, { success: true, item });
