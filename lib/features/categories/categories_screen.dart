@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
@@ -34,51 +35,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     super.dispose();
   }
 
-  IconData _getCategoryIcon(String iconName) {
-    switch (iconName.toLowerCase()) {
-      case 'location_city':
-      case 'city':
-        return Icons.location_city_rounded;
-      case 'music_note':
-      case 'hits':
-        return Icons.music_note_rounded;
-      case 'queue_music':
-      case 'melody':
-        return Icons.queue_music_rounded;
-      case 'album':
-      case 'retro':
-        return Icons.album_rounded;
-      case 'library_music':
-      case 'millennium':
-        return Icons.library_music_rounded;
-      case 'star':
-      case 'ilaiyaraaja':
-        return Icons.star_rounded;
-      case 'workspace_premium':
-      case 'ar_rahman':
-      case 'rahman':
-        return Icons.workspace_premium_rounded;
-      case 'temple_hindu':
-      case 'devotional':
-        return Icons.temple_hindu_rounded;
-      case 'newspaper':
-      case 'news':
-        return Icons.newspaper_rounded;
-      case 'audiotrack':
-      case 'classical':
-        return Icons.audiotrack_rounded;
-      case 'cell_tower':
-      case 'independent':
-      case 'global':
-        return Icons.cell_tower_rounded;
-      case 'playlist_play':
-      case 'my_playlists':
-        return Icons.playlist_play_rounded;
-      default:
-        return Icons.radio_rounded;
-    }
-  }
-
   List<Color> _getCategoryGradient(int index) {
     const gradients = [
       [Color(0xFF8B5CF6), Color(0xFF6D28D9)], // Purple
@@ -108,10 +64,29 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     // Filter out 'all' category for the category grid
     final categories = rawCategories.where((c) => c.id != 'all').toList();
 
-    // Group stations count by category
+    String normCat(String c) =>
+        c.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+
+    // Group stations count by category (including aliases like chennai_fm -> tamil_fm)
     final Map<String, int> stationCountMap = {};
-    for (final s in allStations) {
-      stationCountMap[s.category] = (stationCountMap[s.category] ?? 0) + 1;
+    for (final cat in categories) {
+      final cId = normCat(cat.id);
+      final count = allStations.where((s) {
+        final sCat = normCat(s.category);
+        if (sCat == cId) return true;
+        if (cId == 'tamil_fm' && sCat == 'chennai_fm') return true;
+        if (cId == 'music_directors' &&
+            (sCat == 'ilaiyaraaja' || sCat == 'ar_rahman')) {
+          return true;
+        }
+        if (cId == 'my_playlists' &&
+            (s.streamUrl.contains('.m3u') ||
+                s.streamUrl.contains('/api/m3u/'))) {
+          return true;
+        }
+        return false;
+      }).length;
+      stationCountMap[cat.id] = count;
     }
 
     return Scaffold(
@@ -284,6 +259,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         final cat = filteredCategories[index];
         final gradientColors = _getCategoryGradient(index);
         final count = countMap[cat.id] ?? 0;
+        final hasBgImage = cat.imageUrl.isNotEmpty;
 
         return Material(
           color: Colors.transparent,
@@ -299,93 +275,139 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    gradientColors[0].withAlpha(190),
-                    gradientColors[1].withAlpha(230),
-                  ],
-                ),
+                gradient: !hasBgImage
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          gradientColors[0].withAlpha(200),
+                          gradientColors[1].withAlpha(235),
+                        ],
+                      )
+                    : null,
                 border: Border.all(
-                  color: Colors.white.withAlpha(45),
+                  color: Colors.white.withAlpha(50),
                   width: 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: gradientColors[1].withAlpha(80),
+                    color: gradientColors[1].withAlpha(hasBgImage ? 60 : 90),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
                 ],
               ),
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.black.withAlpha(70),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Background Image added from admin categories tab
+                    if (hasBgImage) ...[
+                      CachedNetworkImage(
+                        imageUrl: cat.imageUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (_, __) => Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                gradientColors[0].withAlpha(190),
+                                gradientColors[1].withAlpha(220),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          _getCategoryIcon(cat.iconName),
-                          color: Colors.white,
-                          size: 20,
+                        errorWidget: (_, __, ___) => Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                gradientColors[0].withAlpha(190),
+                                gradientColors[1].withAlpha(220),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
+                      // Smooth dark gradient overlay for optimal text readability
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(60),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '$count stations',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withAlpha(25),
+                              Colors.black.withAlpha(110),
+                              Colors.black.withAlpha(210),
+                            ],
                           ),
                         ),
                       ),
                     ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        cat.nameEn,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (cat.nameTa.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          cat.nameTa,
-                          style: TextStyle(
-                            color: Colors.white.withAlpha(220),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+
+                    // Card Content
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          // Top Row: Just station count number (marked icon removed!)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withAlpha(85),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.white.withAlpha(40),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Text(
+                                  '$count',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
+
+                          // Bottom Title: Category name (marked Tamil subtitle removed!)
+                          Text(
+                            cat.nameEn,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black87,
+                                  offset: Offset(0, 1.5),
+                                  blurRadius: 4,
+                                ),
+                              ],
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -394,9 +416,23 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     );
   }
 
-  Widget _buildCategoryStationsList(List<RadioStation> allStations, String categoryId) {
+  Widget _buildCategoryStationsList(
+    List<RadioStation> allStations,
+    String categoryId,
+  ) {
+    String norm(String c) =>
+        c.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+    final cId = norm(categoryId);
+
     final stations = allStations.where((s) {
-      final matchesCategory = s.category == categoryId;
+      final sCat = norm(s.category);
+      final matchesCategory = sCat == cId ||
+          (cId == 'tamil_fm' && sCat == 'chennai_fm') ||
+          (cId == 'music_directors' &&
+              (sCat == 'ilaiyaraaja' || sCat == 'ar_rahman')) ||
+          (cId == 'my_playlists' &&
+              (s.streamUrl.contains('.m3u') ||
+                  s.streamUrl.contains('/api/m3u/')));
       if (!matchesCategory) return false;
       if (_searchQuery.isEmpty) return true;
       return s.name.toLowerCase().contains(_searchQuery) ||
