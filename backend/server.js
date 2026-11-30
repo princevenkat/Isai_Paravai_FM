@@ -643,7 +643,8 @@ const server = http.createServer(async (req, res) => {
       if (!result.success) {
         return sendJson(400, { error: result.message });
       }
-      return sendJson(200, { success: true, message: 'Password updated successfully' });
+      const token = db.generateAuthToken({ id: user.id || 'usr_admin', username: user.username, role: 'admin' });
+      return sendJson(200, { success: true, message: 'Password updated successfully', token });
     }
 
     // ==========================================

@@ -1237,7 +1237,8 @@
         <div id="admin-user-pill" style="display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.08); border: 1px solid var(--card-border); padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700;">
           <span>👤</span>
           <span id="admin-user-name">admin</span>
-          <button class="action-btn" style="color: var(--error-red); padding: 2px 6px; font-size: 11px; margin-left: 4px;" onclick="handleLogout()" title="Logout of Admin Panel">Logout 🚪</button>
+          <button class="action-btn" style="color: var(--gold); padding: 3px 8px; font-size: 11px; margin-left: 2px; border: 1px solid rgba(255, 215, 0, 0.3); border-radius: 6px; background: rgba(255, 215, 0, 0.08);" onclick="openPasswordModal()" title="Reset / Change Admin Password">🔑 Password</button>
+          <button class="action-btn" style="color: var(--error-red); padding: 3px 6px; font-size: 11px; margin-left: 2px;" onclick="handleLogout()" title="Logout of Admin Panel">Logout 🚪</button>
         </div>
         <button class="btn btn-secondary" onclick="loadAll()">🔄 Refresh</button>
       </div>
@@ -1507,6 +1508,19 @@
             <input type="text" id="b-announcement" class="form-control" placeholder="Welcome announcement or maintenance notice...">
           </div>
         </form>
+      </div>
+
+      <!-- Admin Security & Password Section -->
+      <div class="panel">
+        <div class="panel-header" style="flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h2 class="panel-title">🔐 Admin Account & Password</h2>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Manage your administrator credentials. All passwords are encrypted with PBKDF2 (SHA-512) and salted before storage in MySQL.
+            </div>
+          </div>
+          <button class="btn btn-secondary" onclick="openPasswordModal()">🔑 Reset / Change Password</button>
+        </div>
       </div>
     </div>
 
@@ -2119,6 +2133,57 @@
     </div>
   </div>
 
+  <!-- Admin Password Reset Modal -->
+  <div class="modal-backdrop" id="password-modal">
+    <div class="modal-content" style="max-width: 440px;">
+      <div class="panel-header" style="margin-bottom: 16px;">
+        <h3 style="font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+          <span>🔑 Reset Admin Password</span>
+        </h3>
+        <button class="action-btn" onclick="closePasswordModal()">✕</button>
+      </div>
+
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 16px;">
+        Update your admin login password. The new password will be encrypted using PBKDF2 (SHA-512) and saved to MySQL.
+      </p>
+
+      <div id="password-modal-alert" style="display: none; padding: 10px 14px; border-radius: 10px; font-size: 12px; margin-bottom: 14px;"></div>
+
+      <form id="password-form" onsubmit="handlePasswordSubmit(event)">
+        <div class="form-group">
+          <label>Current Password *</label>
+          <div style="position: relative;">
+            <input type="password" id="pw-old" class="form-control" required placeholder="Enter current password" autocomplete="current-password" style="padding-right: 40px;">
+            <button type="button" onclick="togglePasswordVisibility('pw-old', this)" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px;">👁️</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>New Password *</label>
+          <div style="position: relative;">
+            <input type="password" id="pw-new" class="form-control" required minlength="4" placeholder="At least 4 characters" autocomplete="new-password" style="padding-right: 40px;">
+            <button type="button" onclick="togglePasswordVisibility('pw-new', this)" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px;">👁️</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Confirm New Password *</label>
+          <div style="position: relative;">
+            <input type="password" id="pw-confirm" class="form-control" required minlength="4" placeholder="Re-type new password" autocomplete="new-password" style="padding-right: 40px;">
+            <button type="button" onclick="togglePasswordVisibility('pw-confirm', this)" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 14px;">👁️</button>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px;">
+          <button type="button" class="btn btn-secondary" onclick="closePasswordModal()">Cancel</button>
+          <button type="submit" id="btn-save-password" class="btn btn-primary">
+            💾 Update Password
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     let allStations = [];
     let allCategories = [];
@@ -2238,6 +2303,118 @@
       localStorage.removeItem('admin_user');
       updateAdminHeader();
       showLoginModal('You have been logged out.');
+    }
+
+    function openPasswordModal() {
+      const modal = document.getElementById('password-modal');
+      const alertEl = document.getElementById('password-modal-alert');
+      if (alertEl) alertEl.style.display = 'none';
+      document.getElementById('pw-old').value = '';
+      document.getElementById('pw-new').value = '';
+      document.getElementById('pw-confirm').value = '';
+      modal.classList.add('active');
+      modal.style.display = 'flex';
+      setTimeout(() => document.getElementById('pw-old')?.focus(), 100);
+    }
+
+    function closePasswordModal() {
+      const modal = document.getElementById('password-modal');
+      modal.classList.remove('active');
+      modal.style.display = 'none';
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.innerText = '🙈';
+      } else {
+        input.type = 'password';
+        btn.innerText = '👁️';
+      }
+    }
+
+    async function handlePasswordSubmit(e) {
+      e.preventDefault();
+      const alertEl = document.getElementById('password-modal-alert');
+      const btn = document.getElementById('btn-save-password');
+      const oldPassword = document.getElementById('pw-old').value;
+      const newPassword = document.getElementById('pw-new').value;
+      const confirmPassword = document.getElementById('pw-confirm').value;
+
+      alertEl.style.display = 'none';
+
+      if (newPassword.length < 4) {
+        alertEl.style.display = 'block';
+        alertEl.style.background = 'rgba(239, 68, 68, 0.15)';
+        alertEl.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+        alertEl.style.color = '#FCA5A5';
+        alertEl.innerText = 'New password must be at least 4 characters long.';
+        return;
+      }
+
+      if (newPassword !== confirmPassword) {
+        alertEl.style.display = 'block';
+        alertEl.style.background = 'rgba(239, 68, 68, 0.15)';
+        alertEl.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+        alertEl.style.color = '#FCA5A5';
+        alertEl.innerText = 'New passwords do not match. Please re-type.';
+        return;
+      }
+
+      const originalBtnText = btn.innerHTML;
+      btn.innerHTML = 'Updating... ⏳';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/auth/change-password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${adminToken}`
+          },
+          body: JSON.stringify({ oldPassword, newPassword })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alertEl.style.display = 'block';
+          alertEl.style.background = 'rgba(239, 68, 68, 0.15)';
+          alertEl.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+          alertEl.style.color = '#FCA5A5';
+          alertEl.innerText = data.error || 'Failed to update password';
+          btn.innerHTML = originalBtnText;
+          btn.disabled = false;
+          return;
+        }
+
+        // Successfully updated
+        if (data.token) {
+          adminToken = data.token;
+          localStorage.setItem('admin_token', adminToken);
+        }
+
+        alertEl.style.display = 'block';
+        alertEl.style.background = 'rgba(34, 197, 94, 0.15)';
+        alertEl.style.border = '1px solid rgba(34, 197, 94, 0.4)';
+        alertEl.style.color = '#86EFAC';
+        alertEl.innerText = '✅ Password updated successfully!';
+        showToast('Admin Password Changed Successfully!');
+
+        setTimeout(() => {
+          closePasswordModal();
+          btn.innerHTML = originalBtnText;
+          btn.disabled = false;
+        }, 1200);
+      } catch (err) {
+        alertEl.style.display = 'block';
+        alertEl.style.background = 'rgba(239, 68, 68, 0.15)';
+        alertEl.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+        alertEl.style.color = '#FCA5A5';
+        alertEl.innerText = 'Network error: ' + err.message;
+        btn.innerHTML = originalBtnText;
+        btn.disabled = false;
+      }
     }
 
     const themeColorsDef = [

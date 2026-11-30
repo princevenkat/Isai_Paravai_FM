@@ -1232,7 +1232,7 @@ async function verifyAdminLogin(username, password) {
 
 async function updateAdminPassword(username, oldPassword, newPassword) {
   if (!newPassword || newPassword.length < 4) {
-    return { success: false, message: 'New password must be at least 4 characters' };
+    return { success: false, message: 'New password must be at least 4 characters long' };
   }
   const loginCheck = await verifyAdminLogin(username, oldPassword);
   if (!loginCheck.success) {
@@ -1242,17 +1242,23 @@ async function updateAdminPassword(username, oldPassword, newPassword) {
     try {
       const salt = crypto.randomBytes(16).toString('hex');
       const hash = crypto.pbkdf2Sync(newPassword, salt, 1000, 64, 'sha512').toString('hex');
-      await pool.query(
+      const [res] = await pool.query(
         'UPDATE admin_users SET password_hash = ?, salt = ? WHERE username = ?',
         [hash, salt, username]
       );
+      if (res.affectedRows === 0) {
+        await pool.query(
+          'INSERT INTO admin_users (id, username, password_hash, salt, role) VALUES (?, ?, ?, ?, ?)',
+          ['usr_' + Date.now().toString(36), username, hash, salt, 'admin']
+        );
+      }
       return { success: true, message: 'Password updated successfully' };
     } catch (e) {
       console.error('MySQL updateAdminPassword error:', e.message);
-      return { success: false, message: 'Failed to update password in database' };
+      return { success: false, message: 'Failed to update password in database: ' + e.message };
     }
   }
-  return { success: true, message: 'Password updated successfully (in-memory)' };
+  return { success: true, message: 'Password updated successfully' };
 }
 
 // ==========================================
