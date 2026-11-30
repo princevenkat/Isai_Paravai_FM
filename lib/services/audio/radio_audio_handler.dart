@@ -295,26 +295,71 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       final List<AudioSource> sources = [];
       String currentTitle = '';
       String currentArtist = '';
+      String currentAlbum = '';
       String currentCover = '';
 
       for (var line in lines) {
         line = line.trim();
         if (line.isEmpty) continue;
         if (line.startsWith('#EXTINF:')) {
+          // 1. Artwork logo
+          final logoMatch = RegExp(r'tvg-logo="([^"]+)"', caseSensitive: false).firstMatch(line);
+          if (logoMatch != null) currentCover = logoMatch.group(1) ?? '';
+
+          // 2. Album / Movie from attributes (album="..." or group-title="...")
+          final albumMatch = RegExp(r'(?:album|group-title)="([^"]+)"', caseSensitive: false).firstMatch(line);
+          if (albumMatch != null) {
+            final a = albumMatch.group(1)?.trim() ?? '';
+            if (a.isNotEmpty && !a.toLowerCase().contains('my_playlists')) {
+              currentAlbum = a;
+            }
+          }
+
+          // 3. Artist from attributes
+          final artistMatch = RegExp(r'(?:artist|tvg-name)="([^"]+)"', caseSensitive: false).firstMatch(line);
+          if (artistMatch != null) {
+            final art = artistMatch.group(1)?.trim() ?? '';
+            if (art.isNotEmpty && !art.toLowerCase().contains('my_playlists')) {
+              currentArtist = art;
+            }
+          }
+
+          // 4. Title and Movie from track name
           final commaIdx = line.indexOf(',');
           if (commaIdx != -1) {
             final raw = line.substring(commaIdx + 1).trim();
+
+            // Check if title has (From "Movie") or (Movie)
+            final fromMatch = RegExp(
+              r'\((?:from\s+)?([^\)]+)\)|\[(?:from\s+)?([^\]]+)\]',
+              caseSensitive: false,
+            ).firstMatch(raw);
+            if (fromMatch != null) {
+              final extracted =
+                  (fromMatch.group(1) ?? fromMatch.group(2) ?? '').trim();
+              final movie = extracted
+                  .replaceAll('"', '')
+                  .replaceAll("'", '')
+                  .replaceFirst(RegExp(r'^from\s+', caseSensitive: false), '')
+                  .trim();
+              if (movie.isNotEmpty && !movie.toLowerCase().contains('my_playlists')) {
+                currentAlbum = movie;
+              }
+            }
+
             if (raw.contains(' - ')) {
               final parts = raw.split(' - ');
-              currentArtist = parts[0].trim();
+              if (currentArtist.isEmpty) {
+                final potentialArtist = parts[0].trim();
+                if (!potentialArtist.toLowerCase().contains('my_playlists')) {
+                  currentArtist = potentialArtist;
+                }
+              }
               currentTitle = parts.sublist(1).join(' - ').trim();
             } else {
               currentTitle = raw;
-              currentArtist = parentMedia.artist ?? '';
             }
           }
-          final logoMatch = RegExp(r'tvg-logo="([^"]+)"').firstMatch(line);
-          if (logoMatch != null) currentCover = logoMatch.group(1) ?? '';
         } else if (!line.startsWith('#') && (line.startsWith('http://') || line.startsWith('https://') || line.startsWith('/'))) {
           var trackUrl = line;
           if (trackUrl.startsWith('/')) {
@@ -322,11 +367,23 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
             trackUrl = '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}$trackUrl';
           }
 
+          final cleanAlbum = currentAlbum.isNotEmpty
+              ? currentAlbum
+              : ((parentMedia.album != null && !parentMedia.album!.toLowerCase().contains('my_playlists'))
+                  ? parentMedia.album
+                  : (parentMedia.title.isNotEmpty ? parentMedia.title : null));
+
+          final cleanArtist = (currentArtist.isNotEmpty && !currentArtist.toLowerCase().contains('my_playlists'))
+              ? currentArtist
+              : ((parentMedia.artist != null && !parentMedia.artist!.toLowerCase().contains('my_playlists'))
+                  ? parentMedia.artist
+                  : null);
+
           final trackTag = MediaItem(
             id: trackUrl,
-            album: (parentMedia.album != null && parentMedia.album!.isNotEmpty) ? parentMedia.album : parentMedia.title,
+            album: cleanAlbum,
             title: currentTitle.isNotEmpty ? currentTitle : 'Track ${sources.length + 1}',
-            artist: currentArtist.isNotEmpty ? currentArtist : parentMedia.artist,
+            artist: cleanArtist,
             artUri: currentCover.isNotEmpty ? Uri.tryParse(currentCover) : parentMedia.artUri,
             extras: parentMedia.extras,
           );
@@ -334,6 +391,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
           sources.add(AudioSource.uri(Uri.parse(trackUrl), tag: trackTag));
           currentTitle = '';
           currentArtist = '';
+          currentAlbum = '';
           currentCover = '';
         }
       }

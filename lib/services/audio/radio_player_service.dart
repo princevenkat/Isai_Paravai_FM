@@ -188,11 +188,20 @@ class RadioPlayerService extends ChangeNotifier {
     }
 
     try {
+      final cleanCategory = (station.category == 'my_playlists')
+          ? ''
+          : station.category;
+      final stationArtist = [
+        if (station.location.isNotEmpty && station.location != station.name)
+          station.location,
+        if (cleanCategory.isNotEmpty) cleanCategory,
+      ].join(' • ');
+
       final mediaItem = MediaItem(
         id: station.streamUrl,
         album: station.effectiveDisplayName,
         title: station.name,
-        artist: '${station.location} • ${station.category}',
+        artist: stationArtist.isNotEmpty ? stationArtist : null,
         artUri: Uri.tryParse(station.logoUrl),
         extras: {
           'stationId': station.id,

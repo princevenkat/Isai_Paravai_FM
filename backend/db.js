@@ -1406,12 +1406,14 @@ async function generateCollectionM3U(idOrSlug, baseUrl = '') {
       playUrl = `${cleanBase}${playUrl}`;
     }
     const logoAttr = (item.coverUrl || col.coverUrl) ? ` tvg-logo="${item.coverUrl || col.coverUrl}"` : '';
-    const groupAttr = ` group-title="${col.name}"`;
-    const artistAttr = item.artist ? ` tvg-name="${item.artist} - ${item.title}"` : '';
+    const albumName = item.album || col.name;
+    const groupAttr = ` group-title="${albumName}"`;
+    const albumAttr = ` album="${albumName}"`;
+    const artistAttr = item.artist ? ` tvg-name="${item.artist} - ${item.title}" artist="${item.artist}"` : '';
     const duration = item.durationSeconds > 0 ? item.durationSeconds : -1;
     const displayName = item.artist ? `${item.artist} - ${item.title}` : item.title;
 
-    m3u += `#EXTINF:${duration}${logoAttr}${groupAttr}${artistAttr},${displayName}\n`;
+    m3u += `#EXTINF:${duration}${logoAttr}${groupAttr}${albumAttr}${artistAttr},${displayName}\n`;
     m3u += `${playUrl}\n`;
   }
   return m3u;

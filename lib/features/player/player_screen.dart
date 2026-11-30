@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,6 +57,58 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         curve: Curves.easeOutCubic,
       );
     });
+  }
+
+  String _formatTrackSubtitle(MediaItem track) {
+    // 1. Check if title has (From Movie) or [Movie]
+    String? movieFromTitle;
+    final fromMatch = RegExp(
+      r'\((?:from\s+)?([^\)]+)\)|\[(?:from\s+)?([^\]]+)\]',
+      caseSensitive: false,
+    ).firstMatch(track.title);
+    if (fromMatch != null) {
+      final rawExtracted =
+          (fromMatch.group(1) ?? fromMatch.group(2) ?? '').trim();
+      final cleaned = rawExtracted
+          .replaceAll('"', '')
+          .replaceAll("'", '')
+          .replaceFirst(RegExp(r'^from\s+', caseSensitive: false), '')
+          .trim();
+      if (cleaned.isNotEmpty &&
+          !cleaned.toLowerCase().contains('my_playlists')) {
+        movieFromTitle = cleaned;
+      }
+    }
+
+    // 2. Album / Movie name
+    final album = (movieFromTitle != null && movieFromTitle.isNotEmpty)
+        ? movieFromTitle
+        : ((track.album != null &&
+                track.album!.isNotEmpty &&
+                !track.album!.toLowerCase().contains('my_playlists'))
+            ? track.album!
+            : '');
+
+    // 3. Artist name (filter out internal key "my_playlists")
+    final rawArtist = (track.artist ?? '')
+        .replaceAll('my_playlists', '')
+        .replaceAll(RegExp(r'^\s*•\s*|\s*•\s*$'), '')
+        .trim();
+    final artist = (rawArtist.isNotEmpty &&
+            rawArtist != track.title &&
+            rawArtist != album)
+        ? rawArtist
+        : '';
+
+    // 4. Return clean movie / album name or artist
+    if (album.isNotEmpty && artist.isNotEmpty) {
+      return '$album • $artist';
+    } else if (album.isNotEmpty) {
+      return album;
+    } else if (artist.isNotEmpty) {
+      return artist;
+    }
+    return '';
   }
 
   @override
@@ -248,12 +301,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         ? currentItem.title
                         : station.name;
 
-                    final displaySubtitle = (currentItem != null &&
-                            (currentItem.artist ?? '').isNotEmpty)
-                        ? currentItem.artist!
-                        : (station.tamilName.isNotEmpty
-                            ? station.tamilName
-                            : '${station.location} • ${station.category}');
+                    final displaySubtitle = hasPlaylist && currentItem != null
+                        ? _formatTrackSubtitle(currentItem)
+                        : (currentItem != null &&
+                                (currentItem.artist ?? '').isNotEmpty &&
+                                !currentItem.artist!
+                                    .toLowerCase()
+                                    .contains('my_playlists'))
+                            ? currentItem.artist!
+                            : (station.tamilName.isNotEmpty
+                                ? station.tamilName
+                                : (station.location.isNotEmpty &&
+                                        station.location != station.name
+                                    ? station.location
+                                    : station.name));
 
                     final handler = playerService.audioHandler;
                     final player = handler is RadioAudioHandler ? handler.player : null;
@@ -856,22 +917,24 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                         overflow: TextOverflow
                                                             .ellipsis,
                                                       ),
-                                                      if ((track.artist ?? '')
-                                                          .isNotEmpty) ...[
-                                                        const SizedBox(
-                                                            height: 2),
-                                                        Text(
-                                                          track.artist!,
-                                                          style: TextStyle(
-                                                            color: AppColors
-                                                                .textSecondary,
-                                                            fontSize: 11.5,
-                                                          ),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                        ),
-                                                      ],
+                                                      Builder(
+                                                        builder: (context) {
+                                                          final trackSub = _formatTrackSubtitle(track);
+                                                          if (trackSub.isEmpty) return const SizedBox.shrink();
+                                                          return Padding(
+                                                            padding: const EdgeInsets.only(top: 2),
+                                                            child: Text(
+                                                              trackSub,
+                                                              style: TextStyle(
+                                                                color: AppColors.textSecondary,
+                                                                fontSize: 11.5,
+                                                              ),
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                            ),
+                                                          );
+                                                        },
+                                                      ),
                                                     ],
                                                   ),
                                                 ),
@@ -1248,9 +1311,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: (track.artist ?? '').isNotEmpty
+                          subtitle: _formatTrackSubtitle(track).isNotEmpty
                               ? Text(
-                                  track.artist!,
+                                  _formatTrackSubtitle(track),
                                   style: TextStyle(
                                     color: AppColors.textSecondary,
                                     fontSize: 12,

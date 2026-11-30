@@ -381,17 +381,24 @@ function extractDriveFolderId(input) {
  * Cleans audio filename into title and artist
  */
 function cleanTrackName(rawName) {
-  if (!rawName) return { title: 'Unknown Track', artist: '' };
+  if (!rawName) return { title: 'Unknown Track', artist: '', album: '' };
   let clean = rawName.replace(/\.(mp3|m4a|aac|wav|flac|ogg|opus|wma|mp4)$/i, '').trim();
   clean = clean.replace(/^[0-9]{1,3}[\s\-._]+/, '').trim();
   let artist = '';
+  let album = '';
   let title = clean;
+
+  const fromMatch = clean.match(/[\(\[](?:from\s+)?["']?([^"'\]\)]+)["']?[\)\]]/i);
+  if (fromMatch) {
+    album = fromMatch[1].replace(/^from\s+/i, '').trim();
+  }
+
   if (clean.includes(' - ')) {
     const parts = clean.split(' - ');
     artist = parts[0].trim();
     title = parts.slice(1).join(' - ').trim();
   }
-  return { title: title || rawName, artist, raw: rawName };
+  return { title: title || rawName, artist, album, raw: rawName };
 }
 
 /**
@@ -432,11 +439,12 @@ async function listDriveFolderContents(folderId, db) {
         });
 
         const items = audioFiles.map((f, idx) => {
-          const { title, artist } = cleanTrackName(f.name);
+          const { title, artist, album } = cleanTrackName(f.name);
           return {
             id: `itm_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 5)}`,
             title,
             artist,
+            album: album || folderName,
             originalUrl: `https://drive.google.com/file/d/${f.id}/view`,
             streamUrl: `/api/drive/stream?id=${f.id}`,
             gdriveFileId: f.id,
@@ -505,13 +513,23 @@ async function parseM3uUrl(urlStr) {
     } else if (!line.startsWith('#') && (line.startsWith('http://') || line.startsWith('https://') || line.startsWith('/'))) {
       let title = `Track ${items.length + 1}`;
       let artist = '';
+      let album = '';
       let coverUrl = '';
       let durationSeconds = 0;
 
       if (currentExtinf) {
+        const albumMatch = currentExtinf.match(/(?:album|group-title)="([^"]+)"/i);
+        if (albumMatch) album = albumMatch[1].trim();
+
         const commaIdx = currentExtinf.indexOf(',');
         if (commaIdx !== -1) {
           const rawTitle = currentExtinf.substring(commaIdx + 1).trim();
+
+          const fromMatch = rawTitle.match(/[\(\[](?:from\s+)?["']?([^"'\]\)]+)["']?[\)\]]/i);
+          if (fromMatch && !album) {
+            album = fromMatch[1].replace(/^from\s+/i, '').trim();
+          }
+
           if (rawTitle.includes(' - ')) {
             const p = rawTitle.split(' - ');
             artist = p[0].trim();
@@ -541,6 +559,7 @@ async function parseM3uUrl(urlStr) {
         id: `itm_${Date.now()}_${items.length}_${Math.random().toString(36).substring(2, 5)}`,
         title,
         artist,
+        album: album || playlistName,
         originalUrl: playUrl,
         streamUrl,
         gdriveFileId,
