@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const db = require('./db');
+const driveStreamer = require('./drive_streamer');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -118,6 +119,32 @@ const server = http.createServer(async (req, res) => {
     return mediaUrl;
   }
 
+  function getBaseUrl() {
+    const host = req.headers.host || `localhost:${PORT}`;
+    const protocol = req.headers['x-forwarded-proto'] || (req.connection?.encrypted ? 'https' : 'http');
+    return `${protocol}://${host}`;
+  }
+
+  function checkAuth() {
+    const authHeader = req.headers['authorization'] || req.headers['x-admin-token'] || '';
+    let token = '';
+    if (authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7).trim();
+    } else {
+      token = authHeader.trim();
+    }
+    return db.verifyAuthToken(token);
+  }
+
+  function requireAuth() {
+    const user = checkAuth();
+    if (!user) {
+      sendJson(401, { error: 'Authentication required. Please log in.' });
+      return null;
+    }
+    return user;
+  }
+
   try {
     // ==========================================
     // 1. HEALTH & DATABASE STATUS
@@ -159,6 +186,43 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ==========================================
+    // AUTHENTICATION & LOGIN PROTECTION
+    // ==========================================
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      const body = await readBody();
+      if (!body.username || !body.password) {
+        return sendJson(400, { error: 'Username and password are required' });
+      }
+      const resLogin = await db.verifyAdminLogin(body.username.trim(), body.password);
+      if (!resLogin.success) {
+        return sendJson(401, { error: resLogin.message || 'Invalid credentials' });
+      }
+      return sendJson(200, resLogin);
+    }
+
+    if (pathname === '/api/auth/verify' && req.method === 'GET') {
+      const user = checkAuth();
+      if (!user) {
+        return sendJson(401, { authenticated: false });
+      }
+      return sendJson(200, { authenticated: true, user });
+    }
+
+    if (pathname === '/api/auth/change-password' && req.method === 'POST') {
+      const user = requireAuth();
+      if (!user) return;
+      const body = await readBody();
+      if (!body.oldPassword || !body.newPassword) {
+        return sendJson(400, { error: 'Both oldPassword and newPassword are required' });
+      }
+      const result = await db.updateAdminPassword(user.username, body.oldPassword, body.newPassword);
+      if (!result.success) {
+        return sendJson(400, { error: result.message });
+      }
+      return sendJson(200, { success: true, message: 'Password updated successfully' });
+    }
+
+    // ==========================================
     // 2. BRANDING & RESELLER CONTROL (FULL APP CONTROL)
     // ==========================================
     if (pathname === '/api/branding' && req.method === 'GET') {
@@ -171,6 +235,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/branding' && req.method === 'PUT') {
+      if (!requireAuth()) return;
       const body = await readBody();
       const updated = await db.updateBranding(body);
       broadcastRealtime('branding_updated', { branding: updated });
@@ -186,6 +251,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/theme' && req.method === 'PUT') {
+      if (!requireAuth()) return;
       const body = await readBody();
       const updated = await db.updateTheme(body);
       broadcastRealtime('theme_updated', { theme: updated });
@@ -243,6 +309,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/stations/reorder' && req.method === 'POST') {
+      if (!requireAuth()) return;
       const body = await readBody();
       const orderedIds = Array.isArray(body) ? body : (body.orderedIds || body.ids || []);
       if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
@@ -262,6 +329,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/stations' && req.method === 'POST') {
+      if (!requireAuth()) return;
       const body = await readBody();
       if (!body.name || !body.streamUrl) {
         return sendJson(400, { error: 'Name and streamUrl are required' });
@@ -272,6 +340,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (stationMatch && req.method === 'PUT') {
+      if (!requireAuth()) return;
       const body = await readBody();
       const updated = await db.updateStation(stationMatch[1], body);
       if (!updated) return sendJson(404, { error: 'Station not found' });
@@ -280,6 +349,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (stationMatch && req.method === 'DELETE') {
+      if (!requireAuth()) return;
       const ok = await db.deleteStation(stationMatch[1]);
       if (!ok) return sendJson(404, { error: 'Station not found' });
       broadcastRealtime('stations_updated', { action: 'delete', id: stationMatch[1] });
@@ -295,6 +365,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/categories/reorder' && req.method === 'POST') {
+      if (!requireAuth()) return;
       const body = await readBody();
       const orderedIds = Array.isArray(body) ? body : (body.orderedIds || body.ids || []);
       if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
@@ -314,6 +385,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/categories' && req.method === 'POST') {
+      if (!requireAuth()) return;
       const body = await readBody();
       if (!body.nameEn && !body.name) {
         return sendJson(400, { error: 'Category name is required' });
@@ -324,6 +396,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (catMatch && req.method === 'PUT') {
+      if (!requireAuth()) return;
       const body = await readBody();
       const updated = await db.updateCategory(catMatch[1], body);
       if (!updated) return sendJson(404, { error: 'Category not found' });
@@ -332,6 +405,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (catMatch && req.method === 'DELETE') {
+      if (!requireAuth()) return;
       const ok = await db.deleteCategory(catMatch[1]);
       if (!ok) return sendJson(404, { error: 'Category not found' });
       broadcastRealtime('categories_updated', { action: 'delete', id: catMatch[1] });
@@ -371,6 +445,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/upload' && req.method === 'POST') {
+      if (!requireAuth()) return;
       const body = await readBody();
       if (!body.filename || (!body.data && !body.base64)) {
         return sendJson(400, { error: 'filename and image data/base64 are required' });
@@ -496,7 +571,169 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ==========================================
-    // 7. STATIC WEB DASHBOARD SERVING
+    // 9. GOOGLE DRIVE AUDIO STREAM PROXY
+    // ==========================================
+    if (pathname === '/api/drive/stream' && req.method === 'GET') {
+      const fileId = query.id || driveStreamer.extractDriveFileId(query.url || '');
+      if (!fileId) {
+        return sendJson(400, { error: 'Google Drive file id or valid drive url is required (?id=... or ?url=...)' });
+      }
+      return driveStreamer.streamDriveFile(fileId, req, res);
+    }
+
+    // ==========================================
+    // 10. COLLECTIONS & M3U PLAYLISTS
+    // ==========================================
+    // Direct short M3U URL: /api/m3u/:slug.m3u
+    const shortM3uMatch = pathname.match(/^\/api\/m3u\/([a-zA-Z0-9_\-]+)\.m3u$/);
+    if (shortM3uMatch && req.method === 'GET') {
+      const slug = shortM3uMatch[1];
+      const m3uContent = await db.generateCollectionM3U(slug, getBaseUrl());
+      if (!m3uContent) return sendJson(404, { error: 'Collection not found' });
+      res.writeHead(200, {
+        'Content-Type': 'audio/x-mpegurl; charset=utf-8',
+        'Content-Disposition': `inline; filename="${slug}.m3u"`,
+        'Cache-Control': 'no-cache, must-revalidate',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(m3uContent);
+    }
+
+    // Collection M3U URL: /api/collections/:idOrSlug/playlist.m3u
+    const colM3uMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/playlist\.m3u$/);
+    if (colM3uMatch && req.method === 'GET') {
+      const idOrSlug = colM3uMatch[1];
+      const m3uContent = await db.generateCollectionM3U(idOrSlug, getBaseUrl());
+      if (!m3uContent) return sendJson(404, { error: 'Collection not found' });
+      res.writeHead(200, {
+        'Content-Type': 'audio/x-mpegurl; charset=utf-8',
+        'Content-Disposition': `inline; filename="${idOrSlug}.m3u"`,
+        'Cache-Control': 'no-cache, must-revalidate',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(m3uContent);
+    }
+
+    // List all collections
+    if (pathname === '/api/collections' && req.method === 'GET') {
+      const withItems = query.items === 'true' || query.items === '1';
+      const collections = await db.getAllCollections(withItems);
+      const hostUrl = getBaseUrl();
+      const enriched = collections.map(c => ({
+        ...c,
+        m3uUrl: `${hostUrl}/api/collections/${c.id}/playlist.m3u`,
+        shortM3uUrl: `${hostUrl}/api/m3u/${c.slug}.m3u`
+      }));
+      return sendJson(200, { total: enriched.length, collections: enriched });
+    }
+
+    // Reorder collections
+    if (pathname === '/api/collections/reorder' && req.method === 'POST') {
+      if (!requireAuth()) return;
+      const body = await readBody();
+      const orderedIds = Array.isArray(body) ? body : (body.orderedIds || body.ids || []);
+      if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+        return sendJson(400, { error: 'orderedIds array is required' });
+      }
+      await db.reorderCollections(orderedIds);
+      broadcastRealtime('collections_updated', { action: 'reorder', orderedIds });
+      return sendJson(200, { success: true, message: 'Collections reordered successfully' });
+    }
+
+    // Create collection
+    if (pathname === '/api/collections' && req.method === 'POST') {
+      if (!requireAuth()) return;
+      const body = await readBody();
+      if (!body.name) {
+        return sendJson(400, { error: 'Collection name is required' });
+      }
+      const created = await db.addCollection(body);
+      broadcastRealtime('collections_updated', { action: 'add', collection: created });
+      return sendJson(201, { success: true, collection: created });
+    }
+
+    // Collection item reorder: /api/collections/:id/items/reorder
+    const itemReorderMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/items\/reorder$/);
+    if (itemReorderMatch && req.method === 'POST') {
+      if (!requireAuth()) return;
+      const colId = itemReorderMatch[1];
+      const body = await readBody();
+      const orderedIds = Array.isArray(body) ? body : (body.orderedIds || body.ids || []);
+      if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+        return sendJson(400, { error: 'orderedIds array is required' });
+      }
+      await db.reorderCollectionItems(colId, orderedIds);
+      broadcastRealtime('collections_updated', { action: 'items_reorder', collectionId: colId });
+      return sendJson(200, { success: true, message: 'Collection items reordered' });
+    }
+
+    // Add item to collection: /api/collections/:id/items
+    const colItemsMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/items$/);
+    if (colItemsMatch && req.method === 'POST') {
+      if (!requireAuth()) return;
+      const colId = colItemsMatch[1];
+      const body = await readBody();
+      const item = await db.addCollectionItem(colId, body);
+      broadcastRealtime('collections_updated', { action: 'item_add', collectionId: colId, item });
+      return sendJson(201, { success: true, item });
+    }
+
+    // Update item: /api/collections/:id/items/:itemId
+    const colItemDetailMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/items\/([a-zA-Z0-9_\-]+)$/);
+    if (colItemDetailMatch && req.method === 'PUT') {
+      if (!requireAuth()) return;
+      const colId = colItemDetailMatch[1];
+      const itemId = colItemDetailMatch[2];
+      const body = await readBody();
+      const updated = await db.updateCollectionItem(colId, itemId, body);
+      if (!updated) return sendJson(404, { error: 'Item not found' });
+      broadcastRealtime('collections_updated', { action: 'item_update', collectionId: colId, item: updated });
+      return sendJson(200, { success: true, item: updated });
+    }
+
+    // Delete item: /api/collections/:id/items/:itemId
+    if (colItemDetailMatch && req.method === 'DELETE') {
+      if (!requireAuth()) return;
+      const colId = colItemDetailMatch[1];
+      const itemId = colItemDetailMatch[2];
+      const ok = await db.deleteCollectionItem(colId, itemId);
+      if (!ok) return sendJson(404, { error: 'Item not found' });
+      broadcastRealtime('collections_updated', { action: 'item_delete', collectionId: colId, itemId });
+      return sendJson(200, { success: true, message: 'Item deleted' });
+    }
+
+    // Get single collection
+    const colMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)$/);
+    if (colMatch && req.method === 'GET') {
+      const col = await db.getCollectionByIdOrSlug(colMatch[1], true);
+      if (!col) return sendJson(404, { error: 'Collection not found' });
+      const hostUrl = getBaseUrl();
+      col.m3uUrl = `${hostUrl}/api/collections/${col.id}/playlist.m3u`;
+      col.shortM3uUrl = `${hostUrl}/api/m3u/${col.slug}.m3u`;
+      return sendJson(200, col);
+    }
+
+    // Update collection
+    if (colMatch && req.method === 'PUT') {
+      if (!requireAuth()) return;
+      const body = await readBody();
+      const updated = await db.updateCollection(colMatch[1], body);
+      if (!updated) return sendJson(404, { error: 'Collection not found' });
+      broadcastRealtime('collections_updated', { action: 'update', collection: updated });
+      return sendJson(200, { success: true, collection: updated });
+    }
+
+    // Delete collection
+    if (colMatch && req.method === 'DELETE') {
+      if (!requireAuth()) return;
+      const ok = await db.deleteCollection(colMatch[1]);
+      if (!ok) return sendJson(404, { error: 'Collection not found' });
+      broadcastRealtime('collections_updated', { action: 'delete', id: colMatch[1] });
+      return sendJson(200, { success: true, message: 'Collection deleted' });
+    }
+
+    // ==========================================
+    // 11. STATIC WEB DASHBOARD SERVING
     // ==========================================
     let filePath = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
     if (!filePath.startsWith(PUBLIC_DIR)) {

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "col_ilaiyaraaja_classics",
+    "slug": "ilaiyaraaja-classics",
+    "name": "Ilaiyaraaja Golden Classics",
+    "description": "Timeless 80s & 90s Tamil masterpieces composed by Maestro Ilaiyaraaja",
+    "coverUrl": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&q=80",
+    "genre": "Classics",
+    "isActive": true,
+    "sortOrder": 0,
+    "items": [
+      {
+        "id": "item_1",
+        "collectionId": "col_ilaiyaraaja_classics",
+        "title": "Thendral Vandhu Theendumbodhu",
+        "artist": "Ilaiyaraaja, S. Janaki",
+        "originalUrl": "https://stream.zeno.fm/f3wvbbqmdg8uv",
+        "streamUrl": "https://stream.zeno.fm/f3wvbbqmdg8uv",
+        "gdriveFileId": "",
+        "durationSeconds": 275,
+        "coverUrl": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80",
+        "sortOrder": 0
+      },
+      {
+        "id": "item_2",
+        "collectionId": "col_ilaiyaraaja_classics",
+        "title": "Mandram Vandha Thendralukku",
+        "artist": "S.P. Balasubrahmanyam",
+        "originalUrl": "https://stream.zeno.fm/0r0xa792kwzuv",
+        "streamUrl": "https://stream.zeno.fm/0r0xa792kwzuv",
+        "gdriveFileId": "",
+        "durationSeconds": 290,
+        "coverUrl": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80",
+        "sortOrder": 1
+      }
+    ]
+  }
+]

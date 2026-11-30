@@ -1,6 +1,8 @@
 const mysql = require('mysql2/promise');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const { extractDriveFileId } = require('./drive_streamer');
 
 // Auto-load .env file if present in backend directory
 const envPath = path.join(__dirname, '.env');
@@ -202,11 +204,58 @@ async function createTables() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `;
 
+  const adminUsersTable = `
+    CREATE TABLE IF NOT EXISTS admin_users (
+      id VARCHAR(64) PRIMARY KEY,
+      username VARCHAR(64) UNIQUE NOT NULL,
+      password_hash VARCHAR(255) NOT NULL,
+      salt VARCHAR(64) NOT NULL,
+      role VARCHAR(32) DEFAULT 'admin',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  const collectionsTable = `
+    CREATE TABLE IF NOT EXISTS collections (
+      id VARCHAR(64) PRIMARY KEY,
+      name VARCHAR(255) NOT NULL,
+      slug VARCHAR(64) UNIQUE NOT NULL,
+      description TEXT,
+      cover_url TEXT,
+      genre VARCHAR(64) DEFAULT 'Tamil',
+      is_active BOOLEAN DEFAULT TRUE,
+      sort_order INT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  const collectionItemsTable = `
+    CREATE TABLE IF NOT EXISTS collection_items (
+      id VARCHAR(64) PRIMARY KEY,
+      collection_id VARCHAR(64) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      artist VARCHAR(255) DEFAULT '',
+      original_url TEXT NOT NULL,
+      stream_url TEXT NOT NULL,
+      gdrive_file_id VARCHAR(128) DEFAULT '',
+      duration_seconds INT DEFAULT 0,
+      cover_url TEXT,
+      sort_order INT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_collection (collection_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
   await pool.query(brandingTable);
   await pool.query(themeTable);
   await pool.query(stationsTable);
   await pool.query(analyticsTable);
   await pool.query(categoriesTable);
+  await pool.query(adminUsersTable);
+  await pool.query(collectionsTable);
+  await pool.query(collectionItemsTable);
 }
 
 async function seedDefaultData() {
@@ -319,6 +368,47 @@ async function seedDefaultData() {
       );
     }
     console.log('Seeded default categories in MySQL');
+  }
+
+  // 5. Seed Admin User if empty
+  const [adminRows] = await pool.query('SELECT COUNT(*) as cnt FROM admin_users');
+  if (adminRows[0].cnt === 0) {
+    const defaultPassword = process.env.ADMIN_PASSWORD || 'admin123';
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.pbkdf2Sync(defaultPassword, salt, 1000, 64, 'sha512').toString('hex');
+    await pool.query(
+      'INSERT INTO admin_users (id, username, password_hash, salt, role) VALUES (?, ?, ?, ?, ?)',
+      ['usr_admin', 'admin', hash, salt, 'admin']
+    );
+    console.log('Seeded default admin user in MySQL (admin / ' + defaultPassword + ')');
+  }
+
+  // 6. Seed Collections if empty
+  const [colRows] = await pool.query('SELECT COUNT(*) as cnt FROM collections');
+  if (colRows[0].cnt === 0) {
+    const colSeedFile = path.join(__dirname, 'data', 'collections.json');
+    if (fs.existsSync(colSeedFile)) {
+      try {
+        const collections = JSON.parse(fs.readFileSync(colSeedFile, 'utf-8'));
+        for (const c of collections) {
+          await pool.query(
+            'INSERT INTO collections (id, name, slug, description, cover_url, genre, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [c.id, c.name, c.slug, c.description || '', c.coverUrl || '', c.genre || 'Tamil', c.isActive !== false ? 1 : 0, c.sortOrder || 0]
+          );
+          if (Array.isArray(c.items)) {
+            for (const it of c.items) {
+              await pool.query(
+                'INSERT INTO collection_items (id, collection_id, title, artist, original_url, stream_url, gdrive_file_id, duration_seconds, cover_url, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [it.id, c.id, it.title, it.artist || '', it.originalUrl, it.streamUrl, it.gdriveFileId || '', it.durationSeconds || 0, it.coverUrl || '', it.sortOrder || 0]
+              );
+            }
+          }
+        }
+        console.log(`Seeded default collections into MySQL`);
+      } catch (e) {
+        console.error('Seeding collections error:', e.message);
+      }
+    }
   }
 }
 
@@ -916,6 +1006,394 @@ async function reorderCategories(orderedIds) {
   return true;
 }
 
+// ==========================================
+// ADMIN AUTH SERVICE
+// ==========================================
+const AUTH_SECRET = process.env.JWT_SECRET || process.env.AUTH_SECRET || 'isai-paravai-super-secret-key-2026';
+
+function generateAuthToken(user) {
+  const payload = {
+    id: user.id,
+    username: user.username,
+    role: user.role || 'admin',
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1000 // 7 days
+  };
+  const str = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto.createHmac('sha256', AUTH_SECRET).update(str).digest('base64url');
+  return `${str}.${signature}`;
+}
+
+function verifyAuthToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', AUTH_SECRET).update(data).digest('base64url');
+  if (sig !== expectedSig) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (payload.exp && Date.now() > payload.exp) return null;
+    return payload;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function verifyAdminLogin(username, password) {
+  const adminUser = process.env.ADMIN_USER || 'admin';
+  const adminPass = process.env.ADMIN_PASSWORD || 'admin123';
+
+  if (pool) {
+    try {
+      const [rows] = await pool.query('SELECT * FROM admin_users WHERE username = ?', [username]);
+      if (rows && rows.length > 0) {
+        const u = rows[0];
+        const computedHash = crypto.pbkdf2Sync(password, u.salt, 1000, 64, 'sha512').toString('hex');
+        if (computedHash === u.password_hash) {
+          const userObj = { id: u.id, username: u.username, role: u.role };
+          const token = generateAuthToken(userObj);
+          return { success: true, user: userObj, token };
+        }
+      }
+    } catch (e) {
+      console.error('MySQL verifyAdminLogin error:', e.message);
+    }
+  }
+
+  // Fallback check against env defaults
+  if (username === adminUser && password === adminPass) {
+    const userObj = { id: 'usr_admin', username: adminUser, role: 'admin' };
+    const token = generateAuthToken(userObj);
+    return { success: true, user: userObj, token };
+  }
+
+  return { success: false, message: 'Invalid admin username or password' };
+}
+
+async function updateAdminPassword(username, oldPassword, newPassword) {
+  if (!newPassword || newPassword.length < 4) {
+    return { success: false, message: 'New password must be at least 4 characters' };
+  }
+  const loginCheck = await verifyAdminLogin(username, oldPassword);
+  if (!loginCheck.success) {
+    return { success: false, message: 'Current password is incorrect' };
+  }
+  if (pool) {
+    try {
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = crypto.pbkdf2Sync(newPassword, salt, 1000, 64, 'sha512').toString('hex');
+      await pool.query(
+        'UPDATE admin_users SET password_hash = ?, salt = ? WHERE username = ?',
+        [hash, salt, username]
+      );
+      return { success: true, message: 'Password updated successfully' };
+    } catch (e) {
+      console.error('MySQL updateAdminPassword error:', e.message);
+      return { success: false, message: 'Failed to update password in database' };
+    }
+  }
+  return { success: true, message: 'Password updated successfully (in-memory)' };
+}
+
+// ==========================================
+// COLLECTIONS SERVICE (MULTI-COLLECTION & M3U)
+// ==========================================
+
+function formatCollectionItem(r) {
+  return {
+    id: r.id,
+    collectionId: r.collection_id,
+    title: r.title,
+    artist: r.artist || '',
+    originalUrl: r.original_url,
+    streamUrl: r.stream_url,
+    gdriveFileId: r.gdrive_file_id || '',
+    isGoogleDrive: Boolean(r.gdrive_file_id),
+    durationSeconds: r.duration_seconds || 0,
+    coverUrl: r.cover_url || '',
+    sortOrder: r.sort_order || 0,
+    createdAt: r.created_at
+  };
+}
+
+async function getAllCollections(includeItems = false) {
+  let collections = [];
+  if (pool) {
+    try {
+      const [rows] = await pool.query(`
+        SELECT c.*, COUNT(ci.id) as item_count 
+        FROM collections c 
+        LEFT JOIN collection_items ci ON c.id = ci.collection_id 
+        GROUP BY c.id 
+        ORDER BY c.sort_order ASC, c.created_at ASC
+      `);
+      collections = rows.map(r => ({
+        id: r.id,
+        name: r.name,
+        slug: r.slug,
+        description: r.description || '',
+        coverUrl: r.cover_url || '',
+        genre: r.genre || 'Tamil',
+        isActive: Boolean(r.is_active),
+        sortOrder: r.sort_order || 0,
+        itemCount: parseInt(r.item_count, 10) || 0,
+        createdAt: r.created_at
+      }));
+
+      if (includeItems && collections.length > 0) {
+        for (const col of collections) {
+          const [items] = await pool.query(
+            'SELECT * FROM collection_items WHERE collection_id = ? ORDER BY sort_order ASC, created_at ASC',
+            [col.id]
+          );
+          col.items = items.map(formatCollectionItem);
+        }
+      }
+      return collections;
+    } catch (e) {
+      console.error('MySQL getAllCollections error:', e.message);
+    }
+  }
+  return collections;
+}
+
+async function getCollectionByIdOrSlug(idOrSlug, includeItems = true) {
+  if (!pool) return null;
+  try {
+    const [rows] = await pool.query(
+      'SELECT * FROM collections WHERE id = ? OR slug = ? LIMIT 1',
+      [idOrSlug, idOrSlug]
+    );
+    if (!rows || rows.length === 0) return null;
+    const r = rows[0];
+    const col = {
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      description: r.description || '',
+      coverUrl: r.cover_url || '',
+      genre: r.genre || 'Tamil',
+      isActive: Boolean(r.is_active),
+      sortOrder: r.sort_order || 0,
+      createdAt: r.created_at,
+      items: []
+    };
+    if (includeItems) {
+      const [items] = await pool.query(
+        'SELECT * FROM collection_items WHERE collection_id = ? ORDER BY sort_order ASC, created_at ASC',
+        [r.id]
+      );
+      col.items = items.map(formatCollectionItem);
+      col.itemCount = col.items.length;
+    }
+    return col;
+  } catch (e) {
+    console.error('MySQL getCollectionByIdOrSlug error:', e.message);
+    return null;
+  }
+}
+
+async function addCollection(data) {
+  if (!pool) return null;
+  const name = (data.name || '').trim();
+  if (!name) throw new Error('Collection name is required');
+  let slug = (data.slug || name).toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || ('col-' + Date.now());
+  const id = data.id || ('col_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6));
+
+  // Ensure unique slug
+  let finalSlug = slug;
+  let counter = 1;
+  while (true) {
+    const [existing] = await pool.query('SELECT id FROM collections WHERE slug = ?', [finalSlug]);
+    if (!existing || existing.length === 0) break;
+    finalSlug = `${slug}-${counter++}`;
+  }
+
+  const [maxOrder] = await pool.query('SELECT MAX(sort_order) as m FROM collections');
+  const sortOrder = data.sortOrder !== undefined ? parseInt(data.sortOrder, 10) : ((maxOrder[0].m || 0) + 1);
+
+  await pool.query(
+    'INSERT INTO collections (id, name, slug, description, cover_url, genre, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [
+      id,
+      name,
+      finalSlug,
+      data.description || '',
+      data.coverUrl || '',
+      data.genre || 'Tamil',
+      data.isActive !== false ? 1 : 0,
+      sortOrder
+    ]
+  );
+  return getCollectionByIdOrSlug(id, true);
+}
+
+async function updateCollection(id, data) {
+  if (!pool) return null;
+  const fields = [];
+  const params = [];
+  if (data.name !== undefined) { fields.push('name = ?'); params.push(data.name); }
+  if (data.slug !== undefined) {
+    let slug = data.slug.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    fields.push('slug = ?'); params.push(slug);
+  }
+  if (data.description !== undefined) { fields.push('description = ?'); params.push(data.description); }
+  if (data.coverUrl !== undefined) { fields.push('cover_url = ?'); params.push(data.coverUrl); }
+  if (data.genre !== undefined) { fields.push('genre = ?'); params.push(data.genre); }
+  if (data.isActive !== undefined) { fields.push('is_active = ?'); params.push(data.isActive ? 1 : 0); }
+  if (data.sortOrder !== undefined) { fields.push('sort_order = ?'); params.push(parseInt(data.sortOrder, 10)); }
+
+  if (fields.length > 0) {
+    params.push(id);
+    await pool.query(`UPDATE collections SET ${fields.join(', ')} WHERE id = ?`, params);
+  }
+  return getCollectionByIdOrSlug(id, true);
+}
+
+async function deleteCollection(id) {
+  if (!pool) return false;
+  await pool.query('DELETE FROM collection_items WHERE collection_id = ?', [id]);
+  const [res] = await pool.query('DELETE FROM collections WHERE id = ?', [id]);
+  return res.affectedRows > 0;
+}
+
+async function reorderCollections(orderedIds) {
+  if (!pool || !Array.isArray(orderedIds)) return false;
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (let i = 0; i < orderedIds.length; i++) {
+      await conn.query('UPDATE collections SET sort_order = ? WHERE id = ?', [i, orderedIds[i]]);
+    }
+    await conn.commit();
+    return true;
+  } catch (err) {
+    await conn.rollback();
+    console.error('reorderCollections error:', err.message);
+    return false;
+  } finally {
+    conn.release();
+  }
+}
+
+async function addCollectionItem(collectionId, itemData) {
+  if (!pool) return null;
+  const rawUrl = (itemData.url || itemData.streamUrl || itemData.originalUrl || '').trim();
+  if (!rawUrl) throw new Error('Stream URL or Google Drive link is required');
+
+  const gdriveFileId = extractDriveFileId(rawUrl) || '';
+  let streamUrl = rawUrl;
+  if (gdriveFileId) {
+    streamUrl = `/api/drive/stream?id=${gdriveFileId}`;
+  }
+
+  const title = (itemData.title || (gdriveFileId ? `Drive Track ${gdriveFileId.substring(0, 6)}` : 'Audio Track')).trim();
+  const artist = (itemData.artist || '').trim();
+  const coverUrl = (itemData.coverUrl || '').trim();
+  const id = itemData.id || ('itm_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6));
+
+  const [maxOrder] = await pool.query('SELECT MAX(sort_order) as m FROM collection_items WHERE collection_id = ?', [collectionId]);
+  const sortOrder = itemData.sortOrder !== undefined ? parseInt(itemData.sortOrder, 10) : ((maxOrder[0].m || 0) + 1);
+
+  await pool.query(`
+    INSERT INTO collection_items (
+      id, collection_id, title, artist, original_url, stream_url, gdrive_file_id, duration_seconds, cover_url, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `, [
+    id,
+    collectionId,
+    title,
+    artist,
+    rawUrl,
+    streamUrl,
+    gdriveFileId,
+    parseInt(itemData.durationSeconds, 10) || 0,
+    coverUrl,
+    sortOrder
+  ]);
+
+  const [row] = await pool.query('SELECT * FROM collection_items WHERE id = ?', [id]);
+  return row[0] ? formatCollectionItem(row[0]) : null;
+}
+
+async function updateCollectionItem(collectionId, itemId, itemData) {
+  if (!pool) return null;
+  const fields = [];
+  const params = [];
+  if (itemData.title !== undefined) { fields.push('title = ?'); params.push(itemData.title); }
+  if (itemData.artist !== undefined) { fields.push('artist = ?'); params.push(itemData.artist); }
+  if (itemData.url !== undefined || itemData.originalUrl !== undefined) {
+    const rawUrl = (itemData.url || itemData.originalUrl).trim();
+    const gdriveFileId = extractDriveFileId(rawUrl) || '';
+    const streamUrl = gdriveFileId ? `/api/drive/stream?id=${gdriveFileId}` : rawUrl;
+    fields.push('original_url = ?', 'stream_url = ?', 'gdrive_file_id = ?');
+    params.push(rawUrl, streamUrl, gdriveFileId);
+  }
+  if (itemData.coverUrl !== undefined) { fields.push('cover_url = ?'); params.push(itemData.coverUrl); }
+  if (itemData.durationSeconds !== undefined) { fields.push('duration_seconds = ?'); params.push(parseInt(itemData.durationSeconds, 10) || 0); }
+  if (itemData.sortOrder !== undefined) { fields.push('sort_order = ?'); params.push(parseInt(itemData.sortOrder, 10) || 0); }
+
+  if (fields.length > 0) {
+    params.push(itemId, collectionId);
+    await pool.query(`UPDATE collection_items SET ${fields.join(', ')} WHERE id = ? AND collection_id = ?`, params);
+  }
+  const [row] = await pool.query('SELECT * FROM collection_items WHERE id = ?', [itemId]);
+  return row[0] ? formatCollectionItem(row[0]) : null;
+}
+
+async function deleteCollectionItem(collectionId, itemId) {
+  if (!pool) return false;
+  const [res] = await pool.query('DELETE FROM collection_items WHERE id = ? AND collection_id = ?', [itemId, collectionId]);
+  return res.affectedRows > 0;
+}
+
+async function reorderCollectionItems(collectionId, orderedIds) {
+  if (!pool || !Array.isArray(orderedIds)) return false;
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (let i = 0; i < orderedIds.length; i++) {
+      await conn.query('UPDATE collection_items SET sort_order = ? WHERE id = ? AND collection_id = ?', [i, orderedIds[i], collectionId]);
+    }
+    await conn.commit();
+    return true;
+  } catch (err) {
+    await conn.rollback();
+    console.error('reorderCollectionItems error:', err.message);
+    return false;
+  } finally {
+    conn.release();
+  }
+}
+
+async function generateCollectionM3U(idOrSlug, baseUrl = '') {
+  const col = await getCollectionByIdOrSlug(idOrSlug, true);
+  if (!col) return null;
+
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  let m3u = `#EXTM3U\n`;
+  m3u += `#PLAYLIST:${col.name}\n`;
+  if (col.description) m3u += `#COMMENT:${col.description.replace(/\r?\n/g, ' ')}\n`;
+
+  for (const item of (col.items || [])) {
+    let playUrl = item.streamUrl;
+    if (playUrl.startsWith('/')) {
+      playUrl = `${cleanBase}${playUrl}`;
+    }
+    const logoAttr = (item.coverUrl || col.coverUrl) ? ` tvg-logo="${item.coverUrl || col.coverUrl}"` : '';
+    const groupAttr = ` group-title="${col.name}"`;
+    const artistAttr = item.artist ? ` tvg-name="${item.artist} - ${item.title}"` : '';
+    const duration = item.durationSeconds > 0 ? item.durationSeconds : -1;
+    const displayName = item.artist ? `${item.artist} - ${item.title}` : item.title;
+
+    m3u += `#EXTINF:${duration}${logoAttr}${groupAttr}${artistAttr},${displayName}\n`;
+    m3u += `${playUrl}\n`;
+  }
+  return m3u;
+}
+
 function getStatus() {
   return {
     connected: isConnected,
@@ -948,5 +1426,22 @@ module.exports = {
   deleteCategory,
   reorderCategories,
   recordAnalyticsEvent,
-  getAnalyticsSummary
+  getAnalyticsSummary,
+  // Auth
+  generateAuthToken,
+  verifyAuthToken,
+  verifyAdminLogin,
+  updateAdminPassword,
+  // Collections & M3U
+  getAllCollections,
+  getCollectionByIdOrSlug,
+  addCollection,
+  updateCollection,
+  deleteCollection,
+  reorderCollections,
+  addCollectionItem,
+  updateCollectionItem,
+  deleteCollectionItem,
+  reorderCollectionItems,
+  generateCollectionM3U
 };

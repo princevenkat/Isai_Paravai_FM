@@ -690,10 +690,85 @@
       margin-left: 10px;
       vertical-align: middle;
     }
+
+    /* Google Drive & M3U Badges */
+    .badge-gdrive {
+      background: rgba(66, 133, 244, 0.18);
+      color: #60A5FA;
+      border: 1px solid rgba(66, 133, 244, 0.4);
+      font-weight: 700;
+    }
+    .badge-stream {
+      background: rgba(34, 197, 94, 0.18);
+      color: #4ADE80;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      font-weight: 700;
+    }
+    .m3u-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 0, 32, 0.65);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #D8CBEB;
+      word-break: break-all;
+    }
+    .m3u-copy-btn {
+      background: rgba(230, 0, 126, 0.2);
+      border: 1px solid rgba(230, 0, 126, 0.4);
+      color: #FFFFFF;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .m3u-copy-btn:hover {
+      background: var(--magenta);
+    }
   </style>
 </head>
 <body>
   <div class="toast-msg" id="toast">Settings Saved Successfully!</div>
+
+  <!-- Login Protection Overlay -->
+  <div class="modal-backdrop" id="login-modal" style="display: none; z-index: 10000; background: rgba(16, 0, 32, 0.96);">
+    <div class="modal-content" style="max-width: 420px; text-align: center; border: 1px solid rgba(230, 0, 126, 0.4); box-shadow: 0 20px 60px rgba(230,0,126,0.3);">
+      <div style="margin-bottom: 20px;">
+        <div style="width: 64px; height: 64px; border-radius: 18px; background: var(--gradient-brand); display: inline-flex; align-items: center; justify-content: center; font-size: 32px; box-shadow: 0 8px 24px rgba(230, 0, 126, 0.4); margin-bottom: 12px;">
+          🔒
+        </div>
+        <h2 style="font-size: 22px; font-weight: 800; background: linear-gradient(90deg, #FFFFFF, var(--text-secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+          Admin Control Center
+        </h2>
+        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Enter credentials to manage app branding, radio stations, and collections</p>
+      </div>
+
+      <div id="login-error" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #FCA5A5; padding: 10px 14px; border-radius: 10px; font-size: 12px; margin-bottom: 16px; text-align: left;">
+      </div>
+
+      <form id="login-form" onsubmit="handleLoginSubmit(event)" style="text-align: left;">
+        <div class="form-group">
+          <label style="font-weight: 700;">Username</label>
+          <input type="text" id="login-username" class="form-control" required placeholder="admin" value="admin" autocomplete="username">
+        </div>
+        <div class="form-group" style="margin-bottom: 24px;">
+          <label style="font-weight: 700;">Password</label>
+          <input type="password" id="login-password" class="form-control" required placeholder="••••••••" autocomplete="current-password">
+          <small style="color: var(--text-muted); font-size: 11px; margin-top: 4px; display: block;">Default password: admin123 (or set in .env)</small>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px; font-size: 14px;">
+          Sign In to Admin Panel 🚀
+        </button>
+      </form>
+    </div>
+  </div>
 
   <div class="container">
     <!-- Header -->
@@ -710,6 +785,11 @@
           <div class="pulse-dot"></div>
           <span id="db-status-text">MySQL 8.0 CONNECTED</span>
         </div>
+        <div id="admin-user-pill" style="display: none; align-items: center; gap: 8px; background: rgba(255,255,255,0.08); border: 1px solid var(--card-border); padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700;">
+          <span>👤</span>
+          <span id="admin-user-name">admin</span>
+          <button class="action-btn" style="color: var(--error-red); padding: 2px 6px; font-size: 11px; margin-left: 4px;" onclick="handleLogout()" title="Logout of Admin Panel">Logout 🚪</button>
+        </div>
         <button class="btn btn-secondary" onclick="loadAll()">🔄 Refresh</button>
       </div>
     </header>
@@ -721,6 +801,7 @@
       <button class="tab-btn" onclick="switchTab('theme')">🎨 Brand Colors & Themes</button>
       <button class="tab-btn" onclick="switchTab('stations')">📻 Radio Stations</button>
       <button class="tab-btn" onclick="switchTab('categories')">📂 Categories</button>
+      <button class="tab-btn" onclick="switchTab('collections')">📁 Collections & M3U</button>
       <button class="tab-btn" onclick="switchTab('database')">🗄️ MySQL Database</button>
     </div>
 
@@ -1026,6 +1107,47 @@
       </div>
     </div>
 
+    <!-- TAB 6: COLLECTIONS & M3U PLAYLISTS -->
+    <div id="tab-collections" class="tab-content">
+      <div class="panel">
+        <div class="panel-header" style="flex-wrap: wrap; gap: 14px;">
+          <div>
+            <h2 class="panel-title" style="display: flex; align-items: center;">
+              📁 Audio Collections & Dynamic M3U Playlists
+              <span class="reorder-hint">↕ Drag rows to reorder</span>
+            </h2>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Create multiple collections manually. Add Google Drive audio links or stream URLs. Each collection generates its own unique, permanent M3U URL for IPTV, VLC, web players, and mobile apps.
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <input type="text" id="collection-search" class="form-control" placeholder="Search collections..." style="width: 200px;" oninput="filterCollections()">
+            <button class="btn btn-primary" onclick="openAddCollectionModal()">➕ New Collection</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 38px; text-align: center;" title="Drag & drop rows to reorder">↕</th>
+                <th>Cover</th>
+                <th>Collection Name</th>
+                <th>Genre</th>
+                <th>Tracks</th>
+                <th>Unique M3U Playlist URL</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="collections-table-body">
+              <tr><td colspan="8" style="text-align: center; padding: 30px;">Loading collections...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- TAB 5: MYSQL DATABASE -->
     <div id="tab-database" class="tab-content">
       <div class="panel">
@@ -1211,10 +1333,262 @@
     </div>
   </div>
 
+  <!-- Add/Edit Collection Modal -->
+  <div class="modal-backdrop" id="collection-modal">
+    <div class="modal-content">
+      <div class="panel-header">
+        <h3 id="collection-modal-title" style="font-size: 18px; font-weight: 800;">Create New Collection</h3>
+        <button class="action-btn" onclick="closeCollectionModal()">✕</button>
+      </div>
+      <form id="collection-form" onsubmit="handleSaveCollection(event)">
+        <input type="hidden" id="form-col-is-edit" value="0">
+        <input type="hidden" id="form-col-id" value="">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Collection Name *</label>
+            <input type="text" id="form-col-name" class="form-control" required placeholder="e.g. Ilaiyaraaja 80s Golden Hits" oninput="autoGenerateSlug(this.value)">
+          </div>
+          <div class="form-group">
+            <label>Slug (URL Identifier) *</label>
+            <input type="text" id="form-col-slug" class="form-control" required placeholder="e.g. ilaiyaraaja-80s-hits">
+            <small style="color: var(--text-muted); font-size: 11px;">Used in M3U URL: /api/m3u/{slug}.m3u</small>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Genre / Category</label>
+            <input type="text" id="form-col-genre" class="form-control" placeholder="e.g. Tamil Hits, Devotional, Melody, 90s, Podcast" value="Tamil">
+          </div>
+          <div class="form-group">
+            <label>Sort Order</label>
+            <input type="number" id="form-col-order" class="form-control" value="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea id="form-col-desc" class="form-control" rows="2" placeholder="Brief description of this collection..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Cover Artwork Image URL</label>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="text" id="form-col-cover-url" class="form-control" placeholder="Paste URL or click Upload..." oninput="updateImagePreview('form-col-cover-url', 'preview-form-col-img')">
+            <label class="btn btn-secondary" style="white-space: nowrap; margin-bottom: 0; cursor: pointer;">
+              📁 Upload
+              <input type="file" accept="image/*" style="display: none;" onchange="handleFileUpload(event, 'form-col-cover-url', 'preview-form-col-img')">
+            </label>
+          </div>
+          <div style="margin-top: 8px; display: flex; align-items: center; gap: 10px;">
+            <img id="preview-form-col-img" src="" style="width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: #18002F; border: 1px solid var(--card-border); display: none;">
+            <span style="font-size: 11px; color: var(--text-muted);">Preview will show here</span>
+          </div>
+        </div>
+        <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
+          <input type="checkbox" id="form-col-active" checked style="width: 18px; height: 18px; accent-color: var(--magenta);">
+          <label for="form-col-active" style="margin: 0; cursor: pointer;">Active & Visible</label>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
+          <button type="button" class="btn btn-secondary" onclick="closeCollectionModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Collection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Manage Collection Tracks & Google Drive Audio Modal -->
+  <div class="modal-backdrop" id="collection-tracks-modal">
+    <div class="modal-content" style="max-width: 820px;">
+      <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+        <div>
+          <h3 id="tracks-modal-title" style="font-size: 18px; font-weight: 800;">Manage Collection Tracks</h3>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+            <span class="m3u-box" id="tracks-modal-m3u-display"></span>
+            <button class="m3u-copy-btn" id="tracks-modal-copy-btn" onclick="copyModalM3uUrl()">📋 Copy M3U URL</button>
+          </div>
+        </div>
+        <button class="action-btn" onclick="closeCollectionTracksModal()">✕</button>
+      </div>
+
+      <!-- Add Track Section -->
+      <div style="background: rgba(16, 0, 32, 0.5); border: 1px solid var(--card-border); border-radius: 14px; padding: 18px; margin-bottom: 20px;">
+        <h4 style="font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 12px;">➕ Manually Add Track (Google Drive or Stream URL)</h4>
+        <form id="add-track-form" onsubmit="handleManualAddTrack(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Track Title *</label>
+              <input type="text" id="track-title" class="form-control" required placeholder="e.g. Janani Janani">
+            </div>
+            <div class="form-group">
+              <label>Artist / Singer</label>
+              <input type="text" id="track-artist" class="form-control" placeholder="e.g. Ilaiyaraaja">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Audio Stream URL or Google Drive Link *</label>
+            <input type="text" id="track-url" class="form-control" required placeholder="Paste Google Drive link (https://drive.google.com/file/d/.../view) or MP3 URL">
+            <small style="color: #60A5FA; font-size: 11px; margin-top: 4px; display: block;">
+              ⚡ Google Drive integration automatically extracts the File ID and proxies streaming with Range seek support!
+            </small>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Track Artwork / Cover URL (Optional)</label>
+              <input type="text" id="track-cover" class="form-control" placeholder="Paste image URL (optional)">
+            </div>
+            <div class="form-group">
+              <label>Duration in Seconds (Optional)</label>
+              <input type="number" id="track-duration" class="form-control" placeholder="e.g. 240" value="0">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="margin-top: 8px;">➕ Add Track to Collection</button>
+        </form>
+      </div>
+
+      <!-- Tracks List Table -->
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <h4 style="font-size: 14px; font-weight: 700;">Tracks in Collection (<span id="tracks-count">0</span>)</h4>
+          <span class="reorder-hint">↕ Drag rows to reorder tracks</span>
+        </div>
+        <div class="table-container" style="max-height: 360px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 38px; text-align: center;">↕</th>
+                <th>Track Title & Artist</th>
+                <th>Source Type</th>
+                <th>Play Audio</th>
+                <th>Remove</th>
+              </tr>
+            </thead>
+            <tbody id="collection-items-tbody">
+              <tr><td colspan="5" style="text-align: center; padding: 20px;">No tracks in this collection yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     let allStations = [];
     let allCategories = [];
+    let allCollections = [];
     let currentTheme = {};
+    let currentEditingCollectionId = null;
+    let adminToken = localStorage.getItem('admin_token') || '';
+    let adminUser = JSON.parse(localStorage.getItem('admin_user') || 'null');
+
+    // Central Auth Fetch Helper (attaches token & handles 401)
+    async function authFetch(url, options = {}) {
+      options.headers = options.headers || {};
+      if (adminToken) {
+        options.headers['Authorization'] = `Bearer ${adminToken}`;
+      }
+      const res = await fetch(url, options);
+      if (res.status === 401) {
+        showLoginModal('Session expired. Please log in again.');
+        throw new Error('Authentication required');
+      }
+      return res;
+    }
+
+    // Auth Overlay & Header State
+    function showLoginModal(errMsg = '') {
+      const modal = document.getElementById('login-modal');
+      const errEl = document.getElementById('login-error');
+      if (errMsg) {
+        errEl.innerText = errMsg;
+        errEl.style.display = 'block';
+      } else {
+        errEl.style.display = 'none';
+      }
+      modal.classList.add('active');
+      modal.style.display = 'flex';
+    }
+
+    function hideLoginModal() {
+      const modal = document.getElementById('login-modal');
+      modal.classList.remove('active');
+      modal.style.display = 'none';
+    }
+
+    function updateAdminHeader() {
+      const pill = document.getElementById('admin-user-pill');
+      const nameEl = document.getElementById('admin-user-name');
+      if (adminToken && adminUser) {
+        pill.style.display = 'inline-flex';
+        nameEl.innerText = adminUser.username || 'admin';
+      } else {
+        pill.style.display = 'none';
+      }
+    }
+
+    async function checkAuthStatus() {
+      if (!adminToken) {
+        showLoginModal();
+        return false;
+      }
+      try {
+        const res = await fetch('/api/auth/verify', {
+          headers: { 'Authorization': `Bearer ${adminToken}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.authenticated) {
+            adminUser = data.user;
+            localStorage.setItem('admin_user', JSON.stringify(adminUser));
+            updateAdminHeader();
+            hideLoginModal();
+            return true;
+          }
+        }
+      } catch (_) {}
+      showLoginModal();
+      return false;
+    }
+
+    async function handleLoginSubmit(e) {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      errEl.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.innerText = data.error || 'Invalid credentials';
+          errEl.style.display = 'block';
+          return;
+        }
+        adminToken = data.token;
+        adminUser = data.user;
+        localStorage.setItem('admin_token', adminToken);
+        localStorage.setItem('admin_user', JSON.stringify(adminUser));
+        updateAdminHeader();
+        hideLoginModal();
+        showToast(`Welcome back, ${adminUser.username}! 🎉`);
+        loadAll();
+      } catch (err) {
+        errEl.innerText = 'Login error: ' + err.message;
+        errEl.style.display = 'block';
+      }
+    }
+
+    function handleLogout() {
+      if (!confirm('Log out of admin panel?')) return;
+      adminToken = '';
+      adminUser = null;
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_user');
+      updateAdminHeader();
+      showLoginModal('You have been logged out.');
+    }
 
     const themeColorsDef = [
       { key: 'midnight_purple', label: 'Canvas Background', desc: 'Main background color', default: '#18002F' },
@@ -1270,7 +1644,7 @@
     }
 
     async function loadAll() {
-      await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories()]);
+      await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories(), loadCollections()]);
     }
 
     async function loadSummary() {
@@ -1375,7 +1749,7 @@
       };
 
       try {
-        const res = await fetch('/api/branding', {
+        const res = await authFetch('/api/branding', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -1474,7 +1848,7 @@
       };
 
       try {
-        const res = await fetch('/api/theme', {
+        const res = await authFetch('/api/theme', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -1568,7 +1942,7 @@
       renderStationsTable(allStations);
 
       try {
-        const res = await fetch(`/api/stations/${id}`, {
+        const res = await authFetch(`/api/stations/${id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ isFeatured: newFeatured })
@@ -1652,25 +2026,36 @@
 
       const method = id ? 'PUT' : 'POST';
       const url = id ? `/api/stations/${id}` : '/api/stations';
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      try {
+        const res = await authFetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
 
-      if (res.ok) {
-        closeModal();
-        showToast('Station Saved to MySQL!');
-        await loadAll();
+        if (res.ok) {
+          closeModal();
+          showToast('Station Saved to MySQL!');
+          await loadAll();
+        } else {
+          const err = await res.json();
+          alert('Failed to save station: ' + (err.error || 'Server error'));
+        }
+      } catch (err) {
+        alert('Save error: ' + err.message);
       }
     }
 
     async function deleteStation(id, name) {
       if (!confirm(`Delete station "${name}" from MySQL?`)) return;
-      const res = await fetch(`/api/stations/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        showToast('Station Deleted');
-        await loadAll();
+      try {
+        const res = await authFetch(`/api/stations/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          showToast('Station Deleted');
+          await loadAll();
+        }
+      } catch (err) {
+        alert('Delete error: ' + err.message);
       }
     }
 
@@ -1685,7 +2070,7 @@
       reader.onload = async function() {
         try {
           showToast('⏳ Uploading image to server...');
-          const res = await fetch('/api/upload', {
+          const res = await authFetch('/api/upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1880,7 +2265,7 @@
       });
 
       try {
-        const res = await fetch('/api/stations/reorder', {
+        const res = await authFetch('/api/stations/reorder', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ orderedIds: newOrder })
@@ -1908,7 +2293,7 @@
       populateCategoryDropdowns(allCategories);
 
       try {
-        const res = await fetch('/api/categories/reorder', {
+        const res = await authFetch('/api/categories/reorder', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ orderedIds: newOrder })
@@ -1964,28 +2349,346 @@
 
       const method = isEdit ? 'PUT' : 'POST';
       const url = isEdit ? `/api/categories/${id}` : '/api/categories';
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      try {
+        const res = await authFetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
 
-      if (res.ok) {
-        closeCategoryModal();
-        showToast('Category Saved to MySQL!');
-        await loadCategories();
-      } else {
-        const err = await res.json();
-        alert('Failed to save category: ' + (err.error || 'Server error'));
+        if (res.ok) {
+          closeCategoryModal();
+          showToast('Category Saved to MySQL!');
+          await loadCategories();
+        } else {
+          const err = await res.json();
+          alert('Failed to save category: ' + (err.error || 'Server error'));
+        }
+      } catch (err) {
+        alert('Save error: ' + err.message);
       }
     }
 
     async function deleteCategory(id, name) {
       if (!confirm(`Delete category "${name}" (${id}) from MySQL?`)) return;
-      const res = await fetch(`/api/categories/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        showToast('Category Deleted');
-        await loadCategories();
+      try {
+        const res = await authFetch(`/api/categories/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          showToast('Category Deleted');
+          await loadCategories();
+        }
+      } catch (err) {
+        alert('Delete error: ' + err.message);
+      }
+    }
+
+    // ==========================================
+    // COLLECTIONS & M3U PLAYLISTS (MYSQL)
+    // ==========================================
+    async function loadCollections() {
+      try {
+        const res = await fetch('/api/collections?items=1');
+        const data = await res.json();
+        allCollections = data.collections || [];
+        renderCollectionsTable(allCollections);
+      } catch (err) {
+        console.error('Collections load error:', err);
+      }
+    }
+
+    function filterCollections() {
+      const q = (document.getElementById('collection-search').value || '').toLowerCase().trim();
+      const filtered = allCollections.filter(c => {
+        return !q || (
+          (c.name && c.name.toLowerCase().includes(q)) ||
+          (c.slug && c.slug.toLowerCase().includes(q)) ||
+          (c.genre && c.genre.toLowerCase().includes(q))
+        );
+      });
+      renderCollectionsTable(filtered);
+    }
+
+    function renderCollectionsTable(list) {
+      const tbody = document.getElementById('collections-table-body');
+      if (!tbody) return;
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 30px;">No collections found. Click "➕ New Collection" to create one.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(c => `
+        <tr class="draggable-row" data-id="${c.id}">
+          <td class="drag-handle" title="Drag to reorder collection">⠿</td>
+          <td>
+            <img src="${escapeHtml(c.coverUrl)}" class="station-thumb" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📁</text></svg>'">
+          </td>
+          <td>
+            <div style="font-weight: 700; color: #fff;">${escapeHtml(c.name)}</div>
+            <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(c.description || '')}</div>
+          </td>
+          <td><span class="badge" style="background: rgba(230,0,126,0.15); color: var(--magenta);">${escapeHtml(c.genre || 'Tamil')}</span></td>
+          <td><strong style="color: var(--gold);">${c.itemCount || (c.items ? c.items.length : 0)} tracks</strong></td>
+          <td>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="m3u-box" title="${escapeHtml(c.shortM3uUrl || c.m3uUrl)}">${escapeHtml(c.shortM3uUrl || c.m3uUrl)}</span>
+              <button class="m3u-copy-btn" onclick="copyM3uUrl('${escapeHtml(c.shortM3uUrl || c.m3uUrl)}')">📋 Copy</button>
+              <a class="m3u-copy-btn" href="${escapeHtml(c.shortM3uUrl || c.m3uUrl)}" download="${escapeHtml(c.slug)}.m3u" style="text-decoration: none;">⬇️</a>
+            </div>
+          </td>
+          <td>
+            <span class="badge ${c.isActive ? 'badge-live' : ''}">${c.isActive ? 'ACTIVE' : 'INACTIVE'}</span>
+          </td>
+          <td>
+            <div style="display: flex; gap: 4px;">
+              <button class="action-btn" style="color: var(--gold);" onclick="openCollectionTracksModal('${c.id}')">🎵 Manage Tracks</button>
+              <button class="action-btn" onclick="openEditCollectionModal('${c.id}')">✏️</button>
+              <button class="action-btn" style="color: var(--error-red);" onclick="deleteCollection('${c.id}', '${escapeHtml(c.name)}')">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      initTableDragAndDrop('collections-table-body', handleCollectionsReorder);
+    }
+
+    async function handleCollectionsReorder(newOrder) {
+      const idMap = new Map();
+      newOrder.forEach((id, idx) => idMap.set(id, idx));
+      allCollections.sort((a, b) => (idMap.get(a.id) ?? 999) - (idMap.get(b.id) ?? 999));
+      renderCollectionsTable(allCollections);
+
+      try {
+        const res = await authFetch('/api/collections/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderedIds: newOrder })
+        });
+        if (!res.ok) throw new Error('Server returned error');
+        showToast('📁 Collections reordered successfully!');
+      } catch (err) {
+        showToast('⚠️ Error saving collection order: ' + err.message);
+      }
+    }
+
+    function autoGenerateSlug(name) {
+      const isEdit = document.getElementById('form-col-is-edit').value === '1';
+      if (isEdit) return; // don't override slug when editing
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      document.getElementById('form-col-slug').value = slug;
+    }
+
+    function copyM3uUrl(url) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          showToast('📋 Unique M3U URL Copied to Clipboard!');
+        }).catch(() => {
+          prompt('Copy M3U URL:', url);
+        });
+      } else {
+        prompt('Copy M3U URL:', url);
+      }
+    }
+
+    function copyModalM3uUrl() {
+      const url = document.getElementById('tracks-modal-m3u-display').innerText;
+      copyM3uUrl(url);
+    }
+
+    function openAddCollectionModal() {
+      document.getElementById('collection-modal-title').innerText = 'Create New Collection';
+      document.getElementById('collection-form').reset();
+      document.getElementById('form-col-is-edit').value = '0';
+      document.getElementById('form-col-id').value = '';
+      document.getElementById('preview-form-col-img').style.display = 'none';
+      document.getElementById('collection-modal').classList.add('active');
+    }
+
+    function openEditCollectionModal(id) {
+      const col = allCollections.find(c => c.id === id);
+      if (!col) return;
+      document.getElementById('collection-modal-title').innerText = 'Edit Collection';
+      document.getElementById('form-col-is-edit').value = '1';
+      document.getElementById('form-col-id').value = col.id;
+      document.getElementById('form-col-name').value = col.name;
+      document.getElementById('form-col-slug').value = col.slug;
+      document.getElementById('form-col-genre').value = col.genre || 'Tamil';
+      document.getElementById('form-col-order').value = col.sortOrder || 0;
+      document.getElementById('form-col-desc').value = col.description || '';
+      document.getElementById('form-col-cover-url').value = col.coverUrl || '';
+      document.getElementById('form-col-active').checked = col.isActive !== false;
+      updateImagePreview('form-col-cover-url', 'preview-form-col-img');
+      document.getElementById('collection-modal').classList.add('active');
+    }
+
+    function closeCollectionModal() {
+      document.getElementById('collection-modal').classList.remove('active');
+    }
+
+    async function handleSaveCollection(e) {
+      e.preventDefault();
+      const isEdit = document.getElementById('form-col-is-edit').value === '1';
+      const id = document.getElementById('form-col-id').value;
+      const payload = {
+        name: document.getElementById('form-col-name').value.trim(),
+        slug: document.getElementById('form-col-slug').value.trim(),
+        genre: document.getElementById('form-col-genre').value.trim() || 'Tamil',
+        description: document.getElementById('form-col-desc').value.trim(),
+        coverUrl: document.getElementById('form-col-cover-url').value.trim(),
+        sortOrder: parseInt(document.getElementById('form-col-order').value, 10) || 0,
+        isActive: document.getElementById('form-col-active').checked
+      };
+
+      const method = isEdit ? 'PUT' : 'POST';
+      const url = isEdit ? `/api/collections/${id}` : '/api/collections';
+      try {
+        const res = await authFetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          closeCollectionModal();
+          showToast('Collection Saved Successfully!');
+          await loadCollections();
+        } else {
+          const err = await res.json();
+          alert('Failed to save collection: ' + (err.error || 'Server error'));
+        }
+      } catch (err) {
+        alert('Save error: ' + err.message);
+      }
+    }
+
+    async function deleteCollection(id, name) {
+      if (!confirm(`Delete collection "${name}" and all its tracks?`)) return;
+      try {
+        const res = await authFetch(`/api/collections/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          showToast('Collection Deleted');
+          await loadCollections();
+        }
+      } catch (err) {
+        alert('Delete error: ' + err.message);
+      }
+    }
+
+    // Collection Tracks Modal Handlers
+    async function openCollectionTracksModal(id) {
+      currentEditingCollectionId = id;
+      const col = allCollections.find(c => c.id === id);
+      if (!col) return;
+
+      document.getElementById('tracks-modal-title').innerText = `Manage Tracks: ${col.name}`;
+      const m3uUrl = col.shortM3uUrl || col.m3uUrl;
+      document.getElementById('tracks-modal-m3u-display').innerText = m3uUrl;
+      document.getElementById('add-track-form').reset();
+      document.getElementById('collection-tracks-modal').classList.add('active');
+
+      await refreshCollectionTracks(id);
+    }
+
+    function closeCollectionTracksModal() {
+      document.getElementById('collection-tracks-modal').classList.remove('active');
+      currentEditingCollectionId = null;
+      loadCollections(); // refresh item count in main table
+    }
+
+    async function refreshCollectionTracks(colId) {
+      const tbody = document.getElementById('collection-items-tbody');
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">Loading tracks...</td></tr>';
+
+      try {
+        const res = await fetch(`/api/collections/${colId}`);
+        const col = await res.json();
+        const items = col.items || [];
+        document.getElementById('tracks-count').innerText = items.length;
+
+        if (items.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No tracks in this collection yet. Add one above!</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = items.map(it => `
+          <tr class="draggable-row" data-id="${it.id}">
+            <td class="drag-handle" title="Drag to reorder track">⠿</td>
+            <td>
+              <div style="font-weight: 700; color: #fff;">${escapeHtml(it.title)}</div>
+              <div style="font-size: 11px; color: var(--gold);">${escapeHtml(it.artist || '')}</div>
+            </td>
+            <td>
+              ${it.isGoogleDrive 
+                ? '<span class="badge badge-gdrive">📁 Google Drive Proxy</span>' 
+                : '<span class="badge badge-stream">🌐 Direct Stream</span>'}
+            </td>
+            <td>
+              <button class="action-btn" style="color: var(--live-green);" onclick="playStream('${escapeHtml(it.title)}', '${escapeHtml(it.streamUrl)}')">▶ Play</button>
+            </td>
+            <td>
+              <button class="action-btn" style="color: var(--error-red);" onclick="deleteCollectionItem('${colId}', '${it.id}')">🗑️</button>
+            </td>
+          </tr>
+        `).join('');
+
+        initTableDragAndDrop('collection-items-tbody', (newOrder) => handleTrackItemsReorder(colId, newOrder));
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color: var(--error-red); text-align: center; padding: 20px;">Error: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function handleTrackItemsReorder(colId, newOrder) {
+      try {
+        const res = await authFetch(`/api/collections/${colId}/items/reorder`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderedIds: newOrder })
+        });
+        if (!res.ok) throw new Error('Server returned error');
+        showToast('🎵 Tracks reordered!');
+      } catch (err) {
+        showToast('⚠️ Reorder error: ' + err.message);
+      }
+    }
+
+    async function handleManualAddTrack(e) {
+      e.preventDefault();
+      if (!currentEditingCollectionId) return;
+
+      const payload = {
+        title: document.getElementById('track-title').value.trim(),
+        artist: document.getElementById('track-artist').value.trim(),
+        url: document.getElementById('track-url').value.trim(),
+        coverUrl: document.getElementById('track-cover').value.trim(),
+        durationSeconds: parseInt(document.getElementById('track-duration').value, 10) || 0
+      };
+
+      try {
+        const res = await authFetch(`/api/collections/${currentEditingCollectionId}/items`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          document.getElementById('add-track-form').reset();
+          showToast('Track Added to Collection!');
+          await refreshCollectionTracks(currentEditingCollectionId);
+        } else {
+          const err = await res.json();
+          alert('Failed to add track: ' + (err.error || 'Server error'));
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    }
+
+    async function deleteCollectionItem(colId, itemId) {
+      if (!confirm('Remove this track from the collection?')) return;
+      try {
+        const res = await authFetch(`/api/collections/${colId}/items/${itemId}`, { method: 'DELETE' });
+        if (res.ok) {
+          showToast('Track Removed');
+          await refreshCollectionTracks(colId);
+        }
+      } catch (err) {
+        alert('Delete error: ' + err.message);
       }
     }
 
@@ -1995,7 +2698,9 @@
     }
 
     setInterval(loadSummary, 8000);
-    loadAll();
+    checkAuthStatus().then(() => {
+      loadAll();
+    });
   </script>
 </body>
 </html>
