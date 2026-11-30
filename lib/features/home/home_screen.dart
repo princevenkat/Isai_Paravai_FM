@@ -434,7 +434,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     BuildContext context,
     List<StationCategory> categories,
   ) {
-    // Dynamic quick filter pills directly from database categories (deduplicated)
+    // Dynamic quick filter pills directly from database categories (deduplicated & ordered)
     final Set<String> seenPillIds = {'all'};
     final List<StationCategory> pills = [
       const StationCategory(
@@ -444,10 +444,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         iconName: 'radio',
       ),
     ];
-    for (final c in categories) {
+    final sortedCategories = List<StationCategory>.from(categories)
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+
+    for (final c in sortedCategories) {
       final norm =
           c.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
-      if (norm != 'all' && !seenPillIds.contains(norm)) {
+      if (norm != 'all' &&
+          norm != 'chennai_fm' &&
+          norm != 'tamil_fm' &&
+          !seenPillIds.contains(norm)) {
         seenPillIds.add(norm);
         pills.add(c);
       }

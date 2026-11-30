@@ -210,12 +210,33 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       grouped.putIfAbsent(normCat, () => []).add(s);
     }
 
+    const homeCategoryOrder = {
+      'my_playlists': 1,
+      'artists': 2,
+      'tamil_hits': 3,
+      'music_directors': 4,
+      'independent': 5,
+      'comedy': 6,
+      'news': 7,
+      'srilanka': 8,
+      'instrumental': 9,
+      'devotional': 10,
+      'christian': 11,
+      'muslim': 12,
+      'old_is_gold': 13,
+    };
+
     final List<CategorySectionData> sections = [];
     final Set<String> processedCategories = {};
 
     for (final cat in categories) {
       final normCat = normalizeCatId(cat.id);
-      if (normCat == 'all') continue;
+      // Remove Chennai FM / Tamil FM from Home screen sections, and skip 'all'
+      if (normCat == 'all' ||
+          normCat == 'chennai_fm' ||
+          normCat == 'tamil_fm') {
+        continue;
+      }
       if (processedCategories.contains(normCat)) continue;
       processedCategories.add(normCat);
 
@@ -226,11 +247,7 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       }
 
       // 2. Compatibility aliases for edited category IDs
-      if (normCat == 'tamil_fm' && grouped.containsKey('chennai_fm')) {
-        for (final s in grouped['chennai_fm']!) {
-          if (!matching.contains(s)) matching.add(s);
-        }
-      } else if (normCat == 'music_directors') {
+      if (normCat == 'music_directors') {
         if (grouped.containsKey('ilaiyaraaja')) {
           for (final s in grouped['ilaiyaraaja']!) {
             if (!matching.contains(s)) matching.add(s);
@@ -241,13 +258,11 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
             if (!matching.contains(s)) matching.add(s);
           }
         }
-      } else if (normCat == 'srilanka' && grouped.containsKey('independent')) {
-        for (final s in grouped['independent']!) {
-          if (!matching.contains(s)) matching.add(s);
-        }
       } else if (normCat == 'my_playlists') {
         for (final s in stations) {
-          if ((s.streamUrl.contains('.m3u') || s.streamUrl.contains('/api/m3u/')) && !matching.contains(s)) {
+          if ((s.streamUrl.contains('.m3u') ||
+                  s.streamUrl.contains('/api/m3u/')) &&
+              !matching.contains(s)) {
             matching.add(s);
           }
         }
@@ -263,14 +278,24 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
 
     // Include any categories that are in stations but not in category list
     grouped.forEach((normCatId, catStations) {
-      if (!processedCategories.contains(normCatId) && normCatId != 'all' && catStations.isNotEmpty) {
-        if (normCatId == 'chennai_fm' || normCatId == 'ilaiyaraaja' || normCatId == 'ar_rahman' || normCatId == 'independent') {
+      if (!processedCategories.contains(normCatId) &&
+          normCatId != 'all' &&
+          normCatId != 'chennai_fm' &&
+          normCatId != 'tamil_fm' &&
+          catStations.isNotEmpty) {
+        if (normCatId == 'ilaiyaraaja' || normCatId == 'ar_rahman') {
           return;
         }
         processedCategories.add(normCatId);
         final fallbackCat = StationCategory(
           id: normCatId,
-          nameEn: normCatId.replaceAll('_', ' ').split(' ').map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '').join(' '),
+          nameEn: normCatId
+              .replaceAll('_', ' ')
+              .split(' ')
+              .map((w) => w.isNotEmpty
+                  ? '${w[0].toUpperCase()}${w.substring(1)}'
+                  : '')
+              .join(' '),
           nameTa: '',
           iconName: 'radio',
         );
@@ -291,6 +316,13 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
         uniqueSections.add(sec);
       }
     }
+
+    // Sort sections strictly in the user's requested order
+    uniqueSections.sort((a, b) {
+      final orderA = homeCategoryOrder[normalizeCatId(a.category.id)] ?? 50;
+      final orderB = homeCategoryOrder[normalizeCatId(b.category.id)] ?? 50;
+      return orderA.compareTo(orderB);
+    });
 
     return HomeSectionsData(
       quickPicks: quickPicks,
