@@ -81,8 +81,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           return true;
         }
         if (cId == 'my_playlists' &&
-            (s.streamUrl.contains('.m3u') ||
-                s.streamUrl.contains('/api/m3u/'))) {
+            (sCat == 'my_playlists' ||
+                ((sCat.isEmpty || sCat == 'all') &&
+                    (s.streamUrl.contains('/api/m3u/') ||
+                        (s.streamUrl.contains('.m3u') &&
+                            !s.streamUrl.contains('.m3u8')))))) {
           return true;
         }
         return false;
@@ -482,8 +485,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           (cId == 'music_directors' &&
               (sCat == 'ilaiyaraaja' || sCat == 'ar_rahman')) ||
           (cId == 'my_playlists' &&
-              (s.streamUrl.contains('.m3u') ||
-                  s.streamUrl.contains('/api/m3u/')));
+              (sCat == 'my_playlists' ||
+                  ((sCat.isEmpty || sCat == 'all') &&
+                      (s.streamUrl.contains('/api/m3u/') ||
+                          (s.streamUrl.contains('.m3u') &&
+                              !s.streamUrl.contains('.m3u8'))))));
       if (!matchesCategory) return false;
       if (_searchQuery.isEmpty) return true;
       return s.name.toLowerCase().contains(_searchQuery) ||

@@ -263,8 +263,12 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
         }
       } else if (normCat == 'my_playlists') {
         for (final s in stations) {
-          if ((s.streamUrl.contains('.m3u') ||
-                  s.streamUrl.contains('/api/m3u/')) &&
+          final sCat = normalizeCatId(s.category);
+          if ((sCat == 'my_playlists' ||
+                  ((sCat.isEmpty || sCat == 'all') &&
+                      (s.streamUrl.contains('/api/m3u/') ||
+                          (s.streamUrl.contains('.m3u') &&
+                              !s.streamUrl.contains('.m3u8'))))) &&
               !matching.contains(s)) {
             matching.add(s);
           }
