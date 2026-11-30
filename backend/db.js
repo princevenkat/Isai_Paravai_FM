@@ -466,17 +466,18 @@ const DEFAULT_THEME = {
 
 const DEFAULT_CATEGORIES = [
   { id: 'all', nameEn: 'All Stations', nameTa: 'அனைத்தும்', iconName: 'radio', imageUrl: '', displayOrder: 0 },
-  { id: 'chennai_fm', nameEn: 'Chennai FM', nameTa: 'சென்னை FM', iconName: 'location_city', imageUrl: '', displayOrder: 1 },
+  { id: 'artists', nameEn: 'Artists', nameTa: 'கலைஞர்கள்', iconName: 'mic', imageUrl: '', displayOrder: 0 },
+  { id: 'tamil_fm', nameEn: 'Tamil FM', nameTa: 'Tamil FM', iconName: 'location_city', imageUrl: '', displayOrder: 1 },
   { id: 'tamil_hits', nameEn: 'Tamil Hits', nameTa: 'தமிழ் ஹிட்ஸ்', iconName: 'music_note', imageUrl: '', displayOrder: 2 },
-  { id: 'melody', nameEn: 'Melody Songs', nameTa: 'மெலடி பாடல்கள்', iconName: 'queue_music', imageUrl: '', displayOrder: 3 },
-  { id: '90s_tamil', nameEn: '90s Tamil Songs', nameTa: '90களின் பாடல்கள்', iconName: 'album', imageUrl: '', displayOrder: 4 },
-  { id: '2000s_hits', nameEn: '2000s Hits', nameTa: '2000களின் ஹிட்ஸ்', iconName: 'library_music', imageUrl: '', displayOrder: 5 },
-  { id: 'ilaiyaraaja', nameEn: 'Ilaiyaraaja Classics', nameTa: 'இளையராஜா பாடல்கள்', iconName: 'star', imageUrl: '', displayOrder: 6 },
-  { id: 'ar_rahman', nameEn: 'A.R. Rahman Hits', nameTa: 'ஏ.ஆர். ரஹ்மான் ஹிட்ஸ்', iconName: 'workspace_premium', imageUrl: '', displayOrder: 7 },
-  { id: 'devotional', nameEn: 'Devotional', nameTa: 'பக்திப் பாடல்கள்', iconName: 'temple_hindu', imageUrl: '', displayOrder: 8 },
-  { id: 'news', nameEn: 'Tamil News', nameTa: 'தமிழ் செய்திகள்', iconName: 'newspaper', imageUrl: '', displayOrder: 9 },
-  { id: 'classical', nameEn: 'Classical Tamil', nameTa: 'செவ்வியல் தமிழ்', iconName: 'audiotrack', imageUrl: '', displayOrder: 10 },
-  { id: 'independent', nameEn: 'Non-stop & Indie', nameTa: 'இணைய வானொலி', iconName: 'cell_tower', imageUrl: '', displayOrder: 11 }
+  { id: 'music_directors', nameEn: 'Music Directors', nameTa: 'இசையமைப்பாளர்கள்', iconName: 'music_note', imageUrl: '', displayOrder: 3 },
+  { id: 'comedy', nameEn: 'Comedy', nameTa: 'Comedy', iconName: 'radio', imageUrl: '', displayOrder: 4 },
+  { id: 'instrumental', nameEn: 'Instrumental', nameTa: 'Instrumental', iconName: 'music_note', imageUrl: '', displayOrder: 5 },
+  { id: 'devotional', nameEn: 'Devotional', nameTa: 'பக்திப் பாடல்கள்', iconName: 'temple_hindu', imageUrl: '', displayOrder: 6 },
+  { id: 'christian', nameEn: 'Christian', nameTa: 'Christian', iconName: 'star', imageUrl: '', displayOrder: 7 },
+  { id: 'muslim', nameEn: 'Muslim', nameTa: 'Muslim', iconName: 'star', imageUrl: '', displayOrder: 8 },
+  { id: 'srilanka', nameEn: 'Ceylon', nameTa: 'இலங்கை', iconName: 'radio', imageUrl: '', displayOrder: 9 },
+  { id: 'old_is_gold', nameEn: 'Old is Gold', nameTa: 'Old is Gold', iconName: 'music_note', imageUrl: '', displayOrder: 10 },
+  { id: 'my_playlists', nameEn: 'My Playlists', nameTa: 'My Playlists', iconName: 'album', imageUrl: '', displayOrder: 11 }
 ];
 
 // ==========================================

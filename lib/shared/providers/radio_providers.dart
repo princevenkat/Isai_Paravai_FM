@@ -154,100 +154,120 @@ final equalizerProvider =
   return EqualizerNotifier(audioHandler: audioHandler);
 });
 
-// Pre-partitioned & memoized Home Screen sections for optimal 60/120fps performance
+// Pre-partitioned & memoized dynamic Home Screen sections for optimal 60/120fps performance
+class CategorySectionData {
+  final StationCategory category;
+  final List<RadioStation> stations;
+
+  const CategorySectionData({
+    required this.category,
+    required this.stations,
+  });
+}
+
 class HomeSectionsData {
   final List<RadioStation> quickPicks;
-  final List<RadioStation> popular;
-  final List<RadioStation> chennaiFm;
-  final List<RadioStation> tamilHits;
-  final List<RadioStation> composerSpecials;
-  final List<RadioStation> playlists;
-  final List<RadioStation> oldIsGold;
-  final List<RadioStation> worldwide;
-  final List<RadioStation> devotional;
-  final List<RadioStation> news;
+  final List<CategorySectionData> categorySections;
 
   const HomeSectionsData({
     required this.quickPicks,
-    required this.popular,
-    required this.chennaiFm,
-    required this.tamilHits,
-    required this.composerSpecials,
-    required this.playlists,
-    required this.oldIsGold,
-    required this.worldwide,
-    required this.devotional,
-    required this.news,
+    required this.categorySections,
   });
 }
 
 final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
   final stationsAsync = ref.watch(allStationsProvider);
+  final categoriesAsync = ref.watch(categoriesProvider);
 
   return stationsAsync.whenData((stations) {
-    final List<RadioStation> quickPicks = stations.take(6).toList();
-    final List<RadioStation> popular = [];
-    final List<RadioStation> chennaiFm = [];
-    final List<RadioStation> tamilHits = [];
-    final List<RadioStation> composerSpecials = [];
-    final List<RadioStation> playlists = [];
-    final List<RadioStation> oldIsGold = [];
-    final List<RadioStation> worldwide = [];
-    final List<RadioStation> devotional = [];
-    final List<RadioStation> news = [];
+    final categories = categoriesAsync.valueOrNull ?? StationCategory.defaultCategories;
 
-    for (final s in stations) {
-      if (s.isFeatured || s.category == 'tamil_hits') {
-        popular.add(s);
-      }
-      if (s.category == 'chennai_fm') {
-        chennaiFm.add(s);
-      }
-      if (s.category == 'tamil_hits' || s.category == 'melody') {
-        tamilHits.add(s);
-      }
-      if (s.category == 'ilaiyaraaja' ||
-          s.category == 'ar_rahman' ||
-          s.id.contains('harris')) {
-        composerSpecials.add(s);
-      }
-      if (s.category == 'my_playlists' ||
-          s.streamUrl.contains('.m3u') ||
-          s.streamUrl.contains('/api/m3u/')) {
-        playlists.add(s);
-      }
-      if (s.category == 'old_is_gold' || s.category == '90s_tamil') {
-        oldIsGold.add(s);
-      }
-      if (s.category == 'independent' ||
-          s.location.contains('Sri Lanka') ||
-          s.location.contains('United Kingdom') ||
-          s.location.contains('London') ||
-          s.location.contains('UAE') ||
-          s.location.contains('Dubai') ||
-          s.location.contains('Canada') ||
-          s.location.contains('Toronto')) {
-        worldwide.add(s);
-      }
-      if (s.category == 'devotional') {
-        devotional.add(s);
-      }
-      if (s.category == 'news') {
-        news.add(s);
+    // Quick picks: featured or first 6 stations
+    final quickPicks = stations.where((s) => s.isFeatured).take(6).toList();
+    if (quickPicks.length < 4) {
+      for (final s in stations) {
+        if (!quickPicks.contains(s)) {
+          quickPicks.add(s);
+          if (quickPicks.length >= 6) break;
+        }
       }
     }
 
+    // Group stations dynamically by category ID
+    final Map<String, List<RadioStation>> grouped = {};
+    for (final s in stations) {
+      final catId = s.category.trim();
+      grouped.putIfAbsent(catId, () => []).add(s);
+    }
+
+    final List<CategorySectionData> sections = [];
+    final Set<String> processedCategories = {};
+
+    for (final cat in categories) {
+      if (cat.id == 'all') continue;
+      processedCategories.add(cat.id);
+
+      final matching = <RadioStation>[];
+      // 1. Direct match
+      if (grouped.containsKey(cat.id)) {
+        matching.addAll(grouped[cat.id]!);
+      }
+
+      // 2. Compatibility aliases for edited category IDs
+      if (cat.id == 'tamil_fm' && grouped.containsKey('chennai_fm')) {
+        for (final s in grouped['chennai_fm']!) {
+          if (!matching.contains(s)) matching.add(s);
+        }
+      } else if (cat.id == 'music_directors') {
+        if (grouped.containsKey('ilaiyaraaja')) {
+          for (final s in grouped['ilaiyaraaja']!) {
+            if (!matching.contains(s)) matching.add(s);
+          }
+        }
+        if (grouped.containsKey('ar_rahman')) {
+          for (final s in grouped['ar_rahman']!) {
+            if (!matching.contains(s)) matching.add(s);
+          }
+        }
+      } else if (cat.id == 'srilanka' && grouped.containsKey('independent')) {
+        for (final s in grouped['independent']!) {
+          if (!matching.contains(s)) matching.add(s);
+        }
+      } else if (cat.id == 'my_playlists') {
+        for (final s in stations) {
+          if ((s.streamUrl.contains('.m3u') || s.streamUrl.contains('/api/m3u/')) && !matching.contains(s)) {
+            matching.add(s);
+          }
+        }
+      }
+
+      if (matching.isNotEmpty) {
+        sections.add(CategorySectionData(
+          category: cat,
+          stations: matching,
+        ));
+      }
+    }
+
+    // Include any categories that are in stations but not in category list
+    grouped.forEach((catId, catStations) {
+      if (!processedCategories.contains(catId) && catId != 'all' && catStations.isNotEmpty) {
+        final fallbackCat = StationCategory(
+          id: catId,
+          nameEn: catId.replaceAll('_', ' ').split(' ').map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '').join(' '),
+          nameTa: '',
+          iconName: 'radio',
+        );
+        sections.add(CategorySectionData(
+          category: fallbackCat,
+          stations: catStations,
+        ));
+      }
+    });
+
     return HomeSectionsData(
       quickPicks: quickPicks,
-      popular: popular,
-      chennaiFm: chennaiFm,
-      tamilHits: tamilHits,
-      composerSpecials: composerSpecials,
-      playlists: playlists,
-      oldIsGold: oldIsGold,
-      worldwide: worldwide,
-      devotional: devotional,
-      news: news,
+      categorySections: sections,
     );
   });
 });

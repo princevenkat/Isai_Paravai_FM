@@ -59,7 +59,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     });
   }
 
-  String _formatTrackSubtitle(MediaItem track) {
+  String _formatTrackSubtitle(MediaItem track, [String? stationName]) {
     // 1. Check if title has (From Movie) or [Movie]
     String? movieFromTitle;
     final fromMatch = RegExp(
@@ -75,28 +75,40 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           .replaceFirst(RegExp(r'^from\s+', caseSensitive: false), '')
           .trim();
       if (cleaned.isNotEmpty &&
-          !cleaned.toLowerCase().contains('my_playlists')) {
+          !cleaned.toLowerCase().contains('my_playlist')) {
         movieFromTitle = cleaned;
       }
     }
 
     // 2. Album / Movie name
-    final album = (movieFromTitle != null && movieFromTitle.isNotEmpty)
+    final rawAlbum = (movieFromTitle != null && movieFromTitle.isNotEmpty)
         ? movieFromTitle
-        : ((track.album != null &&
-                track.album!.isNotEmpty &&
-                !track.album!.toLowerCase().contains('my_playlists'))
-            ? track.album!
-            : '');
+        : (track.album ?? '').trim();
+    final isGenericPlaylist = rawAlbum.toLowerCase().contains('my_playlist') ||
+        (stationName != null &&
+            stationName.isNotEmpty &&
+            rawAlbum.toLowerCase() == stationName.toLowerCase());
 
-    // 3. Artist name (filter out internal key "my_playlists")
-    final rawArtist = (track.artist ?? '')
+    final album = (!isGenericPlaylist &&
+            rawAlbum.isNotEmpty &&
+            rawAlbum.toLowerCase() != track.title.toLowerCase())
+        ? rawAlbum
+        : '';
+
+    // 3. Artist name (filter out internal key "my_playlists", "my_playlist", or category slugs)
+    var rawArtist = (track.artist ?? '')
         .replaceAll('my_playlists', '')
-        .replaceAll(RegExp(r'^\s*•\s*|\s*•\s*$'), '')
+        .replaceAll('my_playlist', '')
         .trim();
+    rawArtist = rawArtist
+        .replaceAll(RegExp(r'^[•\-\.\s]+|[•\-\.\s]+$'), '')
+        .trim();
+
     final artist = (rawArtist.isNotEmpty &&
-            rawArtist != track.title &&
-            rawArtist != album)
+            rawArtist.toLowerCase() != track.title.toLowerCase() &&
+            rawArtist.toLowerCase() != album.toLowerCase() &&
+            (stationName == null ||
+                rawArtist.toLowerCase() != stationName.toLowerCase()))
         ? rawArtist
         : '';
 
@@ -302,19 +314,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         : station.name;
 
                     final displaySubtitle = hasPlaylist && currentItem != null
-                        ? _formatTrackSubtitle(currentItem)
+                        ? _formatTrackSubtitle(currentItem, station.name)
                         : (currentItem != null &&
                                 (currentItem.artist ?? '').isNotEmpty &&
                                 !currentItem.artist!
                                     .toLowerCase()
-                                    .contains('my_playlists'))
-                            ? currentItem.artist!
+                                    .contains('my_playlist'))
+                            ? currentItem.artist!.replaceAll(
+                                RegExp(r'^[•\-\.\s]+|[•\-\.\s]+$'),
+                                '',
+                              )
                             : (station.tamilName.isNotEmpty
                                 ? station.tamilName
                                 : (station.location.isNotEmpty &&
                                         station.location != station.name
                                     ? station.location
-                                    : station.name));
+                                    : ''));
 
                     final handler = playerService.audioHandler;
                     final player = handler is RadioAudioHandler ? handler.player : null;
@@ -429,17 +444,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    displaySubtitle,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: AppColors.textSecondary,
-                                      fontWeight: FontWeight.w500,
+                                  if (displaySubtitle.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      displaySubtitle,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: AppColors.textSecondary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -767,23 +784,30 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.queue_music_rounded,
-                                          color: AppColors.neonHighlight,
-                                          size: 20,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'Playlist Tracks (${playlistTracks.length})',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 15,
+                                    Expanded(
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.queue_music_rounded,
+                                            color: AppColors.neonHighlight,
+                                            size: 20,
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Text(
+                                              'Playlist Tracks (${playlistTracks.length})',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 14.5,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
@@ -919,7 +943,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                       ),
                                                       Builder(
                                                         builder: (context) {
-                                                          final trackSub = _formatTrackSubtitle(track);
+                                                          final trackSub = _formatTrackSubtitle(track, station.name);
                                                           if (trackSub.isEmpty) return const SizedBox.shrink();
                                                           return Padding(
                                                             padding: const EdgeInsets.only(top: 2),
@@ -1199,6 +1223,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           builder: (_, scrollController) {
             final tracks = playerService.playlistTracks;
             final currentIdx = playerService.currentTrackIndex;
+            final currentStation = playerService.state.currentStation;
             return Container(
               decoration: BoxDecoration(
                 color: AppColors.cardBackground,
@@ -1311,9 +1336,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: _formatTrackSubtitle(track).isNotEmpty
+                          subtitle: _formatTrackSubtitle(track, currentStation?.name).isNotEmpty
                               ? Text(
-                                  _formatTrackSubtitle(track),
+                                  _formatTrackSubtitle(track, currentStation?.name),
                                   style: TextStyle(
                                     color: AppColors.textSecondary,
                                     fontSize: 12,
