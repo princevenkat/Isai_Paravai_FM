@@ -77,9 +77,15 @@ final filteredStationsProvider = Provider<AsyncValue<List<RadioStation>>>((ref) 
   final query = ref.watch(searchQueryProvider).trim().toLowerCase();
 
   return stationsAsync.whenData((stations) {
+    final normSel = selectedCategory.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
     return stations.where((station) {
-      final matchesCategory =
-          selectedCategory == 'all' || station.category == selectedCategory;
+      final normCat = station.category.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+      final matchesCategory = normSel == 'all' ||
+          normCat == normSel ||
+          (normSel == 'tamil_fm' && normCat == 'chennai_fm') ||
+          (normSel == 'music_directors' &&
+              (normCat == 'ilaiyaraaja' || normCat == 'ar_rahman')) ||
+          (normSel == 'srilanka' && normCat == 'independent');
       final matchesQuery = query.isEmpty ||
           station.name.toLowerCase().contains(query) ||
           station.tamilName.toLowerCase().contains(query) ||
@@ -193,32 +199,38 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       }
     }
 
-    // Group stations dynamically by category ID
+    String normalizeCatId(String id) {
+      return id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+    }
+
+    // Group stations dynamically by normalized category ID
     final Map<String, List<RadioStation>> grouped = {};
     for (final s in stations) {
-      final catId = s.category.trim();
-      grouped.putIfAbsent(catId, () => []).add(s);
+      final normCat = normalizeCatId(s.category);
+      grouped.putIfAbsent(normCat, () => []).add(s);
     }
 
     final List<CategorySectionData> sections = [];
     final Set<String> processedCategories = {};
 
     for (final cat in categories) {
-      if (cat.id == 'all') continue;
-      processedCategories.add(cat.id);
+      final normCat = normalizeCatId(cat.id);
+      if (normCat == 'all') continue;
+      if (processedCategories.contains(normCat)) continue;
+      processedCategories.add(normCat);
 
       final matching = <RadioStation>[];
-      // 1. Direct match
-      if (grouped.containsKey(cat.id)) {
-        matching.addAll(grouped[cat.id]!);
+      // 1. Direct match (normalized)
+      if (grouped.containsKey(normCat)) {
+        matching.addAll(grouped[normCat]!);
       }
 
       // 2. Compatibility aliases for edited category IDs
-      if (cat.id == 'tamil_fm' && grouped.containsKey('chennai_fm')) {
+      if (normCat == 'tamil_fm' && grouped.containsKey('chennai_fm')) {
         for (final s in grouped['chennai_fm']!) {
           if (!matching.contains(s)) matching.add(s);
         }
-      } else if (cat.id == 'music_directors') {
+      } else if (normCat == 'music_directors') {
         if (grouped.containsKey('ilaiyaraaja')) {
           for (final s in grouped['ilaiyaraaja']!) {
             if (!matching.contains(s)) matching.add(s);
@@ -229,11 +241,11 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
             if (!matching.contains(s)) matching.add(s);
           }
         }
-      } else if (cat.id == 'srilanka' && grouped.containsKey('independent')) {
+      } else if (normCat == 'srilanka' && grouped.containsKey('independent')) {
         for (final s in grouped['independent']!) {
           if (!matching.contains(s)) matching.add(s);
         }
-      } else if (cat.id == 'my_playlists') {
+      } else if (normCat == 'my_playlists') {
         for (final s in stations) {
           if ((s.streamUrl.contains('.m3u') || s.streamUrl.contains('/api/m3u/')) && !matching.contains(s)) {
             matching.add(s);
@@ -250,11 +262,15 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
     }
 
     // Include any categories that are in stations but not in category list
-    grouped.forEach((catId, catStations) {
-      if (!processedCategories.contains(catId) && catId != 'all' && catStations.isNotEmpty) {
+    grouped.forEach((normCatId, catStations) {
+      if (!processedCategories.contains(normCatId) && normCatId != 'all' && catStations.isNotEmpty) {
+        if (normCatId == 'chennai_fm' || normCatId == 'ilaiyaraaja' || normCatId == 'ar_rahman' || normCatId == 'independent') {
+          return;
+        }
+        processedCategories.add(normCatId);
         final fallbackCat = StationCategory(
-          id: catId,
-          nameEn: catId.replaceAll('_', ' ').split(' ').map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '').join(' '),
+          id: normCatId,
+          nameEn: normCatId.replaceAll('_', ' ').split(' ').map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '').join(' '),
           nameTa: '',
           iconName: 'radio',
         );
@@ -265,9 +281,20 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       }
     });
 
+    // Final dedup safeguard by normalized category ID
+    final Set<String> seenIds = {};
+    final List<CategorySectionData> uniqueSections = [];
+    for (final sec in sections) {
+      final normId = normalizeCatId(sec.category.id);
+      if (!seenIds.contains(normId)) {
+        seenIds.add(normId);
+        uniqueSections.add(sec);
+      }
+    }
+
     return HomeSectionsData(
       quickPicks: quickPicks,
-      categorySections: sections,
+      categorySections: uniqueSections,
     );
   });
 });

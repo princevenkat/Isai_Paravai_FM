@@ -434,7 +434,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     BuildContext context,
     List<StationCategory> categories,
   ) {
-    // Dynamic quick filter pills directly from database categories
+    // Dynamic quick filter pills directly from database categories (deduplicated)
+    final Set<String> seenPillIds = {'all'};
     final List<StationCategory> pills = [
       const StationCategory(
         id: 'all',
@@ -442,8 +443,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         nameTa: 'அனைத்தும்',
         iconName: 'radio',
       ),
-      ...categories.where((c) => c.id != 'all'),
     ];
+    for (final c in categories) {
+      final norm =
+          c.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+      if (norm != 'all' && !seenPillIds.contains(norm)) {
+        seenPillIds.add(norm);
+        pills.add(c);
+      }
+    }
 
     return SizedBox(
       height: 40,
