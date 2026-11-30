@@ -355,6 +355,14 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
+  Future<void> skipToQueueItem(int index) async {
+    if (_player.sequence != null && index >= 0 && index < _player.sequence!.length) {
+      await _player.seek(Duration.zero, index: index);
+      await _player.play();
+    }
+  }
+
+  @override
   Future<void> playMediaItem(MediaItem mediaItem) async {
     this.mediaItem.add(mediaItem);
     try {
@@ -366,6 +374,14 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
             useLazyPreparation: true,
             children: sources,
           );
+          final trackItems = sources
+              .whereType<UriAudioSource>()
+              .map((s) => s.tag as MediaItem)
+              .toList();
+          queue.add(trackItems);
+          if (trackItems.isNotEmpty) {
+            this.mediaItem.add(trackItems.first);
+          }
           await _player.setAudioSource(playlist);
           await _player.play();
           _reapplyEqualizer();
@@ -374,6 +390,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       }
 
       // Default single station or HLS live stream
+      queue.add([mediaItem]);
       await _player.setAudioSource(
         AudioSource.uri(
           Uri.parse(mediaItem.id),

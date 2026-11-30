@@ -72,6 +72,11 @@ class RadioPlayerService extends ChangeNotifier {
   Timer? _sleepTimerCountdown;
   Timer? _sleepTimerStopper;
 
+  // Playlist & track properties
+  MediaItem? _currentMediaItem;
+  List<MediaItem> _playlistTracks = [];
+  int _currentTrackIndex = 0;
+
   RadioPlayerService({
     required BaseAudioHandler audioHandler,
     FavoritesService? favoritesService,
@@ -82,6 +87,10 @@ class RadioPlayerService extends ChangeNotifier {
 
   RadioPlayerState get state => _state;
   BaseAudioHandler get audioHandler => _audioHandler;
+  MediaItem? get currentMediaItem => _currentMediaItem;
+  List<MediaItem> get playlistTracks => _playlistTracks;
+  int get currentTrackIndex => _currentTrackIndex;
+  bool get hasPlaylist => _playlistTracks.length > 1;
 
   void setStationList(List<RadioStation> stations) {
     _stations = stations;
@@ -95,8 +104,21 @@ class RadioPlayerService extends ChangeNotifier {
       handler.onPreviousStation = () async => await previousStation();
     }
 
+    // Listen to current MediaItem updates (dynamic song title/artist from playlist)
+    _audioHandler.mediaItem.listen((item) {
+      _currentMediaItem = item;
+      notifyListeners();
+    });
+
+    // Listen to queue for full playlist tracklist
+    _audioHandler.queue.listen((trackList) {
+      _playlistTracks = trackList;
+      notifyListeners();
+    });
+
     // Listen to audio_service PlaybackState
     _audioHandler.playbackState.listen((playbackState) {
+      _currentTrackIndex = playbackState.queueIndex ?? 0;
       if (_state.currentStation == null) return;
 
       PlayerStatus newStatus = _state.status;
@@ -233,6 +255,18 @@ class RadioPlayerService extends ChangeNotifier {
       await Future.delayed(const Duration(milliseconds: 500));
       await playStation(_state.currentStation!);
     }
+  }
+
+  Future<void> skipToTrack(int index) async {
+    await _audioHandler.skipToQueueItem(index);
+  }
+
+  Future<void> skipNext() async {
+    await _audioHandler.skipToNext();
+  }
+
+  Future<void> skipPrevious() async {
+    await _audioHandler.skipToPrevious();
   }
 
   Future<void> nextStation() async {
