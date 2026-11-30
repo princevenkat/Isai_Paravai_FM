@@ -65,6 +65,430 @@ db.initDatabase().catch(err => {
   console.error('Initial DB init error:', err.message);
 });
 
+// Interactive HTML5 Web Player for Collections and M3U playlists
+function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
+  const cleanBase = (baseUrl || '').replace(/\/+$/, '');
+  const tracks = (col.items || []).map((t, idx) => {
+    let playUrl = t.streamUrl || '';
+    if (playUrl.startsWith('/')) playUrl = `${cleanBase}${playUrl}`;
+    return {
+      index: idx + 1,
+      title: t.title || `Track ${idx + 1}`,
+      artist: t.artist || '',
+      url: playUrl,
+      coverUrl: t.coverUrl || col.coverUrl || '',
+      duration: t.durationSeconds || 0
+    };
+  });
+
+  const tracksJson = JSON.stringify(tracks).replace(/</g, '\\u003c');
+  const colName = col.name || 'Isai Paravai Playlist';
+  const totalDuration = tracks.reduce((acc, t) => acc + (t.duration || 0), 0);
+  const durationText = totalDuration > 0 ? `${Math.floor(totalDuration / 60)} min` : `${tracks.length} Songs`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${colName} - Isai Paravai FM Web Player</title>
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0D001A;
+      --card: rgba(26, 0, 48, 0.75);
+      --border: rgba(230, 0, 126, 0.25);
+      --pink: #E6007E;
+      --gold: #FFD21F;
+      --blue: #60A5FA;
+      --text: #F3F0FA;
+      --text-muted: #A396BE;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% -20%, #3D005E 0%, #0D001A 70%);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 120px;
+    }
+    .player-container {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .header-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5), 0 0 30px rgba(230,0,126,0.15);
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .album-art {
+      width: 110px;
+      height: 110px;
+      border-radius: 16px;
+      object-fit: cover;
+      background: linear-gradient(135deg, #E6007E, #FFD21F);
+      box-shadow: 0 8px 24px rgba(230,0,126,0.4);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+    }
+    .header-info { flex: 1; min-width: 200px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      background: rgba(230,0,126,0.2);
+      border: 1px solid rgba(230,0,126,0.4);
+      color: #FF70B8;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 20px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    h1 { font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+    p.desc { font-size: 13px; color: var(--text-muted); line-height: 1.4; margin-bottom: 14px; }
+    .actions-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      padding: 9px 18px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--pink), #8E00FF);
+      color: #fff;
+      box-shadow: 0 4px 15px rgba(230,0,126,0.4);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(230,0,126,0.6); }
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.15); }
+    .track-list {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      backdrop-filter: blur(16px);
+      overflow: hidden;
+    }
+    .track-row {
+      display: flex;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      cursor: pointer;
+      transition: background 0.15s;
+      gap: 16px;
+    }
+    .track-row:hover { background: rgba(230,0,126,0.12); }
+    .track-row.active {
+      background: rgba(230,0,126,0.22);
+      border-left: 4px solid var(--pink);
+    }
+    .track-num {
+      width: 24px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .track-row.active .track-num { color: var(--gold); }
+    .track-meta { flex: 1; overflow: hidden; }
+    .track-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .track-row.active .track-title { color: var(--gold); }
+    .track-artist {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .track-play-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .track-row:hover .track-play-btn, .track-row.active .track-play-btn {
+      background: var(--pink);
+      border-color: var(--pink);
+      box-shadow: 0 0 12px rgba(230,0,126,0.6);
+    }
+    .player-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(13, 0, 26, 0.95);
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      z-index: 1000;
+      box-shadow: 0 -5px 25px rgba(0,0,0,0.6);
+    }
+    .now-playing { display: flex; align-items: center; gap: 14px; min-width: 180px; max-width: 260px; }
+    .now-playing-title { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .now-playing-artist { font-size: 11px; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .player-controls { flex: 1; max-width: 480px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .control-buttons { display: flex; align-items: center; gap: 14px; }
+    .ctrl-btn {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s;
+    }
+    .ctrl-btn:hover { transform: scale(1.15); color: var(--gold); }
+    .ctrl-play {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--pink), #9900ff);
+      box-shadow: 0 0 15px rgba(230,0,126,0.6);
+    }
+    .progress-wrap { width: 100%; display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-muted); }
+    .progress-bar {
+      flex: 1;
+      height: 5px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.15);
+      cursor: pointer;
+      position: relative;
+    }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--pink), var(--gold)); border-radius: 5px; width: 0%; }
+    .toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10B981;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 30px;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      display: none;
+      z-index: 9999;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast">Link Copied!</div>
+
+  <div class="player-container">
+    <div class="header-card">
+      ${col.coverUrl ? `<img src="${col.coverUrl}" class="album-art" alt="Cover">` : `<div class="album-art">🎵</div>`}
+      <div class="header-info">
+        <span class="badge">🔥 ${col.genre || 'Collection'} • ${tracks.length} Tracks</span>
+        <h1>${colName}</h1>
+        <p class="desc">${col.description || 'Continuous playlist powered by Isai Paravai FM.'}</p>
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="playTrack(0)">▶ Play All</button>
+          <button class="btn btn-secondary" onclick="copyM3uUrl()">📋 Copy M3U URL</button>
+          <a href="${rawM3uUrl}" download="${col.slug || 'playlist'}.m3u" class="btn btn-secondary" style="text-decoration:none;">⬇️ Download M3U</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="track-list" id="tracklist-container">
+      ${tracks.map((t, i) => `
+        <div class="track-row" id="track-row-${i}" onclick="playTrack(${i})">
+          <div class="track-num">${i + 1}</div>
+          <div class="track-meta">
+            <div class="track-title">${t.title}</div>
+            <div class="track-artist">${t.artist || 'Isai Paravai'}</div>
+          </div>
+          <div class="track-play-btn" id="btn-play-${i}">▶</div>
+        </div>
+      `).join('')}
+    </div>
+  </div>
+
+  <div class="player-bar">
+    <div class="now-playing">
+      <div style="font-size: 26px;">🎵</div>
+      <div style="overflow: hidden;">
+        <div class="now-playing-title" id="bar-title">Select a song</div>
+        <div class="now-playing-artist" id="bar-artist">${colName}</div>
+      </div>
+    </div>
+
+    <div class="player-controls">
+      <div class="control-buttons">
+        <button class="ctrl-btn" onclick="prevTrack()" title="Previous Track">⏮</button>
+        <button class="ctrl-btn ctrl-play" id="btn-play-pause" onclick="togglePlayPause()" title="Play / Pause">▶</button>
+        <button class="ctrl-btn" onclick="nextTrack()" title="Next Track">⏭</button>
+      </div>
+      <div class="progress-wrap">
+        <span id="curr-time">0:00</span>
+        <div class="progress-bar" id="progress-bar" onclick="seek(event)">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <span id="total-time">0:00</span>
+      </div>
+    </div>
+
+    <div style="min-width: 120px; text-align: right;">
+      <a href="/" style="color: var(--blue); font-size: 12px; text-decoration: none; font-weight: 600;">📡 Admin Panel</a>
+    </div>
+  </div>
+
+  <audio id="audio" preload="auto"></audio>
+
+  <script>
+    const tracks = ${tracksJson};
+    let currentIndex = 0;
+    const audio = document.getElementById('audio');
+    const playPauseBtn = document.getElementById('btn-play-pause');
+    const barTitle = document.getElementById('bar-title');
+    const barArtist = document.getElementById('bar-artist');
+    const progressFill = document.getElementById('progress-fill');
+    const currTimeSpan = document.getElementById('curr-time');
+    const totalTimeSpan = document.getElementById('total-time');
+
+    function playTrack(idx) {
+      if (idx < 0 || idx >= tracks.length) return;
+      currentIndex = idx;
+      const t = tracks[idx];
+      audio.src = t.url;
+      audio.play().catch(e => console.log('Autoplay blocked:', e));
+      updateActiveRow();
+      barTitle.innerText = t.title;
+      barArtist.innerText = t.artist || '${colName}';
+      playPauseBtn.innerText = '⏸';
+    }
+
+    function togglePlayPause() {
+      if (!audio.src) {
+        playTrack(0);
+        return;
+      }
+      if (audio.paused) {
+        audio.play();
+        playPauseBtn.innerText = '⏸';
+      } else {
+        audio.pause();
+        playPauseBtn.innerText = '▶';
+      }
+    }
+
+    function nextTrack() {
+      if (currentIndex < tracks.length - 1) {
+        playTrack(currentIndex + 1);
+      } else {
+        playTrack(0);
+      }
+    }
+
+    function prevTrack() {
+      if (currentIndex > 0) {
+        playTrack(currentIndex - 1);
+      } else {
+        playTrack(tracks.length - 1);
+      }
+    }
+
+    function updateActiveRow() {
+      document.querySelectorAll('.track-row').forEach((row, i) => {
+        const btn = document.getElementById('btn-play-' + i);
+        if (i === currentIndex) {
+          row.classList.add('active');
+          if (btn) btn.innerText = '⏸';
+        } else {
+          row.classList.remove('active');
+          if (btn) btn.innerText = '▶';
+        }
+      });
+    }
+
+    audio.addEventListener('ended', () => {
+      nextTrack();
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      const pct = (audio.currentTime / audio.duration) * 100;
+      progressFill.style.width = pct + '%';
+      currTimeSpan.innerText = formatTime(audio.currentTime);
+      totalTimeSpan.innerText = formatTime(audio.duration);
+    });
+
+    function seek(e) {
+      const bar = document.getElementById('progress-bar');
+      const rect = bar.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const ratio = clickX / rect.width;
+      if (audio.duration) {
+        audio.currentTime = ratio * audio.duration;
+      }
+    }
+
+    function formatTime(sec) {
+      if (isNaN(sec)) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    function copyM3uUrl() {
+      const url = '${rawM3uUrl}';
+      navigator.clipboard.writeText(url).then(() => {
+        const toast = document.getElementById('toast');
+        toast.style.display = 'block';
+        setTimeout(() => toast.style.display = 'none', 2500);
+      });
+    }
+  </script>
+</body>
+</html>`;
+}
+
 // Main HTTP Server
 const server = http.createServer(async (req, res) => {
   // Set CORS headers for Flutter Mobile & Web Admin
@@ -732,6 +1156,23 @@ const server = http.createServer(async (req, res) => {
     const shortM3uMatch = pathname.match(/^\/api\/m3u\/([a-zA-Z0-9_\-]+)\.m3u$/);
     if (shortM3uMatch && req.method === 'GET') {
       const slug = shortM3uMatch[1];
+      const accept = (req.headers['accept'] || '').toLowerCase();
+      const isBrowser = accept.includes('text/html') && query.format !== 'raw';
+
+      if (isBrowser) {
+        const col = await db.getCollectionByIdOrSlug(slug, true);
+        if (col) {
+          const rawUrl = `${getBaseUrl()}/api/m3u/${slug}.m3u?format=raw`;
+          const html = renderM3uWebPlayer(col, getBaseUrl(), rawUrl);
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, must-revalidate',
+            'Access-Control-Allow-Origin': '*'
+          });
+          return res.end(html);
+        }
+      }
+
       const m3uContent = await db.generateCollectionM3U(slug, getBaseUrl());
       if (!m3uContent) return sendJson(404, { error: 'Collection not found' });
       res.writeHead(200, {
@@ -747,6 +1188,23 @@ const server = http.createServer(async (req, res) => {
     const colM3uMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/playlist\.m3u$/);
     if (colM3uMatch && req.method === 'GET') {
       const idOrSlug = colM3uMatch[1];
+      const accept = (req.headers['accept'] || '').toLowerCase();
+      const isBrowser = accept.includes('text/html') && query.format !== 'raw';
+
+      if (isBrowser) {
+        const col = await db.getCollectionByIdOrSlug(idOrSlug, true);
+        if (col) {
+          const rawUrl = `${getBaseUrl()}/api/collections/${idOrSlug}/playlist.m3u?format=raw`;
+          const html = renderM3uWebPlayer(col, getBaseUrl(), rawUrl);
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, must-revalidate',
+            'Access-Control-Allow-Origin': '*'
+          });
+          return res.end(html);
+        }
+      }
+
       const m3uContent = await db.generateCollectionM3U(idOrSlug, getBaseUrl());
       if (!m3uContent) return sendJson(404, { error: 'Collection not found' });
       res.writeHead(200, {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 
 class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
@@ -141,6 +142,16 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
         errorMessage: e.toString(),
       ));
     });
+
+    // 4. Update mediaItem on track changes in playlists
+    _player.currentIndexStream.listen((index) {
+      if (index != null && _player.sequence != null && index < _player.sequence!.length) {
+        final currentSource = _player.sequence![index];
+        if (currentSource.tag is MediaItem) {
+          mediaItem.add(currentSource.tag as MediaItem);
+        }
+      }
+    });
   }
 
   /// Applies equalizer and loudness enhancement directly to Android audio hardware
@@ -242,6 +253,10 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> skipToNext() async {
+    if (_player.hasNext) {
+      await _player.seekToNext();
+      return;
+    }
     if (onNextStation != null) {
       await onNextStation!();
     }
@@ -249,16 +264,116 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> skipToPrevious() async {
+    if (_player.hasPrevious) {
+      await _player.seekToPrevious();
+      return;
+    }
     if (onPreviousStation != null) {
       await onPreviousStation!();
     }
+  }
+
+  bool _isM3uPlaylist(String url) {
+    final lower = url.toLowerCase();
+    // Do not treat HLS live streams (.m3u8) as static track playlists
+    if (lower.contains('.m3u8')) return false;
+    return lower.contains('.m3u') || lower.contains('/api/m3u/') || lower.contains('/playlist.m3u');
+  }
+
+  Future<List<AudioSource>> _resolveM3uTracks(String m3uUrl, MediaItem parentMedia) async {
+    try {
+      final response = await http.get(
+        Uri.parse(m3uUrl),
+        headers: {
+          'Accept': 'audio/x-mpegurl, text/plain, */*',
+          'User-Agent': 'IsaiParavaiRadio/1.0.0 (Android; ExoPlayer)'
+        },
+      ).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode != 200) return [];
+      final lines = response.body.split(RegExp(r'\r?\n'));
+      final List<AudioSource> sources = [];
+      String currentTitle = '';
+      String currentArtist = '';
+      String currentCover = '';
+
+      for (var line in lines) {
+        line = line.trim();
+        if (line.isEmpty) continue;
+        if (line.startsWith('#EXTINF:')) {
+          final commaIdx = line.indexOf(',');
+          if (commaIdx != -1) {
+            final raw = line.substring(commaIdx + 1).trim();
+            if (raw.contains(' - ')) {
+              final parts = raw.split(' - ');
+              currentArtist = parts[0].trim();
+              currentTitle = parts.sublist(1).join(' - ').trim();
+            } else {
+              currentTitle = raw;
+              currentArtist = parentMedia.artist ?? '';
+            }
+          }
+          final logoMatch = RegExp(r'tvg-logo="([^"]+)"').firstMatch(line);
+          if (logoMatch != null) currentCover = logoMatch.group(1) ?? '';
+        } else if (!line.startsWith('#') && (line.startsWith('http://') || line.startsWith('https://') || line.startsWith('/'))) {
+          var trackUrl = line;
+          if (trackUrl.startsWith('/')) {
+            final baseUri = Uri.parse(m3uUrl);
+            trackUrl = '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}$trackUrl';
+          }
+
+          final trackTag = MediaItem(
+            id: trackUrl,
+            album: (parentMedia.album != null && parentMedia.album!.isNotEmpty) ? parentMedia.album : parentMedia.title,
+            title: currentTitle.isNotEmpty ? currentTitle : 'Track ${sources.length + 1}',
+            artist: currentArtist.isNotEmpty ? currentArtist : parentMedia.artist,
+            artUri: currentCover.isNotEmpty ? Uri.tryParse(currentCover) : parentMedia.artUri,
+            extras: parentMedia.extras,
+          );
+
+          sources.add(AudioSource.uri(Uri.parse(trackUrl), tag: trackTag));
+          currentTitle = '';
+          currentArtist = '';
+          currentCover = '';
+        }
+      }
+      return sources;
+    } catch (e) {
+      debugPrint('Error resolving M3U playlist: $e');
+      return [];
+    }
+  }
+
+  void _reapplyEqualizer() {
+    Future.delayed(const Duration(milliseconds: 300), () {
+      applyEqualizer(
+        enabled: _eqEnabled,
+        gains: _eqGains,
+        bassBoost: _eqBassBoost,
+      );
+    });
   }
 
   @override
   Future<void> playMediaItem(MediaItem mediaItem) async {
     this.mediaItem.add(mediaItem);
     try {
-      // Set audio source with proper stream configuration
+      final streamUrl = mediaItem.id;
+      if (_isM3uPlaylist(streamUrl)) {
+        final sources = await _resolveM3uTracks(streamUrl, mediaItem);
+        if (sources.isNotEmpty) {
+          final playlist = ConcatenatingAudioSource(
+            useLazyPreparation: true,
+            children: sources,
+          );
+          await _player.setAudioSource(playlist);
+          await _player.play();
+          _reapplyEqualizer();
+          return;
+        }
+      }
+
+      // Default single station or HLS live stream
       await _player.setAudioSource(
         AudioSource.uri(
           Uri.parse(mediaItem.id),
@@ -266,15 +381,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
         ),
       );
       await _player.play();
-
-      // Ensure active equalizer profile is re-applied to the newly active AudioTrack
-      Future.delayed(const Duration(milliseconds: 300), () {
-        applyEqualizer(
-          enabled: _eqEnabled,
-          gains: _eqGains,
-          bassBoost: _eqBassBoost,
-        );
-      });
+      _reapplyEqualizer();
     } catch (e) {
       playbackState.add(playbackState.value.copyWith(
         processingState: AudioProcessingState.error,
