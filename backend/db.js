@@ -248,6 +248,22 @@ async function createTables() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `;
 
+  const gdriveAuthTable = `
+    CREATE TABLE IF NOT EXISTS gdrive_auth (
+      id VARCHAR(32) PRIMARY KEY DEFAULT 'default',
+      client_id TEXT,
+      client_secret TEXT,
+      api_key TEXT,
+      access_token TEXT,
+      refresh_token TEXT,
+      token_expiry BIGINT DEFAULT 0,
+      account_email VARCHAR(255) DEFAULT '',
+      is_connected BOOLEAN DEFAULT FALSE,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
   await pool.query(brandingTable);
   await pool.query(themeTable);
   await pool.query(stationsTable);
@@ -256,6 +272,7 @@ async function createTables() {
   await pool.query(adminUsersTable);
   await pool.query(collectionsTable);
   await pool.query(collectionItemsTable);
+  await pool.query(gdriveAuthTable);
 }
 
 async function seedDefaultData() {
@@ -409,6 +426,12 @@ async function seedDefaultData() {
         console.error('Seeding collections error:', e.message);
       }
     }
+  }
+
+  // 7. Seed GDrive Auth row if empty
+  const [gdRows] = await pool.query('SELECT COUNT(*) as cnt FROM gdrive_auth');
+  if (gdRows[0].cnt === 0) {
+    await pool.query('INSERT INTO gdrive_auth (id, is_connected) VALUES (?, ?)', ['default', 0]);
   }
 }
 
@@ -1405,6 +1428,132 @@ function getStatus() {
   };
 }
 
+// ==========================================
+// GOOGLE DRIVE AUTH & TOKEN PERSISTENCE
+// ==========================================
+async function getGDriveConfig() {
+  if (pool) {
+    try {
+      const [rows] = await pool.query('SELECT * FROM gdrive_auth WHERE id = ?', ['default']);
+      if (rows && rows.length > 0) {
+        const r = rows[0];
+        return {
+          clientId: r.client_id || process.env.GOOGLE_CLIENT_ID || '',
+          hasClientSecret: Boolean(r.client_secret || process.env.GOOGLE_CLIENT_SECRET),
+          apiKey: r.api_key || process.env.GOOGLE_API_KEY || '',
+          accountEmail: r.account_email || '',
+          isConnected: Boolean(r.is_connected),
+          tokenExpiry: Number(r.token_expiry) || 0,
+          updatedAt: r.updated_at
+        };
+      }
+    } catch (e) {
+      console.error('MySQL getGDriveConfig error:', e.message);
+    }
+  }
+  return {
+    clientId: process.env.GOOGLE_CLIENT_ID || '',
+    hasClientSecret: Boolean(process.env.GOOGLE_CLIENT_SECRET),
+    apiKey: process.env.GOOGLE_API_KEY || '',
+    accountEmail: '',
+    isConnected: false,
+    tokenExpiry: 0
+  };
+}
+
+async function getGDriveRawTokens() {
+  if (pool) {
+    try {
+      const [rows] = await pool.query('SELECT * FROM gdrive_auth WHERE id = ?', ['default']);
+      if (rows && rows.length > 0) {
+        const r = rows[0];
+        return {
+          clientId: r.client_id || process.env.GOOGLE_CLIENT_ID || '',
+          clientSecret: r.client_secret || process.env.GOOGLE_CLIENT_SECRET || '',
+          apiKey: r.api_key || process.env.GOOGLE_API_KEY || '',
+          accessToken: r.access_token || '',
+          refreshToken: r.refresh_token || '',
+          tokenExpiry: Number(r.token_expiry) || 0,
+          accountEmail: r.account_email || '',
+          isConnected: Boolean(r.is_connected)
+        };
+      }
+    } catch (e) {
+      console.error('MySQL getGDriveRawTokens error:', e.message);
+    }
+  }
+  return {
+    clientId: process.env.GOOGLE_CLIENT_ID || '',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+    apiKey: process.env.GOOGLE_API_KEY || '',
+    accessToken: '',
+    refreshToken: '',
+    tokenExpiry: 0,
+    accountEmail: '',
+    isConnected: false
+  };
+}
+
+async function saveGDriveConfig(data) {
+  if (!pool) return false;
+  const updates = [];
+  const params = [];
+  if (data.clientId !== undefined) { updates.push('client_id = ?'); params.push(data.clientId.trim()); }
+  if (data.clientSecret !== undefined && data.clientSecret.trim() !== '') {
+    updates.push('client_secret = ?'); params.push(data.clientSecret.trim());
+  }
+  if (data.apiKey !== undefined) { updates.push('api_key = ?'); params.push(data.apiKey.trim()); }
+
+  if (updates.length > 0) {
+    params.push('default');
+    await pool.query(`UPDATE gdrive_auth SET ${updates.join(', ')} WHERE id = ?`, params);
+  }
+  return getGDriveConfig();
+}
+
+async function saveGDriveTokens(tokens) {
+  if (!pool) return false;
+  const updates = [
+    'access_token = ?',
+    'refresh_token = COALESCE(?, refresh_token)',
+    'token_expiry = ?',
+    'account_email = ?',
+    'is_connected = 1'
+  ];
+  const params = [
+    tokens.accessToken,
+    tokens.refreshToken || null,
+    tokens.tokenExpiry || 0,
+    tokens.accountEmail || '',
+    'default'
+  ];
+  await pool.query(`UPDATE gdrive_auth SET ${updates.join(', ')} WHERE id = ?`, params);
+  return getGDriveConfig();
+}
+
+async function updateGDriveAccessToken(accessToken, tokenExpiry) {
+  if (!pool) return false;
+  await pool.query(
+    'UPDATE gdrive_auth SET access_token = ?, token_expiry = ? WHERE id = ?',
+    [accessToken, tokenExpiry, 'default']
+  );
+  return true;
+}
+
+async function disconnectGDrive() {
+  if (!pool) return false;
+  await pool.query(`
+    UPDATE gdrive_auth SET
+      access_token = '',
+      refresh_token = '',
+      token_expiry = 0,
+      account_email = '',
+      is_connected = 0
+    WHERE id = ?
+  `, ['default']);
+  return true;
+}
+
 module.exports = {
   dbConfig,
   initDatabase,
@@ -1443,5 +1592,12 @@ module.exports = {
   updateCollectionItem,
   deleteCollectionItem,
   reorderCollectionItems,
-  generateCollectionM3U
+  generateCollectionM3U,
+  // Google Drive Auth
+  getGDriveConfig,
+  getGDriveRawTokens,
+  saveGDriveConfig,
+  saveGDriveTokens,
+  updateGDriveAccessToken,
+  disconnectGDrive
 };

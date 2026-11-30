@@ -571,14 +571,158 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ==========================================
-    // 9. GOOGLE DRIVE AUDIO STREAM PROXY
+    // 9. GOOGLE DRIVE AUTHENTICATION & STREAM PROXY
     // ==========================================
+    if (pathname === '/api/drive/auth/status' && req.method === 'GET') {
+      const config = await db.getGDriveConfig();
+      const redirectUri = `${getBaseUrl()}/api/drive/auth/callback`;
+      return sendJson(200, {
+        ...config,
+        redirectUri
+      });
+    }
+
+    if (pathname === '/api/drive/auth/config' && req.method === 'POST') {
+      if (!requireAuth()) return;
+      const body = await readBody();
+      const updated = await db.saveGDriveConfig(body);
+      return sendJson(200, { success: true, config: updated });
+    }
+
+    if (pathname === '/api/drive/auth/url' && req.method === 'GET') {
+      const raw = await db.getGDriveRawTokens();
+      if (!raw.clientId) {
+        return sendJson(400, { error: 'Google Client ID is not configured. Please save Client ID in settings first.' });
+      }
+      const redirectUri = `${getBaseUrl()}/api/drive/auth/callback`;
+      const authUrl = driveStreamer.generateOAuthUrl(redirectUri, raw.clientId);
+      return sendJson(200, { url: authUrl, redirectUri });
+    }
+
+    if (pathname === '/api/drive/auth/callback' && req.method === 'GET') {
+      const code = query.code;
+      if (!code) {
+        res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end('<h3>Error: Missing authorization code from Google</h3>');
+      }
+
+      try {
+        const raw = await db.getGDriveRawTokens();
+        if (!raw.clientId || !raw.clientSecret) {
+          throw new Error('Google Client ID and Client Secret must be configured in database or .env');
+        }
+
+        const redirectUri = `${getBaseUrl()}/api/drive/auth/callback`;
+        const tokenData = await driveStreamer.exchangeCodeForTokens(code, redirectUri, raw.clientId, raw.clientSecret);
+        const accountEmail = await driveStreamer.getAccountEmail(tokenData.access_token);
+        const tokenExpiry = Date.now() + ((tokenData.expires_in || 3600) * 1000);
+
+        await db.saveGDriveTokens({
+          accessToken: tokenData.access_token,
+          refreshToken: tokenData.refresh_token,
+          tokenExpiry,
+          accountEmail
+        });
+
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(`
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Google Drive Connected</title>
+            <style>
+              body {
+                background: #18002F;
+                color: #FFFFFF;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 100vh;
+                margin: 0;
+                text-align: center;
+              }
+              .box {
+                background: #22053D;
+                border: 1px solid #4B087A;
+                border-radius: 20px;
+                padding: 40px 32px;
+                max-width: 440px;
+                box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+              }
+              h2 { color: #22C55E; margin: 10px 0; font-size: 24px; }
+              p { color: #D8CBEB; font-size: 14px; margin: 8px 0; }
+              .btn {
+                background: linear-gradient(135deg, #E6007E, #FF5A24);
+                color: #fff;
+                padding: 10px 24px;
+                border-radius: 10px;
+                text-decoration: none;
+                display: inline-block;
+                margin-top: 16px;
+                font-weight: 700;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="box">
+              <div style="font-size: 44px; margin-bottom: 8px;">🎉</div>
+              <h2>Google Drive Connected!</h2>
+              <p>Successfully authenticated account: <strong style="color: #FFD21F;">${accountEmail || 'Google Drive'}</strong></p>
+              <p style="color: #9580B2; font-size: 12px; margin-top: 16px;">This window will close automatically...</p>
+              <a href="/#collections" class="btn" onclick="window.close()">Return to Admin Dashboard</a>
+            </div>
+            <script>
+              if (window.opener) {
+                try {
+                  window.opener.postMessage({ type: 'gdrive_connected', email: '${accountEmail}' }, '*');
+                } catch(_) {}
+                setTimeout(() => window.close(), 2500);
+              } else {
+                setTimeout(() => { location.href = '/#collections'; }, 2500);
+              }
+            </script>
+          </body>
+          </html>
+        `);
+      } catch (err) {
+        console.error('Google Drive auth callback error:', err);
+        res.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(`
+          <div style="background:#18002F;color:#EF4444;font-family:sans-serif;padding:30px;text-align:center;">
+            <h2>Google Drive Connection Failed</h2>
+            <p>${err.message}</p>
+            <a href="/#collections" style="color:#FFF;">Back to Admin Panel</a>
+          </div>
+        `);
+      }
+    }
+
+    if (pathname === '/api/drive/auth/disconnect' && req.method === 'POST') {
+      if (!requireAuth()) return;
+      await db.disconnectGDrive();
+      return sendJson(200, { success: true, message: 'Google Drive disconnected' });
+    }
+
+    if (pathname === '/api/drive/auth/test' && req.method === 'GET') {
+      const accessToken = await driveStreamer.getValidAccessToken(db);
+      if (!accessToken) {
+        return sendJson(400, { error: 'Google Drive is not authenticated or token expired.' });
+      }
+      try {
+        const about = await driveStreamer.testDriveConnection(accessToken);
+        return sendJson(200, { success: true, user: about.user, storageQuota: about.storageQuota });
+      } catch (err) {
+        return sendJson(500, { error: err.message });
+      }
+    }
+
     if (pathname === '/api/drive/stream' && req.method === 'GET') {
       const fileId = query.id || driveStreamer.extractDriveFileId(query.url || '');
       if (!fileId) {
         return sendJson(400, { error: 'Google Drive file id or valid drive url is required (?id=... or ?url=...)' });
       }
-      return driveStreamer.streamDriveFile(fileId, req, res);
+      return driveStreamer.streamDriveFile(fileId, req, res, db);
     }
 
     // ==========================================

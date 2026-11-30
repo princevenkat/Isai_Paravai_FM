@@ -1126,6 +1126,29 @@
           </div>
         </div>
 
+        <!-- Google Drive Auth Connection Bar -->
+        <div id="gdrive-status-card" style="background: rgba(16, 0, 32, 0.65); border: 1px solid var(--card-border); border-radius: 14px; padding: 16px 20px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+          <div style="display: flex; align-items: center; gap: 14px;">
+            <div id="gdrive-status-icon" style="font-size: 28px; width: 44px; height: 44px; border-radius: 12px; background: rgba(66, 133, 244, 0.15); border: 1px solid rgba(66, 133, 244, 0.3); display: flex; align-items: center; justify-content: center;">
+              📁
+            </div>
+            <div>
+              <div style="font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 10px;">
+                <span>Google Drive Integration</span>
+                <span id="gdrive-conn-badge" class="badge" style="background: rgba(239, 68, 68, 0.18); color: var(--error-red);">NOT CONNECTED</span>
+              </div>
+              <div id="gdrive-status-desc" style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
+                Connect your Google Drive account to authenticate streaming directly with Google Drive API v3.
+              </div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button class="btn btn-secondary" style="padding: 8px 14px; font-size: 12px;" onclick="openGDriveConfigModal()">⚙️ API Credentials</button>
+            <button id="btn-gdrive-connect" class="btn btn-primary" style="padding: 8px 16px; font-size: 12px;" onclick="connectGoogleDrive()">🔗 Connect Google Drive</button>
+            <button id="btn-gdrive-disconnect" class="action-btn" style="color: var(--error-red); display: none; padding: 8px 12px;" onclick="disconnectGoogleDrive()">🔌 Disconnect</button>
+          </div>
+        </div>
+
         <div class="table-container">
           <table>
             <thead>
@@ -1469,6 +1492,47 @@
     </div>
   </div>
 
+  <!-- Google Drive API Configuration Modal -->
+  <div class="modal-backdrop" id="gdrive-config-modal">
+    <div class="modal-content" style="max-width: 600px;">
+      <div class="panel-header">
+        <h3 style="font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+          <span>⚙️ Google Drive API Credentials</span>
+        </h3>
+        <button class="action-btn" onclick="closeGDriveConfigModal()">✕</button>
+      </div>
+
+      <div style="background: rgba(230, 0, 126, 0.08); border: 1px solid rgba(230, 0, 126, 0.25); border-radius: 12px; padding: 14px 18px; font-size: 12px; line-height: 1.6; margin-bottom: 18px; color: #D8CBEB;">
+        <strong style="color: #FFD21F;">Google Cloud OAuth 2.0 Setup Guide:</strong><br>
+        1. Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" style="color: #60A5FA; text-decoration: underline;">Google Cloud Console &rarr; Credentials</a><br>
+        2. Create <strong>OAuth 2.0 Client ID</strong> (Application type: <em>Web application</em>)<br>
+        3. In <strong>Authorized redirect URIs</strong>, paste exact URI:<br>
+        <code id="display-redirect-uri" style="color: #4ADE80; font-size: 11px; background: rgba(0,0,0,0.5); padding: 3px 8px; border-radius: 4px; display: inline-block; margin-top: 4px;">http://localhost:3001/api/drive/auth/callback</code><br>
+        4. Copy your <strong>Client ID</strong> & <strong>Client Secret</strong> below:
+      </div>
+
+      <form id="gdrive-config-form" onsubmit="handleSaveGDriveConfig(event)">
+        <div class="form-group">
+          <label>Google OAuth Client ID *</label>
+          <input type="text" id="gd-client-id" class="form-control" placeholder="123456789-abcdef.apps.googleusercontent.com" required>
+        </div>
+        <div class="form-group">
+          <label>Google OAuth Client Secret *</label>
+          <input type="password" id="gd-client-secret" class="form-control" placeholder="Enter Client Secret">
+          <small style="color: var(--text-muted); font-size: 11px;">Leave empty to keep existing saved secret</small>
+        </div>
+        <div class="form-group">
+          <label>Google API Key (Optional)</label>
+          <input type="text" id="gd-api-key" class="form-control" placeholder="AIzaSy...">
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
+          <button type="button" class="btn btn-secondary" onclick="closeGDriveConfigModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Credentials</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     let allStations = [];
     let allCategories = [];
@@ -1644,7 +1708,7 @@
     }
 
     async function loadAll() {
-      await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories(), loadCollections()]);
+      await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories(), loadCollections(), loadGDriveStatus()]);
     }
 
     async function loadSummary() {
@@ -2381,6 +2445,144 @@
         alert('Delete error: ' + err.message);
       }
     }
+
+    // ==========================================
+    // GOOGLE DRIVE AUTHENTICATION (OAUTH 2.0 & API)
+    // ==========================================
+    let gDriveConfig = null;
+
+    async function loadGDriveStatus() {
+      try {
+        const res = await fetch('/api/drive/auth/status');
+        const data = await res.json();
+        gDriveConfig = data;
+
+        const badge = document.getElementById('gdrive-conn-badge');
+        const desc = document.getElementById('gdrive-status-desc');
+        const btnConnect = document.getElementById('btn-gdrive-connect');
+        const btnDisconnect = document.getElementById('btn-gdrive-disconnect');
+        const icon = document.getElementById('gdrive-status-icon');
+        const redirectEl = document.getElementById('display-redirect-uri');
+
+        if (redirectEl) {
+          redirectEl.innerText = data.redirectUri || `${window.location.origin}/api/drive/auth/callback`;
+        }
+
+        if (data.isConnected) {
+          badge.className = 'badge badge-live';
+          badge.style.background = 'rgba(34, 197, 94, 0.18)';
+          badge.style.color = 'var(--live-green)';
+          badge.innerText = 'CONNECTED';
+          icon.innerText = '🟢';
+          desc.innerHTML = `Connected account: <strong style="color: #FFD21F;">${escapeHtml(data.accountEmail || 'Google Drive')}</strong> • Direct Google Drive API v3 High-Speed Seeking Active`;
+          btnConnect.innerText = '🔄 Re-authenticate';
+          btnDisconnect.style.display = 'inline-block';
+        } else {
+          badge.className = 'badge';
+          badge.style.background = 'rgba(239, 68, 68, 0.18)';
+          badge.style.color = 'var(--error-red)';
+          badge.innerText = 'NOT CONNECTED';
+          icon.innerText = '📁';
+          desc.innerText = 'Connect your Google Drive account to authenticate streaming directly with Google Drive API v3.';
+          btnConnect.innerText = '🔗 Connect Google Drive';
+          btnDisconnect.style.display = 'none';
+        }
+      } catch (err) {
+        console.error('loadGDriveStatus error:', err);
+      }
+    }
+
+    function openGDriveConfigModal() {
+      if (gDriveConfig) {
+        document.getElementById('gd-client-id').value = gDriveConfig.clientId || '';
+        document.getElementById('gd-client-secret').value = '';
+        document.getElementById('gd-api-key').value = gDriveConfig.apiKey || '';
+      }
+      document.getElementById('gdrive-config-modal').classList.add('active');
+    }
+
+    function closeGDriveConfigModal() {
+      document.getElementById('gdrive-config-modal').classList.remove('active');
+    }
+
+    async function handleSaveGDriveConfig(e) {
+      e.preventDefault();
+      const payload = {
+        clientId: document.getElementById('gd-client-id').value.trim(),
+        clientSecret: document.getElementById('gd-client-secret').value.trim(),
+        apiKey: document.getElementById('gd-api-key').value.trim()
+      };
+
+      try {
+        const res = await authFetch('/api/drive/auth/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          closeGDriveConfigModal();
+          showToast('Google Drive Credentials Saved!');
+          await loadGDriveStatus();
+          if (!gDriveConfig?.isConnected) {
+            if (confirm('Credentials saved! Connect your Google account now?')) {
+              connectGoogleDrive();
+            }
+          }
+        } else {
+          const err = await res.json();
+          alert('Failed to save config: ' + (err.error || 'Server error'));
+        }
+      } catch (err) {
+        alert('Save error: ' + err.message);
+      }
+    }
+
+    async function connectGoogleDrive() {
+      if (!gDriveConfig || !gDriveConfig.clientId) {
+        openGDriveConfigModal();
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/drive/auth/url');
+        const data = await res.json();
+        if (data.url) {
+          const popup = window.open(data.url, 'gdrive_auth', 'width=620,height=720,menubar=no,toolbar=no');
+          showToast('Opening Google Authorization Window...');
+          
+          const timer = setInterval(async () => {
+            if (popup.closed) {
+              clearInterval(timer);
+              await loadGDriveStatus();
+            }
+          }, 1500);
+        } else {
+          alert('Failed to get authorization URL: ' + (data.error || 'Check credentials'));
+        }
+      } catch (err) {
+        alert('Connect error: ' + err.message);
+      }
+    }
+
+    async function disconnectGoogleDrive() {
+      if (!confirm('Disconnect Google Drive from this application?')) return;
+      try {
+        const res = await authFetch('/api/drive/auth/disconnect', { method: 'POST' });
+        if (res.ok) {
+          showToast('Google Drive Disconnected');
+          await loadGDriveStatus();
+        }
+      } catch (err) {
+        alert('Disconnect error: ' + err.message);
+      }
+    }
+
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'gdrive_connected') {
+        showToast(`🎉 Google Drive Connected as ${event.data.email || ''}!`);
+        loadGDriveStatus();
+      }
+    });
 
     // ==========================================
     // COLLECTIONS & M3U PLAYLISTS (MYSQL)
