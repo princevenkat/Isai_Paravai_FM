@@ -241,6 +241,7 @@ class StationCard extends ConsumerWidget {
   }
 
   Widget _buildArtwork({required double size, required bool isPlaying}) {
+    final cacheDim = (size * 2.2).toInt();
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Container(
@@ -249,6 +250,8 @@ class StationCard extends ConsumerWidget {
         color: AppColors.secondaryBackground,
         child: CachedNetworkImage(
           imageUrl: station.logoUrl,
+          memCacheWidth: cacheDim,
+          memCacheHeight: cacheDim,
           fit: BoxFit.cover,
           placeholder: (context, url) => Container(
             color: AppColors.secondaryBackground,

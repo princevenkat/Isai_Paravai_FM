@@ -153,3 +153,101 @@ final equalizerProvider =
   final audioHandler = ref.watch(audioHandlerProvider);
   return EqualizerNotifier(audioHandler: audioHandler);
 });
+
+// Pre-partitioned & memoized Home Screen sections for optimal 60/120fps performance
+class HomeSectionsData {
+  final List<RadioStation> quickPicks;
+  final List<RadioStation> popular;
+  final List<RadioStation> chennaiFm;
+  final List<RadioStation> tamilHits;
+  final List<RadioStation> composerSpecials;
+  final List<RadioStation> playlists;
+  final List<RadioStation> oldIsGold;
+  final List<RadioStation> worldwide;
+  final List<RadioStation> devotional;
+  final List<RadioStation> news;
+
+  const HomeSectionsData({
+    required this.quickPicks,
+    required this.popular,
+    required this.chennaiFm,
+    required this.tamilHits,
+    required this.composerSpecials,
+    required this.playlists,
+    required this.oldIsGold,
+    required this.worldwide,
+    required this.devotional,
+    required this.news,
+  });
+}
+
+final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
+  final stationsAsync = ref.watch(allStationsProvider);
+
+  return stationsAsync.whenData((stations) {
+    final List<RadioStation> quickPicks = stations.take(6).toList();
+    final List<RadioStation> popular = [];
+    final List<RadioStation> chennaiFm = [];
+    final List<RadioStation> tamilHits = [];
+    final List<RadioStation> composerSpecials = [];
+    final List<RadioStation> playlists = [];
+    final List<RadioStation> oldIsGold = [];
+    final List<RadioStation> worldwide = [];
+    final List<RadioStation> devotional = [];
+    final List<RadioStation> news = [];
+
+    for (final s in stations) {
+      if (s.isFeatured || s.category == 'tamil_hits') {
+        popular.add(s);
+      }
+      if (s.category == 'chennai_fm') {
+        chennaiFm.add(s);
+      }
+      if (s.category == 'tamil_hits' || s.category == 'melody') {
+        tamilHits.add(s);
+      }
+      if (s.category == 'ilaiyaraaja' ||
+          s.category == 'ar_rahman' ||
+          s.id.contains('harris')) {
+        composerSpecials.add(s);
+      }
+      if (s.category == 'my_playlists' ||
+          s.streamUrl.contains('.m3u') ||
+          s.streamUrl.contains('/api/m3u/')) {
+        playlists.add(s);
+      }
+      if (s.category == 'old_is_gold' || s.category == '90s_tamil') {
+        oldIsGold.add(s);
+      }
+      if (s.category == 'independent' ||
+          s.location.contains('Sri Lanka') ||
+          s.location.contains('United Kingdom') ||
+          s.location.contains('London') ||
+          s.location.contains('UAE') ||
+          s.location.contains('Dubai') ||
+          s.location.contains('Canada') ||
+          s.location.contains('Toronto')) {
+        worldwide.add(s);
+      }
+      if (s.category == 'devotional') {
+        devotional.add(s);
+      }
+      if (s.category == 'news') {
+        news.add(s);
+      }
+    }
+
+    return HomeSectionsData(
+      quickPicks: quickPicks,
+      popular: popular,
+      chennaiFm: chennaiFm,
+      tamilHits: tamilHits,
+      composerSpecials: composerSpecials,
+      playlists: playlists,
+      oldIsGold: oldIsGold,
+      worldwide: worldwide,
+      devotional: devotional,
+      news: news,
+    );
+  });
+});

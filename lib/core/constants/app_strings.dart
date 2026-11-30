@@ -9,6 +9,7 @@ class AppStrings {
 
   // Navigation
   static const String navHome = 'Home';
+  static const String navCategories = 'Categories';
   static const String navExplore = 'Explore';
   static const String navFavorites = 'Favorites';
   static const String navSettings = 'Settings';

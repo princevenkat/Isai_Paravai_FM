@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_strings.dart';
+import '../features/categories/categories_screen.dart';
 import '../features/explore/explore_screen.dart';
 import '../features/favorites/favorites_screen.dart';
 import '../features/home/home_screen.dart';
@@ -59,6 +60,15 @@ final GoRouter appRouter = GoRouter(
           ),
         ),
         GoRoute(
+          path: '/categories',
+          pageBuilder: (context, state) {
+            final cat = state.uri.queryParameters['cat'];
+            return NoTransitionPage(
+              child: CategoriesScreen(initialCategory: cat),
+            );
+          },
+        ),
+        GoRoute(
           path: '/explore',
           pageBuilder: (context, state) => const NoTransitionPage(
             child: ExploreScreen(),
@@ -88,9 +98,10 @@ class ScaffoldWithBottomNav extends ConsumerWidget {
 
   int _calculateSelectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
-    if (location.startsWith('/explore')) return 1;
-    if (location.startsWith('/favorites')) return 2;
-    if (location.startsWith('/settings')) return 3;
+    if (location.startsWith('/categories')) return 1;
+    if (location.startsWith('/explore')) return 2;
+    if (location.startsWith('/favorites')) return 3;
+    if (location.startsWith('/settings')) return 4;
     return 0; // /home
   }
 
@@ -100,12 +111,15 @@ class ScaffoldWithBottomNav extends ConsumerWidget {
         context.go('/home');
         break;
       case 1:
-        context.go('/explore');
+        context.go('/categories');
         break;
       case 2:
-        context.go('/favorites');
+        context.go('/explore');
         break;
       case 3:
+        context.go('/favorites');
+        break;
+      case 4:
         context.go('/settings');
         break;
     }
@@ -136,6 +150,12 @@ class ScaffoldWithBottomNav extends ConsumerWidget {
           ),
         ),
         child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: AppColors.secondaryBackground,
+          selectedItemColor: AppColors.brightGold,
+          unselectedItemColor: AppColors.textSecondary,
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
           currentIndex: selectedIndex,
           onTap: (index) => _onItemTapped(index, context),
           items: const [
@@ -143,6 +163,11 @@ class ScaffoldWithBottomNav extends ConsumerWidget {
               icon: Icon(Icons.radio_outlined),
               activeIcon: Icon(Icons.radio),
               label: AppStrings.navHome,
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.grid_view_outlined),
+              activeIcon: Icon(Icons.grid_view_rounded),
+              label: AppStrings.navCategories,
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.explore_outlined),
