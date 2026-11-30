@@ -211,19 +211,20 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
     }
 
     const homeCategoryOrder = {
-      'my_playlists': 1,
-      'artists': 2,
-      'tamil_hits': 3,
-      'music_directors': 4,
-      'independent': 5,
-      'comedy': 6,
-      'news': 7,
-      'srilanka': 8,
-      'instrumental': 9,
-      'devotional': 10,
-      'christian': 11,
-      'muslim': 12,
-      'old_is_gold': 13,
+      'tamil_fm': 1,
+      'my_playlists': 2,
+      'artists': 3,
+      'tamil_hits': 4,
+      'music_directors': 5,
+      'old_is_gold': 6,
+      'independent': 7,
+      'comedy': 8,
+      'news': 9,
+      'srilanka': 10,
+      'instrumental': 11,
+      'devotional': 12,
+      'christian': 13,
+      'muslim': 14,
     };
 
     final List<CategorySectionData> sections = [];
@@ -231,10 +232,8 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
 
     for (final cat in categories) {
       final normCat = normalizeCatId(cat.id);
-      // Remove Chennai FM / Tamil FM from Home screen sections, and skip 'all'
-      if (normCat == 'all' ||
-          normCat == 'chennai_fm' ||
-          normCat == 'tamil_fm') {
+      // Skip 'all' and legacy 'chennai_fm' alias (chennai_fm stations merge into tamil_fm)
+      if (normCat == 'all' || normCat == 'chennai_fm') {
         continue;
       }
       if (processedCategories.contains(normCat)) continue;
@@ -247,7 +246,11 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       }
 
       // 2. Compatibility aliases for edited category IDs
-      if (normCat == 'music_directors') {
+      if (normCat == 'tamil_fm' && grouped.containsKey('chennai_fm')) {
+        for (final s in grouped['chennai_fm']!) {
+          if (!matching.contains(s)) matching.add(s);
+        }
+      } else if (normCat == 'music_directors') {
         if (grouped.containsKey('ilaiyaraaja')) {
           for (final s in grouped['ilaiyaraaja']!) {
             if (!matching.contains(s)) matching.add(s);
@@ -281,7 +284,6 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       if (!processedCategories.contains(normCatId) &&
           normCatId != 'all' &&
           normCatId != 'chennai_fm' &&
-          normCatId != 'tamil_fm' &&
           catStations.isNotEmpty) {
         if (normCatId == 'ilaiyaraaja' || normCatId == 'ar_rahman') {
           return;

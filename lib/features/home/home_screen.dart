@@ -452,7 +452,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           c.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
       if (norm != 'all' &&
           norm != 'chennai_fm' &&
-          norm != 'tamil_fm' &&
           !seenPillIds.contains(norm)) {
         seenPillIds.add(norm);
         pills.add(c);

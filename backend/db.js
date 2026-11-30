@@ -466,20 +466,20 @@ const DEFAULT_THEME = {
 
 const DEFAULT_CATEGORIES = [
   { id: 'all', nameEn: 'All Stations', nameTa: 'அனைத்தும்', iconName: 'radio', imageUrl: '', displayOrder: 0 },
-  { id: 'my_playlists', nameEn: 'My Playlists', nameTa: 'My Playlists', iconName: 'album', imageUrl: '', displayOrder: 1 },
-  { id: 'artists', nameEn: 'Artists', nameTa: 'கலைஞர்கள்', iconName: 'mic', imageUrl: '', displayOrder: 2 },
-  { id: 'tamil_hits', nameEn: 'Tamil Hits', nameTa: 'தமிழ் ஹிட்ஸ்', iconName: 'music_note', imageUrl: '', displayOrder: 3 },
-  { id: 'music_directors', nameEn: 'Music Directors', nameTa: 'இசையமைப்பாளர்கள்', iconName: 'music_note', imageUrl: '', displayOrder: 4 },
-  { id: 'independent', nameEn: 'Independent', nameTa: 'சுயாதீன வானொலி', iconName: 'cell_tower', imageUrl: '', displayOrder: 5 },
-  { id: 'comedy', nameEn: 'Comedy', nameTa: 'நகைச்சுவை', iconName: 'radio', imageUrl: '', displayOrder: 6 },
-  { id: 'news', nameEn: 'News', nameTa: 'செய்திகள்', iconName: 'newspaper', imageUrl: '', displayOrder: 7 },
-  { id: 'srilanka', nameEn: 'Ceylon', nameTa: 'இலங்கை', iconName: 'radio', imageUrl: '', displayOrder: 8 },
-  { id: 'instrumental', nameEn: 'Instrumental', nameTa: 'இசைக்கருவி', iconName: 'music_note', imageUrl: '', displayOrder: 9 },
-  { id: 'devotional', nameEn: 'Devotional', nameTa: 'பக்திப் பாடல்கள்', iconName: 'temple_hindu', imageUrl: '', displayOrder: 10 },
-  { id: 'christian', nameEn: 'Christian', nameTa: 'கிறிஸ்தவர்', iconName: 'star', imageUrl: '', displayOrder: 11 },
-  { id: 'muslim', nameEn: 'Muslim', nameTa: 'இசுலாமியர்', iconName: 'star', imageUrl: '', displayOrder: 12 },
-  { id: 'old_is_gold', nameEn: 'Old is Gold', nameTa: 'பழையவை என்றும் பொக்கிஷம்', iconName: 'music_note', imageUrl: '', displayOrder: 13 },
-  { id: 'tamil_fm', nameEn: 'Tamil FM', nameTa: 'தமிழ் FM', iconName: 'location_city', imageUrl: '', displayOrder: 99 }
+  { id: 'tamil_fm', nameEn: 'Tamil FM', nameTa: 'தமிழ் FM', iconName: 'location_city', imageUrl: '', displayOrder: 1 },
+  { id: 'my_playlists', nameEn: 'My Playlists', nameTa: 'My Playlists', iconName: 'album', imageUrl: '', displayOrder: 2 },
+  { id: 'artists', nameEn: 'Artists', nameTa: 'கலைஞர்கள்', iconName: 'mic', imageUrl: '', displayOrder: 3 },
+  { id: 'tamil_hits', nameEn: 'Tamil Hits', nameTa: 'தமிழ் ஹிட்ஸ்', iconName: 'music_note', imageUrl: '', displayOrder: 4 },
+  { id: 'music_directors', nameEn: 'Music Directors', nameTa: 'இசையமைப்பாளர்கள்', iconName: 'music_note', imageUrl: '', displayOrder: 5 },
+  { id: 'old_is_gold', nameEn: 'Old is Gold', nameTa: 'பழையவை என்றும் பொக்கிஷம்', iconName: 'music_note', imageUrl: '', displayOrder: 6 },
+  { id: 'independent', nameEn: 'Independent', nameTa: 'சுயாதீன வானொலி', iconName: 'cell_tower', imageUrl: '', displayOrder: 7 },
+  { id: 'comedy', nameEn: 'Comedy', nameTa: 'நகைச்சுவை', iconName: 'radio', imageUrl: '', displayOrder: 8 },
+  { id: 'news', nameEn: 'News', nameTa: 'செய்திகள்', iconName: 'newspaper', imageUrl: '', displayOrder: 9 },
+  { id: 'srilanka', nameEn: 'Ceylon', nameTa: 'இலங்கை', iconName: 'radio', imageUrl: '', displayOrder: 10 },
+  { id: 'instrumental', nameEn: 'Instrumental', nameTa: 'இசைக்கருவி', iconName: 'music_note', imageUrl: '', displayOrder: 11 },
+  { id: 'devotional', nameEn: 'Devotional', nameTa: 'பக்திப் பாடல்கள்', iconName: 'temple_hindu', imageUrl: '', displayOrder: 12 },
+  { id: 'christian', nameEn: 'Christian', nameTa: 'கிறிஸ்தவர்', iconName: 'star', imageUrl: '', displayOrder: 13 },
+  { id: 'muslim', nameEn: 'Muslim', nameTa: 'இசுலாமியர்', iconName: 'star', imageUrl: '', displayOrder: 14 }
 ];
 
 // ==========================================
