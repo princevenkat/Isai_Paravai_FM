@@ -1201,7 +1201,7 @@ function verifyAuthToken(token) {
 
 async function verifyAdminLogin(username, password) {
   const adminUser = process.env.ADMIN_USER || 'admin';
-  const adminPass = process.env.ADMIN_PASSWORD || 'admin123';
+  const adminPass = process.env.ADMIN_PASSWORD;
 
   if (pool) {
     try {
@@ -1214,14 +1214,16 @@ async function verifyAdminLogin(username, password) {
           const token = generateAuthToken(userObj);
           return { success: true, user: userObj, token };
         }
+        // User exists in MySQL - password did not match. Reject immediately!
+        return { success: false, message: 'Invalid admin username or password' };
       }
     } catch (e) {
       console.error('MySQL verifyAdminLogin error:', e.message);
     }
   }
 
-  // Fallback check against env defaults
-  if (username === adminUser && password === adminPass) {
+  // Fallback check against env defaults ONLY IF MySQL is offline or admin_users is empty
+  if (adminPass && username === adminUser && password === adminPass) {
     const userObj = { id: 'usr_admin', username: adminUser, role: 'admin' };
     const token = generateAuthToken(userObj);
     return { success: true, user: userObj, token };
