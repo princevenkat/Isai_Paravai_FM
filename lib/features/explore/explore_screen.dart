@@ -272,38 +272,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         ..sort((a, b) => a.name.compareTo(b.name));
                     }
 
-                    if (list.isEmpty) {
-                      return Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.search_off_rounded,
-                              size: 54,
-                              color: AppColors.textMuted,
-                            ),
-                            SizedBox(height: 12),
-                            Text(
-                              'No stations found',
-                              style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Try searching for another station or change your filter.',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }
-
                     return RefreshIndicator(
                       color: AppColors.brightGold,
                       backgroundColor: AppColors.midnightPurple,
@@ -314,28 +282,74 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           ref.read(brandConfigProvider).fetchRemoteConfig(),
                         ]);
                       },
-                      child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        itemCount: list.length,
-                        itemBuilder: (context, index) {
-                          final station = list[index];
-                          return StationCard(
-                            station: station,
-                            isHorizontal: true,
-                            onTap: () {
-                              final player = ref.read(radioPlayerServiceProvider);
-                              if (player.state.currentStation?.id == station.id) {
-                                player.togglePlayPause();
-                              } else {
-                                player.playStation(station);
-                              }
-                            },
-                          );
-                        },
-                      ),
+                      child: list.isEmpty
+                          ? LayoutBuilder(
+                              builder: (context, constraints) =>
+                                  SingleChildScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(
+                                  parent: BouncingScrollPhysics(),
+                                ),
+                                child: Container(
+                                  constraints: BoxConstraints(
+                                    minHeight: constraints.maxHeight,
+                                  ),
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.all(32),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.search_off_rounded,
+                                        size: 54,
+                                        color: AppColors.textMuted,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        'No stations found',
+                                        style: TextStyle(
+                                          color: AppColors.textPrimary,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Try searching for another station or change your filter.',
+                                        style: TextStyle(
+                                          color: AppColors.textSecondary,
+                                          fontSize: 13,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: BouncingScrollPhysics(),
+                              ),
+                              itemCount: list.length,
+                              itemBuilder: (context, index) {
+                                final station = list[index];
+                                return StationCard(
+                                  station: station,
+                                  isHorizontal: true,
+                                  onTap: () {
+                                    final player =
+                                        ref.read(radioPlayerServiceProvider);
+                                    if (player.state.currentStation?.id ==
+                                        station.id) {
+                                      player.togglePlayPause();
+                                    } else {
+                                      player.playStation(station);
+                                    }
+                                  },
+                                );
+                              },
+                            ),
                     );
                   },
                   loading: () =>

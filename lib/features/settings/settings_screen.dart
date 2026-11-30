@@ -45,10 +45,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         child: SafeArea(
           bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
-            physics: const BouncingScrollPhysics(),
-            children: [
+          child: RefreshIndicator(
+            color: AppColors.brightGold,
+            backgroundColor: AppColors.midnightPurple,
+            onRefresh: () async {
+              await Future.wait([
+                ref.read(brandConfigProvider).fetchRemoteConfig(),
+                ref.refresh(allStationsProvider.future),
+              ]);
+            },
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              children: [
               Text(
                 'Settings',
                 style: TextStyle(
@@ -214,7 +225,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildSectionHeader(String title) {

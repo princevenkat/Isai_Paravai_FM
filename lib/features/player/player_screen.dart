@@ -96,10 +96,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         : '';
 
     // 3. Artist name (filter out internal key "my_playlists", "my_playlist", or category slugs)
-    var rawArtist = (track.artist ?? '')
-        .replaceAll('my_playlists', '')
-        .replaceAll('my_playlist', '')
-        .trim();
+    var rawArtist = (track.artist ?? '');
+    const knownSlugs = [
+      'my_playlists',
+      'my_playlist',
+      'tamil_fm',
+      'tamil_hits',
+      'artists',
+      'music_directors',
+      'old_is_gold',
+      'ceylon',
+      'srilanka',
+      'comedy',
+      'news',
+      'devotional',
+      'instrumental',
+      'christian',
+      'muslim',
+      'all',
+    ];
+    for (final slug in knownSlugs) {
+      rawArtist = rawArtist.replaceAll(RegExp(slug, caseSensitive: false), '');
+    }
     rawArtist = rawArtist
         .replaceAll(RegExp(r'^[•\-\.\s]+|[•\-\.\s]+$'), '')
         .trim();

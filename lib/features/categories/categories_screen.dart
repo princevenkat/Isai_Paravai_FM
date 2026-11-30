@@ -58,7 +58,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     final categoriesAsync = ref.watch(categoriesProvider);
     final allStationsAsync = ref.watch(allStationsProvider);
 
-    final rawCategories = categoriesAsync.valueOrNull ?? StationCategory.defaultCategories;
+    final rawCategories =
+        categoriesAsync.valueOrNull ?? StationCategory.defaultCategories;
     final allStations = allStationsAsync.valueOrNull ?? [];
 
     // Filter out 'all' category for the category grid
@@ -104,7 +105,11 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                   children: [
                     if (_activeCategory != null)
                       IconButton(
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                         onPressed: () {
                           setState(() {
                             _activeCategory = null;
@@ -119,7 +124,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                         children: [
                           Text(
                             _activeCategory != null
-                                ? _getCategoryTitle(categories, _activeCategory!)
+                                ? _getCategoryTitle(
+                                    categories,
+                                    _activeCategory!,
+                                  )
                                 : 'Categories • பிரிவுகள்',
                             style: const TextStyle(
                               fontSize: 22,
@@ -148,7 +156,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
               // Search inside categories
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
                 child: TextField(
                   controller: _searchController,
                   style: const TextStyle(color: Colors.white),
@@ -173,7 +184,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     ),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
-                            icon: Icon(Icons.clear, color: AppColors.textSecondary),
+                            icon: Icon(
+                              Icons.clear,
+                              color: AppColors.textSecondary,
+                            ),
                             onPressed: () {
                               _searchController.clear();
                               setState(() {
@@ -182,7 +196,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                             },
                           )
                         : null,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide(color: AppColors.cardBorder),
@@ -193,7 +210,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: AppColors.neonHighlight, width: 1.5),
+                      borderSide: BorderSide(
+                        color: AppColors.neonHighlight,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),
@@ -203,9 +223,20 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
               // Content Area: Grid of Categories OR Station List of Selected Category
               Expanded(
-                child: _activeCategory != null
-                    ? _buildCategoryStationsList(allStations, _activeCategory!)
-                    : _buildCategoriesGrid(categories, stationCountMap),
+                child: RefreshIndicator(
+                  color: AppColors.brightGold,
+                  backgroundColor: AppColors.midnightPurple,
+                  onRefresh: () async {
+                    await Future.wait([
+                      ref.refresh(categoriesProvider.future),
+                      ref.refresh(allStationsProvider.future),
+                      ref.read(brandConfigProvider).fetchRemoteConfig(),
+                    ]);
+                  },
+                  child: _activeCategory != null
+                      ? _buildCategoryStationsList(allStations, _activeCategory!)
+                      : _buildCategoriesGrid(categories, stationCountMap),
+                ),
               ),
             ],
           ),
@@ -214,10 +245,18 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     );
   }
 
-  String _getCategoryTitle(List<StationCategory> categories, String categoryId) {
+  String _getCategoryTitle(
+    List<StationCategory> categories,
+    String categoryId,
+  ) {
     final match = categories.firstWhere(
       (c) => c.id == categoryId,
-      orElse: () => StationCategory(id: categoryId, nameEn: categoryId, nameTa: '', iconName: 'radio'),
+      orElse: () => StationCategory(
+        id: categoryId,
+        nameEn: categoryId,
+        nameTa: '',
+        iconName: 'radio',
+      ),
     );
     if (match.nameTa.isNotEmpty) {
       return '${match.nameEn} • ${match.nameTa}';
@@ -237,20 +276,31 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     }).toList();
 
     if (filteredCategories.isEmpty) {
-      return Center(
-        child: Text(
-          'No categories found matching "$_searchQuery"',
-          style: TextStyle(color: AppColors.textSecondary),
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          child: Container(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            alignment: Alignment.center,
+            child: Text(
+              'No categories found matching "$_searchQuery"',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+          ),
         ),
       );
     }
 
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-      physics: const BouncingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 1.25,
+        childAspectRatio: 1,
         crossAxisSpacing: 14,
         mainAxisSpacing: 14,
       ),
@@ -386,12 +436,12 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
                           // Bottom Title: Category name (marked Tamil subtitle removed!)
                           Text(
-                            cat.nameEn,
+                            cat.nameEn.toUpperCase(),
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.2,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0,
                               shadows: [
                                 Shadow(
                                   color: Colors.black87,
@@ -426,7 +476,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
     final stations = allStations.where((s) {
       final sCat = norm(s.category);
-      final matchesCategory = sCat == cId ||
+      final matchesCategory =
+          sCat == cId ||
           (cId == 'tamil_fm' && sCat == 'chennai_fm') ||
           (cId == 'music_directors' &&
               (sCat == 'ilaiyaraaja' || sCat == 'ar_rahman')) ||
@@ -441,19 +492,27 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     }).toList();
 
     if (stations.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.radio_rounded, size: 48, color: AppColors.textMuted),
-              const SizedBox(height: 12),
-              Text(
-                'No stations found in this category',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
-              ),
-            ],
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          child: Container(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.radio_rounded, size: 48, color: AppColors.textMuted),
+                const SizedBox(height: 12),
+                Text(
+                  'No stations found in this category',
+                  style:
+                      TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -461,7 +520,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 100),
-      physics: const BouncingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       itemCount: stations.length,
       itemBuilder: (context, index) {
         final station = stations[index];
