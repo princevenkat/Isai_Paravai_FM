@@ -698,10 +698,12 @@ const server = http.createServer(async (req, res) => {
         ...c,
         imageUrl: sanitizeMediaUrl(c.imageUrl)
       }));
+      const homeSections = await db.getHomeSections();
       return sendJson(200, {
         branding: branding || {},
         theme: theme || {},
         categories: sanitizedCategories || [],
+        homeSections: homeSections || [],
         announcement: branding?.announcement || '',
         streamTimeoutMs: branding?.stream_timeout_ms || 12000,
         version: branding?.version || '1.0.0',
@@ -835,6 +837,44 @@ const server = http.createServer(async (req, res) => {
       if (!ok) return sendJson(404, { error: 'Category not found' });
       broadcastRealtime('categories_updated', { action: 'delete', id: catMatch[1] });
       return sendJson(200, { success: true, message: 'Category deleted' });
+    }
+
+    // ==========================================
+    // 6.5 HOME SCREEN SECTIONS LAYOUT & VISIBILITY
+    // ==========================================
+    if (pathname === '/api/home-sections' && req.method === 'GET') {
+      const sections = await db.getHomeSections();
+      return sendJson(200, { total: sections.length, sections });
+    }
+
+    if (pathname === '/api/home-sections/reorder' && req.method === 'POST') {
+      if (!requireAuth()) return;
+      const body = await readBody();
+      const orderedIds = Array.isArray(body) ? body : (body.orderedIds || body.ids || []);
+      if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+        return sendJson(400, { error: 'orderedIds array is required' });
+      }
+      await db.reorderHomeSections(orderedIds);
+      broadcastRealtime('home_sections_updated', { action: 'reorder', orderedIds });
+      return sendJson(200, { success: true, message: 'Home sections reordered successfully' });
+    }
+
+    if (pathname === '/api/home-sections/reset' && req.method === 'POST') {
+      if (!requireAuth()) return;
+      await db.resetHomeSections();
+      broadcastRealtime('home_sections_updated', { action: 'reset' });
+      const sections = await db.getHomeSections();
+      return sendJson(200, { success: true, sections });
+    }
+
+    const homeSecMatch = pathname.match(/^\/api\/home-sections\/([a-zA-Z0-9_\-]+)$/);
+    if (homeSecMatch && req.method === 'PUT') {
+      if (!requireAuth()) return;
+      const body = await readBody();
+      const updated = await db.updateHomeSection(homeSecMatch[1], body);
+      if (!updated) return sendJson(404, { error: 'Home section not found' });
+      broadcastRealtime('home_sections_updated', { action: 'update', section: updated });
+      return sendJson(200, { success: true, section: updated });
     }
 
     // ==========================================

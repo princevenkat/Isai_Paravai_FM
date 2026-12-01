@@ -182,6 +182,7 @@ class HomeSectionsData {
 }
 
 final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
+  final brand = ref.watch(brandConfigProvider);
   final stationsAsync = ref.watch(allStationsProvider);
   final categoriesAsync = ref.watch(categoriesProvider);
 
@@ -210,23 +211,6 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       grouped.putIfAbsent(normCat, () => []).add(s);
     }
 
-    const homeCategoryOrder = {
-      'tamil_fm': 1,
-      'my_playlists': 2,
-      'artists': 3,
-      'tamil_hits': 4,
-      'music_directors': 5,
-      'old_is_gold': 6,
-      'independent': 7,
-      'comedy': 8,
-      'news': 9,
-      'srilanka': 10,
-      'instrumental': 11,
-      'devotional': 12,
-      'christian': 13,
-      'muslim': 14,
-    };
-
     final List<CategorySectionData> sections = [];
     final Set<String> processedCategories = {};
 
@@ -238,6 +222,11 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       }
       if (processedCategories.contains(normCat)) continue;
       processedCategories.add(normCat);
+
+      // Respect Show/Hide visibility control from Admin Panel
+      if (!cat.isVisible || !brand.isSectionVisible(normCat)) {
+        continue;
+      }
 
       final matching = <RadioStation>[];
       // 1. Direct match (normalized)
@@ -293,6 +282,7 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
           return;
         }
         processedCategories.add(normCatId);
+        if (!brand.isSectionVisible(normCatId)) return;
         final fallbackCat = StationCategory(
           id: normCatId,
           nameEn: normCatId
@@ -323,10 +313,16 @@ final homeSectionsProvider = Provider<AsyncValue<HomeSectionsData>>((ref) {
       }
     }
 
-    // Sort sections strictly in the user's requested order
+    // Sort sections dynamically according to Admin Home Sections order (fallback to category displayOrder)
     uniqueSections.sort((a, b) {
-      final orderA = homeCategoryOrder[normalizeCatId(a.category.id)] ?? 50;
-      final orderB = homeCategoryOrder[normalizeCatId(b.category.id)] ?? 50;
+      final orderA = brand.getSectionOrder(
+        normalizeCatId(a.category.id),
+        fallback: 100 + a.category.displayOrder,
+      );
+      final orderB = brand.getSectionOrder(
+        normalizeCatId(b.category.id),
+        fallback: 100 + b.category.displayOrder,
+      );
       return orderA.compareTo(orderB);
     });
 

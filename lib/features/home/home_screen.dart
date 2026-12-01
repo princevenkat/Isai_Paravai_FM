@@ -79,142 +79,220 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 parent: BouncingScrollPhysics(),
               ),
               slivers: [
-                // 1. Dynamic Greeting & Header
+                // 1. Dynamic Greeting & Header (Always at top)
                 SliverToBoxAdapter(child: _buildHeader(context)),
 
-                // 2. Interactive Quick Category Pills
-                SliverToBoxAdapter(
-                  child: _buildCategoryPills(
-                    context,
-                    categoriesAsync.valueOrNull ??
-                        StationCategory.defaultCategories,
-                  ),
+                // 2. All Dynamic Admin-Ordered & Visibility-Controlled Home Sections
+                ..._buildDynamicHomeSlivers(
+                  context,
+                  brand: BrandConfigService.instance,
+                  categories:
+                      categoriesAsync.valueOrNull ??
+                      StationCategory.defaultCategories,
+                  featuredStationsAsync: featuredStationsAsync,
+                  recentlyPlayedAsync: recentlyPlayedAsync,
+                  favoriteStationsAsync: favoriteStationsAsync,
+                  homeSectionsAsync: homeSectionsAsync,
                 ),
 
-                const SliverToBoxAdapter(child: SizedBox(height: 12)),
-
-                // 3. Featured Hero Carousel (Multi-station support)
-                SliverToBoxAdapter(
-                  child: featuredStationsAsync.when(
-                    data: (featured) =>
-                        _buildFeaturedHeroCarousel(context, featured),
-                    loading: () =>
-                        const SizedBox(height: 190, child: LoadingWidget()),
-                    error: (_, __) => const SizedBox.shrink(),
-                  ),
-                ),
-
-                // 4. Quick Picks / Jump Back In (2-column Spotify style grid)
-                homeSectionsAsync.when(
-                  data: (data) {
-                    return SliverToBoxAdapter(
-                      child: _buildQuickPicksSection(context, data.quickPicks),
-                    );
-                  },
-                  loading: () =>
-                      const SliverToBoxAdapter(child: SizedBox.shrink()),
-                  error: (_, __) =>
-                      const SliverToBoxAdapter(child: SizedBox.shrink()),
-                ),
-
-                // 5. User Specific Shelves (Recently Played & Favorites)
-                recentlyPlayedAsync.when(
-                  data: (recent) {
-                    if (recent.isEmpty) {
-                      return const SliverToBoxAdapter(child: SizedBox.shrink());
-                    }
-                    return SliverToBoxAdapter(
-                      child: _buildHorizontalSection(
-                        context,
-                        title: AppStrings.recentlyPlayedSection,
-                        subtitle: AppStrings.recentlyPlayedSubtitle,
-                        icon: Icons.history_rounded,
-                        stations: recent,
-                        onSeeAll: () => context.go('/explore'),
-                      ),
-                    );
-                  },
-                  loading: () =>
-                      const SliverToBoxAdapter(child: SizedBox.shrink()),
-                  error: (_, __) =>
-                      const SliverToBoxAdapter(child: SizedBox.shrink()),
-                ),
-
-                favoriteStationsAsync.when(
-                  data: (favs) {
-                    if (favs.isEmpty) {
-                      return const SliverToBoxAdapter(child: SizedBox.shrink());
-                    }
-                    return SliverToBoxAdapter(
-                      child: _buildHorizontalSection(
-                        context,
-                        title: AppStrings.favoritesSection,
-                        subtitle: AppStrings.favoritesSubtitle,
-                        icon: Icons.favorite_rounded,
-                        stations: favs,
-                        onSeeAll: () => context.go('/favorites'),
-                      ),
-                    );
-                  },
-                  loading: () =>
-                      const SliverToBoxAdapter(child: SizedBox.shrink()),
-                  error: (_, __) =>
-                      const SliverToBoxAdapter(child: SizedBox.shrink()),
-                ),
-
-                // 6. Curated Category Shelves (Dynamic from Database Categories)
-                homeSectionsAsync.when(
-                  data: (data) => SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        if (index >= data.categorySections.length) {
-                          return const SizedBox(
-                            height: 110,
-                          ); // Bottom padding for MiniPlayer and BottomNav
-                        }
-                        final section = data.categorySections[index];
-                        final cat = section.category;
-                        final isPlaylists = cat.id == 'my_playlists';
-
-                        return _buildHorizontalSection(
-                          context,
-                          title: cat.nameEn,
-                          subtitle: cat.nameTa.isNotEmpty
-                              ? cat.nameTa
-                              : '${section.stations.length} stations',
-                          icon: _getCategoryIcon(cat.iconName, cat.id),
-                          accentColor:
-                              isPlaylists ? AppColors.brightGold : null,
-                          stations: section.stations,
-                          onSeeAll: () =>
-                              context.go('/categories?cat=${cat.id}'),
-                        );
-                      },
-                      childCount: data.categorySections.length + 1,
-                    ),
-                  ),
-                  loading: () => const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 50),
-                      child: LoadingWidget(message: 'Loading Tamil Radio...'),
-                    ),
-                  ),
-                  error: (err, _) => SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 40),
-                      child: AppErrorWidget(
-                        message: 'Failed to load radio stations: $err',
-                        onRetry: () => ref.refresh(allStationsProvider),
-                      ),
-                    ),
-                  ),
-                ),
+                // Bottom padding for MiniPlayer and BottomNav
+                const SliverToBoxAdapter(child: SizedBox(height: 110)),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  List<Widget> _buildDynamicHomeSlivers(
+    BuildContext context, {
+    required BrandConfigService brand,
+    required List<StationCategory> categories,
+    required AsyncValue<List<RadioStation>> featuredStationsAsync,
+    required AsyncValue<List<RadioStation>> recentlyPlayedAsync,
+    required AsyncValue<List<RadioStation>> favoriteStationsAsync,
+    required AsyncValue<HomeSectionsData> homeSectionsAsync,
+  }) {
+    String normId(String id) =>
+        id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+
+    Widget buildCategoryPillsSliver() {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _buildCategoryPills(context, categories),
+        ),
+      );
+    }
+
+    Widget buildFeaturedCarouselSliver() {
+      return SliverToBoxAdapter(
+        child: featuredStationsAsync.when(
+          data: (featured) => _buildFeaturedHeroCarousel(context, featured),
+          loading: () => const SizedBox(height: 190, child: LoadingWidget()),
+          error: (_, __) => const SizedBox.shrink(),
+        ),
+      );
+    }
+
+    Widget buildQuickPicksSliver() {
+      return homeSectionsAsync.when(
+        data: (data) => SliverToBoxAdapter(
+          child: _buildQuickPicksSection(context, data.quickPicks),
+        ),
+        loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+        error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+      );
+    }
+
+    Widget buildRecentlyPlayedSliver() {
+      return recentlyPlayedAsync.when(
+        data: (recent) {
+          if (recent.isEmpty) {
+            return const SliverToBoxAdapter(child: SizedBox.shrink());
+          }
+          return SliverToBoxAdapter(
+            child: _buildHorizontalSection(
+              context,
+              title: AppStrings.recentlyPlayedSection,
+              subtitle: AppStrings.recentlyPlayedSubtitle,
+              icon: Icons.history_rounded,
+              stations: recent,
+              onSeeAll: () => context.go('/explore'),
+            ),
+          );
+        },
+        loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+        error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+      );
+    }
+
+    Widget buildFavoritesSliver() {
+      return favoriteStationsAsync.when(
+        data: (favs) {
+          if (favs.isEmpty) {
+            return const SliverToBoxAdapter(child: SizedBox.shrink());
+          }
+          return SliverToBoxAdapter(
+            child: _buildHorizontalSection(
+              context,
+              title: AppStrings.favoritesSection,
+              subtitle: AppStrings.favoritesSubtitle,
+              icon: Icons.favorite_rounded,
+              stations: favs,
+              onSeeAll: () => context.go('/favorites'),
+            ),
+          );
+        },
+        loading: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+        error: (_, __) => const SliverToBoxAdapter(child: SizedBox.shrink()),
+      );
+    }
+
+    Widget buildCategoryShelfSliver(CategorySectionData section) {
+      final cat = section.category;
+      final isPlaylists = cat.id == 'my_playlists';
+      return SliverToBoxAdapter(
+        child: _buildHorizontalSection(
+          context,
+          title: cat.nameEn,
+          subtitle: cat.nameTa.isNotEmpty
+              ? cat.nameTa
+              : '${section.stations.length} stations',
+          icon: _getCategoryIcon(cat.iconName, cat.id),
+          accentColor: isPlaylists ? AppColors.brightGold : null,
+          stations: section.stations,
+          onSeeAll: () => context.go('/categories?cat=${cat.id}'),
+        ),
+      );
+    }
+
+    // Build lookup of available category shelves
+    final homeData = homeSectionsAsync.valueOrNull;
+    final Map<String, CategorySectionData> categoryShelvesById = {};
+    if (homeData != null) {
+      for (final sec in homeData.categorySections) {
+        categoryShelvesById[normId(sec.category.id)] = sec;
+      }
+    }
+
+    final List<Widget> slivers = [];
+    final Set<String> renderedCategoryIds = {};
+
+    if (brand.homeSections.isNotEmpty) {
+      final orderedSections = List<HomeSectionConfig>.from(brand.homeSections)
+        ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+
+      for (final sec in orderedSections) {
+        if (!sec.isVisible) continue;
+        final id = normId(sec.id);
+
+        if (id == 'category_pills') {
+          slivers.add(buildCategoryPillsSliver());
+        } else if (id == 'featured_carousel') {
+          slivers.add(buildFeaturedCarouselSliver());
+        } else if (id == 'quick_picks') {
+          slivers.add(buildQuickPicksSliver());
+        } else if (id == 'recently_played') {
+          slivers.add(buildRecentlyPlayedSliver());
+        } else if (id == 'favorites') {
+          slivers.add(buildFavoritesSliver());
+        } else if (categoryShelvesById.containsKey(id)) {
+          renderedCategoryIds.add(id);
+          slivers.add(buildCategoryShelfSliver(categoryShelvesById[id]!));
+        }
+      }
+    } else {
+      // Fallback default layout when homeSections hasn't loaded yet
+      slivers.addAll([
+        buildCategoryPillsSliver(),
+        buildFeaturedCarouselSliver(),
+        buildQuickPicksSliver(),
+        buildRecentlyPlayedSliver(),
+        buildFavoritesSliver(),
+      ]);
+    }
+
+    // Handle loading/error states or any remaining unplaced category shelves
+    homeSectionsAsync.when(
+      data: (data) {
+        for (final sec in data.categorySections) {
+          final id = normId(sec.category.id);
+          if (!renderedCategoryIds.contains(id) &&
+              sec.category.isVisible &&
+              brand.isSectionVisible(id)) {
+            renderedCategoryIds.add(id);
+            slivers.add(buildCategoryShelfSliver(sec));
+          }
+        }
+      },
+      loading: () {
+        slivers.add(
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 50),
+              child: LoadingWidget(message: 'Loading Tamil Radio...'),
+            ),
+          ),
+        );
+      },
+      error: (err, _) {
+        slivers.add(
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: AppErrorWidget(
+                message: 'Failed to load radio stations: $err',
+                onRetry: () => ref.refresh(allStationsProvider),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    return slivers;
   }
 
   Widget _buildHeader(BuildContext context) {
@@ -444,14 +522,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         iconName: 'radio',
       ),
     ];
+    final brand = BrandConfigService.instance;
     final sortedCategories = List<StationCategory>.from(categories)
-      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+      ..sort((a, b) {
+        final normA = a.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+        final normB = b.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+        final orderA = brand.getSectionOrder(normA, fallback: 100 + a.displayOrder);
+        final orderB = brand.getSectionOrder(normB, fallback: 100 + b.displayOrder);
+        return orderA.compareTo(orderB);
+      });
 
     for (final c in sortedCategories) {
-      final norm =
-          c.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+      final norm = c.id.trim().toLowerCase().replaceAll(
+        RegExp(r'[\s\-]+'),
+        '_',
+      );
       if (norm != 'all' &&
           norm != 'chennai_fm' &&
+          c.isVisible &&
+          brand.isSectionVisible(norm) &&
           !seenPillIds.contains(norm)) {
         seenPillIds.add(norm);
         pills.add(c);
@@ -472,8 +561,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           final label = isAll
               ? cat.nameEn
               : (cat.nameTa.isNotEmpty
-                  ? '${cat.nameEn} • ${cat.nameTa}'
-                  : cat.nameEn);
+                    ? '${cat.nameEn} • ${cat.nameTa}'
+                    : cat.nameEn);
 
           return ActionChip(
             backgroundColor: isAll
@@ -630,40 +719,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryPurple.withAlpha(150),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: AppColors.neonHighlight.withAlpha(180),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.star_rounded,
-                              color: AppColors.brightGold,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 4),
-                            const Text(
-                              'FEATURED',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
+                      // Container(
+                      //   padding: const EdgeInsets.symmetric(
+                      //     horizontal: 10,
+                      //     vertical: 4,
+                      //   ),
+                      //   decoration: BoxDecoration(
+                      //     color: AppColors.primaryPurple.withAlpha(150),
+                      //     borderRadius: BorderRadius.circular(20),
+                      //     border: Border.all(
+                      //       color: AppColors.neonHighlight.withAlpha(180),
+                      //     ),
+                      //   ),
+                      //   child: Row(
+                      //     mainAxisSize: MainAxisSize.min,
+                      //     children: [
+                      //       Icon(
+                      //         Icons.star_rounded,
+                      //         color: AppColors.brightGold,
+                      //         size: 14,
+                      //       ),
+                      //       const SizedBox(width: 4),
+                      //       const Text(
+                      //         'FEATURED',
+                      //         style: TextStyle(
+                      //           color: Colors.white,
+                      //           fontSize: 10.5,
+                      //           fontWeight: FontWeight.bold,
+                      //           letterSpacing: 0.5,
+                      //         ),
+                      //       ),
+                      //     ],
+                      //   ),
+                      // ),
+                      // const SizedBox(width: 8),
                       LiveBadge(status: station.status, compact: true),
                       const Spacer(),
                       IconButton(
@@ -700,19 +789,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            if (station.tamilName.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                station.tamilName,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: AppColors.neonHighlight,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                            // if (station.tamilName.isNotEmpty) ...[
+                            //   const SizedBox(height: 2),
+                            //   Text(
+                            //     station.tamilName,
+                            //     style: TextStyle(
+                            //       fontSize: 12.5,
+                            //       color: AppColors.neonHighlight,
+                            //       fontWeight: FontWeight.w600,
+                            //     ),
+                            //     maxLines: 1,
+                            //     overflow: TextOverflow.ellipsis,
+                            //   ),
+                            // ],
                             const SizedBox(height: 4),
                             Text(
                               '${station.location} • ${station.frequency.isNotEmpty ? station.frequency : station.category}',

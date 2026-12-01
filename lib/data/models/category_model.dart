@@ -1,9 +1,54 @@
+class HomeSectionConfig {
+  final String id;
+  final String sectionType; // 'special' or 'category'
+  final String title;
+  final String subtitle;
+  final bool isVisible;
+  final int displayOrder;
+
+  const HomeSectionConfig({
+    required this.id,
+    required this.sectionType,
+    required this.title,
+    this.subtitle = '',
+    this.isVisible = true,
+    this.displayOrder = 0,
+  });
+
+  factory HomeSectionConfig.fromJson(Map<String, dynamic> json) {
+    final rawVis = json['isVisible'] ?? json['is_visible'];
+    final isVis = rawVis is bool ? rawVis : (rawVis is num ? rawVis != 0 : true);
+    return HomeSectionConfig(
+      id: json['id'] as String? ?? '',
+      sectionType: json['sectionType'] as String? ?? json['section_type'] as String? ?? 'category',
+      title: json['title'] as String? ?? '',
+      subtitle: json['subtitle'] as String? ?? '',
+      isVisible: isVis,
+      displayOrder: (json['displayOrder'] as num?)?.toInt() ??
+          (json['display_order'] as num?)?.toInt() ??
+          0,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'sectionType': sectionType,
+      'title': title,
+      'subtitle': subtitle,
+      'isVisible': isVisible,
+      'displayOrder': displayOrder,
+    };
+  }
+}
+
 class StationCategory {
   final String id;
   final String nameEn;
   final String nameTa;
   final String iconName;
   final String imageUrl;
+  final bool isVisible;
   final int displayOrder;
 
   const StationCategory({
@@ -12,17 +57,23 @@ class StationCategory {
     required this.nameTa,
     required this.iconName,
     this.imageUrl = '',
+    this.isVisible = true,
     this.displayOrder = 0,
   });
 
   factory StationCategory.fromJson(Map<String, dynamic> json) {
+    final rawVis = json['isVisible'] ?? json['is_visible'];
+    final isVis = rawVis is bool ? rawVis : (rawVis is num ? rawVis != 0 : true);
     return StationCategory(
       id: json['id'] as String? ?? '',
       nameEn: json['nameEn'] as String? ?? json['name_en'] as String? ?? '',
       nameTa: json['nameTa'] as String? ?? json['name_ta'] as String? ?? '',
       iconName: json['iconName'] as String? ?? json['icon_name'] as String? ?? 'radio',
       imageUrl: json['imageUrl'] as String? ?? json['image_url'] as String? ?? '',
-      displayOrder: json['displayOrder'] as int? ?? json['display_order'] as int? ?? 0,
+      isVisible: isVis,
+      displayOrder: (json['displayOrder'] as num?)?.toInt() ??
+          (json['display_order'] as num?)?.toInt() ??
+          0,
     );
   }
 
@@ -33,6 +84,7 @@ class StationCategory {
       'nameTa': nameTa,
       'iconName': iconName,
       'imageUrl': imageUrl,
+      'isVisible': isVisible,
       'displayOrder': displayOrder,
     };
   }

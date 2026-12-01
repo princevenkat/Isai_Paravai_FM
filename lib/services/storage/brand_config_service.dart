@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/api_config.dart';
+import '../../data/models/category_model.dart';
 
 class BrandConfigService extends ChangeNotifier {
   static const String _cacheKey = 'reseller_brand_config_cache_v1';
@@ -37,6 +38,31 @@ class BrandConfigService extends ChangeNotifier {
   Color brightGold = const Color(0xFFFFD21F);
   Color white = const Color(0xFFFFFFFF);
   Color textSecondary = const Color(0xFFD8CBEB);
+
+  // Admin-Controlled Home Screen Sections Layout & Visibility
+  List<HomeSectionConfig> homeSections = [];
+
+  bool isSectionVisible(String sectionId) {
+    if (homeSections.isEmpty) return true;
+    final norm = sectionId.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+    for (final s in homeSections) {
+      if (s.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_') == norm) {
+        return s.isVisible;
+      }
+    }
+    return true;
+  }
+
+  int getSectionOrder(String sectionId, {int fallback = 500}) {
+    if (homeSections.isEmpty) return fallback;
+    final norm = sectionId.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
+    for (final s in homeSections) {
+      if (s.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_') == norm) {
+        return s.displayOrder;
+      }
+    }
+    return fallback;
+  }
 
   String get appFullName => '$appName - $appSubtitle';
 
@@ -182,7 +208,39 @@ class BrandConfigService extends ChangeNotifier {
         changed = true;
       }
     }
+
+    final rawSections = data['homeSections'];
+    if (rawSections is List) {
+      final parsedSections = rawSections
+          .whereType<Map<String, dynamic>>()
+          .map((m) => HomeSectionConfig.fromJson(m))
+          .toList()
+        ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+
+      if (_homeSectionsChanged(homeSections, parsedSections)) {
+        homeSections = parsedSections;
+        changed = true;
+      }
+    }
+
     return changed;
+  }
+
+  bool _homeSectionsChanged(
+      List<HomeSectionConfig> oldList, List<HomeSectionConfig> newList) {
+    if (oldList.length != newList.length) return true;
+    for (int i = 0; i < oldList.length; i++) {
+      final a = oldList[i];
+      final b = newList[i];
+      if (a.id != b.id ||
+          a.isVisible != b.isVisible ||
+          a.displayOrder != b.displayOrder ||
+          a.title != b.title ||
+          a.subtitle != b.subtitle) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Color _parseColor(dynamic val, Color fallback) {

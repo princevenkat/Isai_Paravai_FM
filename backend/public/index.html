@@ -1181,6 +1181,87 @@
         grid-template-columns: 1fr;
       }
     }
+
+    /* Toggle Switch & Section Order Controls */
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      vertical-align: middle;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(255, 255, 255, 0.14);
+      border: 1px solid var(--card-border);
+      transition: .25s;
+      border-radius: 24px;
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #fff;
+      transition: .25s;
+      border-radius: 50%;
+    }
+
+    .toggle-switch input:checked + .toggle-slider {
+      background-color: rgba(34, 197, 94, 0.35);
+      border-color: var(--live-green);
+    }
+
+    .toggle-switch input:checked + .toggle-slider:before {
+      transform: translateX(20px);
+      background-color: var(--live-green);
+    }
+
+    .order-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--card-border);
+      color: var(--text-secondary);
+      border-radius: 6px;
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .order-btn:hover:not(:disabled) {
+      background: rgba(230, 0, 126, 0.25);
+      border-color: var(--magenta);
+      color: #fff;
+    }
+
+    .order-btn:disabled {
+      opacity: 0.25;
+      cursor: not-allowed;
+    }
+
+    .row-hidden {
+      opacity: 0.55;
+      background: rgba(0, 0, 0, 0.2);
+    }
   </style>
 </head>
 <body>
@@ -1249,6 +1330,7 @@
       <button class="tab-btn active" onclick="switchTab('analytics')">📊 Live Analytics</button>
       <button class="tab-btn" onclick="switchTab('branding')">🏷️ App Branding & Reseller</button>
       <button class="tab-btn" onclick="switchTab('theme')">🎨 Brand Colors & Themes</button>
+      <button class="tab-btn" onclick="switchTab('home-sections')">🏠 Home Sections</button>
       <button class="tab-btn" onclick="switchTab('stations')">📻 Radio Stations</button>
       <button class="tab-btn" onclick="switchTab('categories')">📂 Categories</button>
       <button class="tab-btn" onclick="switchTab('collections')">📁 Collections & M3U</button>
@@ -1588,6 +1670,53 @@
       </div>
     </div>
 
+    <!-- TAB 3.5: HOME SCREEN SECTIONS & VISIBILITY CONTROL -->
+    <div id="tab-home-sections" class="tab-content">
+      <div class="panel">
+        <div class="panel-header" style="flex-wrap: wrap; gap: 14px;">
+          <div>
+            <h2 class="panel-title">🏠 Home Screen Sections Layout <span class="reorder-hint">⠿ Drag rows or use ▲▼ arrows</span></h2>
+            <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+              Control the exact display order and visibility (Show / Hide) of every section on the mobile app Home screen. Changes sync live in real time.
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button class="btn btn-secondary" onclick="resetHomeSectionsOrder()">🔄 Reset Default Order</button>
+          </div>
+        </div>
+
+        <!-- Filter Pills -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+          <div class="filter-pills">
+            <button class="filter-pill active" id="btn-hs-all" onclick="filterHomeSections('all')">All Sections</button>
+            <button class="filter-pill" id="btn-hs-special" onclick="filterHomeSections('special')">✨ Built-in Widgets</button>
+            <button class="filter-pill" id="btn-hs-category" onclick="filterHomeSections('category')">📂 Category Shelves</button>
+            <button class="filter-pill" id="btn-hs-visible" onclick="filterHomeSections('visible')">👁️ Visible Only</button>
+            <button class="filter-pill" id="btn-hs-hidden" onclick="filterHomeSections('hidden')">🙈 Hidden Only</button>
+          </div>
+          <span id="hs-summary-count" style="font-size: 12px; color: var(--text-muted);">0 sections</span>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 38px; text-align: center;" title="Drag & drop rows to reorder">↕</th>
+                <th style="width: 78px; text-align: center;">Move</th>
+                <th style="width: 68px;">Order</th>
+                <th>Section Title & Description</th>
+                <th>Type</th>
+                <th style="width: 150px;">Show / Hide on Home</th>
+              </tr>
+            </thead>
+            <tbody id="home-sections-table-body">
+              <tr><td colspan="6" style="text-align: center; padding: 30px;">Loading Home Screen sections...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- TAB 4: STATIONS -->
     <div id="tab-stations" class="tab-content">
       <div class="panel">
@@ -1662,11 +1791,12 @@
                 <th>Tamil Name</th>
                 <th>Icon Name</th>
                 <th>Order</th>
+                <th>Visible</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody id="categories-table-body">
-              <tr><td colspan="8" style="text-align: center; padding: 30px;">Loading MySQL categories...</td></tr>
+              <tr><td colspan="9" style="text-align: center; padding: 30px;">Loading MySQL categories...</td></tr>
             </tbody>
           </table>
         </div>
@@ -2472,11 +2602,13 @@
       if (targetContent) targetContent.classList.add('active');
       if (name === 'analytics') {
         loadSummary();
+      } else if (name === 'home-sections') {
+        loadHomeSections();
       }
     }
 
     async function loadAll() {
-      await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories(), loadCollections(), loadGDriveStatus()]);
+      await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories(), loadHomeSections(), loadCollections(), loadGDriveStatus()]);
     }
 
     let currentAnalyticsData = null;
@@ -3311,11 +3443,13 @@
       const tbody = document.getElementById('categories-table-body');
       if (!tbody) return;
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 30px;">No categories found. Click Add Category to create one.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px;">No categories found. Click Add Category to create one.</td></tr>';
         return;
       }
-      tbody.innerHTML = list.map((c, index) => `
-        <tr class="draggable-row" data-id="${c.id}">
+      tbody.innerHTML = list.map((c, index) => {
+        const isVis = c.isVisible !== false;
+        return `
+        <tr class="draggable-row ${isVis ? '' : 'row-hidden'}" data-id="${c.id}">
           <td class="drag-handle" title="Drag to reorder category">⠿</td>
           <td>
             ${c.imageUrl ? `<img src="${escapeHtml(c.imageUrl)}" style="width: 38px; height: 38px; border-radius: 8px; object-fit: cover;" onerror="this.style.display='none'">` : `<div style="width: 38px; height: 38px; border-radius: 8px; background: rgba(230,0,126,0.15); display: flex; align-items: center; justify-content: center; font-size: 16px;">📁</div>`}
@@ -3326,15 +3460,40 @@
           <td><span class="badge" style="background: rgba(75,8,122,0.5); color: var(--gold);">${escapeHtml(c.iconName || 'radio')}</span></td>
           <td><span class="badge" style="background: rgba(230,0,126,0.18); color: var(--magenta); font-weight: 700;">#${index + 1}</span></td>
           <td>
+            <label class="toggle-switch" title="Show or Hide Category in Mobile App">
+              <input type="checkbox" ${isVis ? 'checked' : ''} onchange="toggleCategoryVisibility('${c.id}', this.checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </td>
+          <td>
             <div style="display: flex; gap: 4px;">
               <button class="action-btn" onclick="openEditCategoryModal('${c.id}')">✏️ Edit</button>
               <button class="action-btn" style="color: var(--error-red);" onclick="deleteCategory('${c.id}', '${escapeHtml(c.nameEn)}')">🗑️</button>
             </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
 
       initTableDragAndDrop('categories-table-body', handleCategoriesReorder);
+    }
+
+    async function toggleCategoryVisibility(id, isVisible) {
+      const cat = allCategories.find(c => c.id === id);
+      if (cat) cat.isVisible = isVisible;
+      renderCategoriesTable(allCategories);
+      try {
+        const res = await authFetch(`/api/categories/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isVisible })
+        });
+        if (!res.ok) throw new Error('Server error');
+        showToast(isVisible ? '👁️ Category Visible in App!' : '🙈 Category Hidden in App');
+      } catch (err) {
+        showToast('⚠️ Error updating category visibility: ' + err.message);
+        await loadCategories();
+      }
     }
 
     // ==========================================
@@ -3510,7 +3669,7 @@
         if (res.ok) {
           closeCategoryModal();
           showToast('Category Saved to MySQL!');
-          await loadCategories();
+          await Promise.all([loadCategories(), loadHomeSections()]);
         } else {
           const err = await res.json();
           alert('Failed to save category: ' + (err.error || 'Server error'));
@@ -3526,10 +3685,196 @@
         const res = await authFetch(`/api/categories/${id}`, { method: 'DELETE' });
         if (res.ok) {
           showToast('Category Deleted');
-          await loadCategories();
+          await Promise.all([loadCategories(), loadHomeSections()]);
         }
       } catch (err) {
         alert('Delete error: ' + err.message);
+      }
+    }
+
+    // ==========================================
+    // HOME SCREEN SECTIONS LAYOUT & VISIBILITY
+    // ==========================================
+    let allHomeSections = [];
+    let currentHomeSectionFilter = 'all';
+
+    async function loadHomeSections() {
+      try {
+        const res = await fetch('/api/home-sections');
+        const data = await res.json();
+        allHomeSections = data.sections || [];
+        renderHomeSectionsTable();
+      } catch (err) {
+        console.error('Home sections load error:', err);
+      }
+    }
+
+    function filterHomeSections(filter) {
+      currentHomeSectionFilter = filter;
+      ['all', 'special', 'category', 'visible', 'hidden'].forEach(f => {
+        const btn = document.getElementById(`btn-hs-${f}`);
+        if (btn) btn.classList.toggle('active', f === filter);
+      });
+      renderHomeSectionsTable();
+    }
+
+    function renderHomeSectionsTable() {
+      const tbody = document.getElementById('home-sections-table-body');
+      const countEl = document.getElementById('hs-summary-count');
+      if (!tbody) return;
+
+      let list = [...allHomeSections];
+      if (currentHomeSectionFilter === 'special') {
+        list = list.filter(s => s.sectionType === 'special');
+      } else if (currentHomeSectionFilter === 'category') {
+        list = list.filter(s => s.sectionType === 'category');
+      } else if (currentHomeSectionFilter === 'visible') {
+        list = list.filter(s => s.isVisible !== false);
+      } else if (currentHomeSectionFilter === 'hidden') {
+        list = list.filter(s => s.isVisible === false);
+      }
+
+      const visibleCount = allHomeSections.filter(s => s.isVisible !== false).length;
+      if (countEl) {
+        countEl.innerText = `${visibleCount} visible • ${allHomeSections.length - visibleCount} hidden (${allHomeSections.length} total)`;
+      }
+
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">No sections match this filter.</td></tr>';
+        return;
+      }
+
+      const isFiltered = currentHomeSectionFilter !== 'all';
+
+      tbody.innerHTML = list.map((s) => {
+        const globalIdx = allHomeSections.findIndex(item => item.id === s.id);
+        const isVis = s.isVisible !== false;
+        const isSpecial = s.sectionType === 'special';
+        const catMatch = !isSpecial ? allCategories.find(c => c.id === s.id) : null;
+        const thumbHtml = isSpecial
+          ? `<div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(255, 210, 31, 0.14); border: 1px solid rgba(255, 210, 31, 0.3); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;">✨</div>`
+          : (catMatch && catMatch.imageUrl
+              ? `<img src="${escapeHtml(resolveMediaUrl(catMatch.imageUrl))}" style="width: 36px; height: 36px; border-radius: 10px; object-fit: cover; flex-shrink: 0;" onerror="this.style.display='none'">`
+              : `<div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(230, 0, 126, 0.14); border: 1px solid rgba(230, 0, 126, 0.3); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;">📂</div>`);
+
+        return `
+          <tr class="${isFiltered ? '' : 'draggable-row'} ${isVis ? '' : 'row-hidden'}" data-id="${s.id}">
+            <td class="drag-handle" style="${isFiltered ? 'opacity: 0.25; cursor: not-allowed;' : ''}" title="${isFiltered ? 'Switch to All Sections to drag & reorder' : 'Drag to reorder section'}">⠿</td>
+            <td style="text-align: center;">
+              <div style="display: inline-flex; gap: 4px;">
+                <button class="order-btn" onclick="moveHomeSection('${s.id}', -1)" ${globalIdx <= 0 ? 'disabled' : ''} title="Move Up">▲</button>
+                <button class="order-btn" onclick="moveHomeSection('${s.id}', 1)" ${globalIdx >= allHomeSections.length - 1 ? 'disabled' : ''} title="Move Down">▼</button>
+              </div>
+            </td>
+            <td>
+              <span class="badge" style="background: rgba(230,0,126,0.18); color: var(--magenta); font-weight: 800;">#${globalIdx + 1}</span>
+            </td>
+            <td>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                ${thumbHtml}
+                <div>
+                  <div style="font-weight: 700; color: #fff; font-size: 13.5px;">${escapeHtml(s.title)}</div>
+                  <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(s.subtitle || s.id)}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              ${isSpecial
+                ? `<span class="badge" style="background: rgba(255, 210, 31, 0.14); color: var(--gold); border: 1px solid rgba(255, 210, 31, 0.25);">✨ Built-in Widget</span>`
+                : `<span class="badge" style="background: rgba(75, 8, 122, 0.45); color: #D8CBEB; border: 1px solid rgba(230, 0, 126, 0.25);">📂 Category Shelf</span>`
+              }
+            </td>
+            <td>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <label class="toggle-switch" title="Show or Hide on Mobile Home Screen">
+                  <input type="checkbox" ${isVis ? 'checked' : ''} onchange="toggleHomeSectionVisibility('${s.id}', this.checked)">
+                  <span class="toggle-slider"></span>
+                </label>
+                <span style="font-size: 11.5px; font-weight: 700; color: ${isVis ? 'var(--live-green)' : 'var(--text-muted)'};">
+                  ${isVis ? 'Visible' : 'Hidden'}
+                </span>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (!isFiltered) {
+        initTableDragAndDrop('home-sections-table-body', handleHomeSectionsReorder);
+      }
+    }
+
+    async function moveHomeSection(id, delta) {
+      const idx = allHomeSections.findIndex(s => s.id === id);
+      if (idx === -1) return;
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= allHomeSections.length) return;
+
+      const updated = [...allHomeSections];
+      const [moved] = updated.splice(idx, 1);
+      updated.splice(targetIdx, 0, moved);
+      allHomeSections = updated;
+      const newOrder = allHomeSections.map(s => s.id);
+      await handleHomeSectionsReorder(newOrder);
+    }
+
+    async function handleHomeSectionsReorder(newOrder) {
+      const idMap = new Map();
+      newOrder.forEach((id, idx) => idMap.set(id, idx));
+      allHomeSections.sort((a, b) => {
+        const oA = idMap.has(a.id) ? idMap.get(a.id) : 9999;
+        const oB = idMap.has(b.id) ? idMap.get(b.id) : 9999;
+        return oA - oB;
+      });
+      allHomeSections.forEach(s => {
+        if (idMap.has(s.id)) s.displayOrder = idMap.get(s.id);
+      });
+
+      renderHomeSectionsTable();
+
+      try {
+        const res = await authFetch('/api/home-sections/reorder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderedIds: newOrder })
+        });
+        if (!res.ok) throw new Error('Server returned error');
+        showToast('🏠 Home Screen sections order saved!');
+      } catch (err) {
+        showToast('⚠️ Error saving Home section order: ' + err.message);
+      }
+    }
+
+    async function toggleHomeSectionVisibility(id, isVisible) {
+      const sec = allHomeSections.find(s => s.id === id);
+      if (sec) sec.isVisible = isVisible;
+      renderHomeSectionsTable();
+
+      try {
+        const res = await authFetch(`/api/home-sections/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isVisible })
+        });
+        if (!res.ok) throw new Error('Server returned error');
+        showToast(isVisible ? '👁️ Section Visible on Home!' : '🙈 Section Hidden from Home');
+      } catch (err) {
+        showToast('⚠️ Error updating visibility: ' + err.message);
+        await loadHomeSections();
+      }
+    }
+
+    async function resetHomeSectionsOrder() {
+      if (!confirm('Reset all Home Screen sections to default order and make all sections visible?')) return;
+      try {
+        const res = await authFetch('/api/home-sections/reset', { method: 'POST' });
+        if (!res.ok) throw new Error('Server error');
+        const data = await res.json();
+        allHomeSections = data.sections || [];
+        renderHomeSectionsTable();
+        showToast('🔄 Home Screen layout reset to default!');
+      } catch (err) {
+        showToast('⚠️ Reset error: ' + err.message);
       }
     }
 

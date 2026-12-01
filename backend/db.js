@@ -198,8 +198,21 @@ async function createTables() {
       name_ta VARCHAR(255) NOT NULL,
       icon_name VARCHAR(64) DEFAULT 'radio',
       image_url TEXT,
+      is_visible BOOLEAN DEFAULT TRUE,
       display_order INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  const homeSectionsTable = `
+    CREATE TABLE IF NOT EXISTS home_sections (
+      id VARCHAR(64) PRIMARY KEY,
+      section_type VARCHAR(32) NOT NULL DEFAULT 'category',
+      title VARCHAR(255) NOT NULL,
+      subtitle VARCHAR(255) DEFAULT '',
+      is_visible BOOLEAN DEFAULT TRUE,
+      display_order INT DEFAULT 0,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `;
@@ -269,10 +282,16 @@ async function createTables() {
   await pool.query(stationsTable);
   await pool.query(analyticsTable);
   await pool.query(categoriesTable);
+  await pool.query(homeSectionsTable);
   await pool.query(adminUsersTable);
   await pool.query(collectionsTable);
   await pool.query(collectionItemsTable);
   await pool.query(gdriveAuthTable);
+
+  // Safe migration for existing categories table
+  try {
+    await pool.query('ALTER TABLE categories ADD COLUMN is_visible BOOLEAN DEFAULT TRUE');
+  } catch (_) {}
 }
 
 async function seedDefaultData() {
@@ -433,7 +452,53 @@ async function seedDefaultData() {
   if (gdRows[0].cnt === 0) {
     await pool.query('INSERT INTO gdrive_auth (id, is_connected) VALUES (?, ?)', ['default', 0]);
   }
+
+  // 8. Seed Home Sections if empty / sync with categories
+  await syncHomeSectionsWithCategories();
 }
+
+const DEFAULT_SPECIAL_HOME_SECTIONS = [
+  {
+    id: 'category_pills',
+    sectionType: 'special',
+    title: 'Quick Category Pills',
+    subtitle: 'Horizontal category filter chips at top of Home',
+    isVisible: true,
+    displayOrder: 0
+  },
+  {
+    id: 'featured_carousel',
+    sectionType: 'special',
+    title: 'Featured Hero Carousel',
+    subtitle: 'Auto-scrolling featured stations showcase banner',
+    isVisible: true,
+    displayOrder: 1
+  },
+  {
+    id: 'quick_picks',
+    sectionType: 'special',
+    title: 'Quick Picks Grid',
+    subtitle: '2-column Spotify-style quick play stations',
+    isVisible: true,
+    displayOrder: 2
+  },
+  {
+    id: 'recently_played',
+    sectionType: 'special',
+    title: 'Recently Played',
+    subtitle: 'User personal listening history shelf',
+    isVisible: true,
+    displayOrder: 3
+  },
+  {
+    id: 'favorites',
+    sectionType: 'special',
+    title: 'Your Favorites',
+    subtitle: 'User starred favorite stations shelf',
+    isVisible: true,
+    displayOrder: 4
+  }
+];
 
 const DEFAULT_BRANDING = {
   id: 'default',
@@ -1063,12 +1128,13 @@ async function getAllCategories() {
           nameTa: r.name_ta,
           iconName: r.icon_name || 'radio',
           imageUrl: r.image_url || '',
+          isVisible: r.is_visible === undefined || r.is_visible === null ? true : (r.is_visible !== 0 && r.is_visible !== false),
           displayOrder: r.display_order || 0
         }));
       }
     } catch (_) {}
   }
-  return DEFAULT_CATEGORIES;
+  return DEFAULT_CATEGORIES.map(c => ({ ...c, isVisible: true }));
 }
 
 async function getCategoryById(id) {
@@ -1082,6 +1148,7 @@ async function getCategoryById(id) {
     nameTa: r.name_ta,
     iconName: r.icon_name || 'radio',
     imageUrl: r.image_url || '',
+    isVisible: r.is_visible === undefined || r.is_visible === null ? true : (r.is_visible !== 0 && r.is_visible !== false),
     displayOrder: r.display_order || 0
   };
 }
@@ -1089,44 +1156,80 @@ async function getCategoryById(id) {
 async function addCategory(data) {
   if (!pool) return null;
   const id = data.id || (data.nameEn || data.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const isVis = data.isVisible !== undefined ? (data.isVisible ? 1 : 0) : 1;
   await pool.query(
-    'INSERT INTO categories (id, name_en, name_ta, icon_name, image_url, display_order) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO categories (id, name_en, name_ta, icon_name, image_url, is_visible, display_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [
       id,
       data.nameEn || data.name || '',
       data.nameTa || data.tamilName || '',
       data.iconName || 'radio',
       data.imageUrl || '',
+      isVis,
       data.displayOrder !== undefined ? parseInt(data.displayOrder, 10) : 0
     ]
   );
+
+  // Sync to home_sections
+  if (id !== 'all' && id !== 'chennai_fm') {
+    try {
+      const [maxRows] = await pool.query('SELECT COALESCE(MAX(display_order), 4) as max_order FROM home_sections');
+      const nextOrder = (maxRows[0]?.max_order || 4) + 1;
+      await pool.query(
+        'INSERT IGNORE INTO home_sections (id, section_type, title, subtitle, is_visible, display_order) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, 'category', data.nameEn || data.name || id, data.nameTa || data.tamilName || '', isVis, nextOrder]
+      );
+    } catch (_) {}
+  }
+
   return getCategoryById(id);
 }
 
 async function updateCategory(id, data) {
   if (!pool) return null;
+  const isVisVal = data.isVisible !== undefined ? (data.isVisible ? 1 : 0) : null;
   await pool.query(`
     UPDATE categories SET
       name_en = COALESCE(?, name_en),
       name_ta = COALESCE(?, name_ta),
       icon_name = COALESCE(?, icon_name),
       image_url = COALESCE(?, image_url),
+      is_visible = COALESCE(?, is_visible),
       display_order = COALESCE(?, display_order)
     WHERE id = ?
   `, [
-    data.nameEn || data.name,
-    data.nameTa || data.tamilName,
-    data.iconName,
-    data.imageUrl,
+    data.nameEn !== undefined ? data.nameEn : (data.name !== undefined ? data.name : null),
+    data.nameTa !== undefined ? data.nameTa : (data.tamilName !== undefined ? data.tamilName : null),
+    data.iconName !== undefined ? data.iconName : null,
+    data.imageUrl !== undefined ? data.imageUrl : null,
+    isVisVal,
     data.displayOrder !== undefined ? parseInt(data.displayOrder, 10) : null,
     id
   ]);
+
+  // Sync title/subtitle to home_sections if present
+  try {
+    await pool.query(`
+      UPDATE home_sections SET
+        title = COALESCE(?, title),
+        subtitle = COALESCE(?, subtitle)
+      WHERE id = ? AND section_type = 'category'
+    `, [
+      data.nameEn !== undefined ? data.nameEn : (data.name !== undefined ? data.name : null),
+      data.nameTa !== undefined ? data.nameTa : (data.tamilName !== undefined ? data.tamilName : null),
+      id
+    ]);
+  } catch (_) {}
+
   return getCategoryById(id);
 }
 
 async function deleteCategory(id) {
   if (!pool) return false;
   const [res] = await pool.query('DELETE FROM categories WHERE id = ?', [id]);
+  try {
+    await pool.query('DELETE FROM home_sections WHERE id = ? AND section_type = ?', [id, 'category']);
+  } catch (_) {}
   return res.affectedRows > 0;
 }
 
@@ -1164,6 +1267,149 @@ async function reorderCategories(orderedIds) {
   } catch (_) {}
 
   return true;
+}
+
+// ==========================================
+// HOME SCREEN SECTIONS SERVICE METHODS
+// ==========================================
+
+async function syncHomeSectionsWithCategories() {
+  if (!pool) return;
+  try {
+    // 1. Ensure special top widgets exist
+    const [existingRows] = await pool.query('SELECT id, display_order FROM home_sections');
+    const existingIds = new Set(existingRows.map(r => r.id));
+
+    for (const s of DEFAULT_SPECIAL_HOME_SECTIONS) {
+      if (!existingIds.has(s.id)) {
+        await pool.query(
+          'INSERT IGNORE INTO home_sections (id, section_type, title, subtitle, is_visible, display_order) VALUES (?, ?, ?, ?, ?, ?)',
+          [s.id, s.sectionType, s.title, s.subtitle, s.isVisible ? 1 : 0, s.displayOrder]
+        );
+        existingIds.add(s.id);
+      }
+    }
+
+    // 2. Ensure all categories (except 'all' & 'chennai_fm') exist in home_sections
+    const [catRows] = await pool.query('SELECT * FROM categories ORDER BY display_order ASC, name_en ASC');
+    let maxOrder = existingRows.reduce((max, r) => Math.max(max, Number(r.display_order || 0)), 4);
+
+    for (const c of catRows) {
+      const normId = String(c.id || '').trim().toLowerCase();
+      if (normId === 'all' || normId === 'chennai_fm') continue;
+
+      if (!existingIds.has(c.id)) {
+        maxOrder += 1;
+        await pool.query(
+          'INSERT IGNORE INTO home_sections (id, section_type, title, subtitle, is_visible, display_order) VALUES (?, ?, ?, ?, ?, ?)',
+          [c.id, 'category', c.name_en || c.id, c.name_ta || '', 1, maxOrder]
+        );
+        existingIds.add(c.id);
+      }
+    }
+  } catch (e) {
+    console.error('syncHomeSectionsWithCategories error:', e.message);
+  }
+}
+
+async function getHomeSections() {
+  if (pool) {
+    try {
+      await syncHomeSectionsWithCategories();
+      const [rows] = await pool.query('SELECT * FROM home_sections ORDER BY display_order ASC, title ASC');
+      if (rows && rows.length > 0) {
+        return rows.map(r => ({
+          id: r.id,
+          sectionType: r.section_type || 'category',
+          title: r.title || r.id,
+          subtitle: r.subtitle || '',
+          isVisible: r.is_visible !== 0 && r.is_visible !== false,
+          displayOrder: Number(r.display_order || 0)
+        }));
+      }
+    } catch (e) {
+      console.error('getHomeSections error:', e.message);
+    }
+  }
+  return [
+    ...DEFAULT_SPECIAL_HOME_SECTIONS,
+    ...DEFAULT_CATEGORIES.filter(c => c.id !== 'all' && c.id !== 'chennai_fm').map((c, idx) => ({
+      id: c.id,
+      sectionType: 'category',
+      title: c.nameEn,
+      subtitle: c.nameTa || '',
+      isVisible: true,
+      displayOrder: 5 + idx
+    }))
+  ];
+}
+
+async function updateHomeSection(id, data) {
+  if (!pool) return null;
+  const isVisVal = data.isVisible !== undefined ? (data.isVisible ? 1 : 0) : null;
+  await pool.query(`
+    UPDATE home_sections SET
+      title = COALESCE(?, title),
+      subtitle = COALESCE(?, subtitle),
+      is_visible = COALESCE(?, is_visible),
+      display_order = COALESCE(?, display_order)
+    WHERE id = ?
+  `, [
+    data.title !== undefined ? data.title : null,
+    data.subtitle !== undefined ? data.subtitle : null,
+    isVisVal,
+    data.displayOrder !== undefined ? parseInt(data.displayOrder, 10) : null,
+    id
+  ]);
+  const [rows] = await pool.query('SELECT * FROM home_sections WHERE id = ?', [id]);
+  if (!rows[0]) return null;
+  const r = rows[0];
+  return {
+    id: r.id,
+    sectionType: r.section_type || 'category',
+    title: r.title || r.id,
+    subtitle: r.subtitle || '',
+    isVisible: r.is_visible !== 0 && r.is_visible !== false,
+    displayOrder: Number(r.display_order || 0)
+  };
+}
+
+async function reorderHomeSections(orderedIds) {
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return false;
+  if (pool) {
+    try {
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        for (let i = 0; i < orderedIds.length; i++) {
+          await connection.query('UPDATE home_sections SET display_order = ? WHERE id = ?', [i, orderedIds[i]]);
+        }
+        await connection.commit();
+      } catch (err) {
+        await connection.rollback();
+        console.error('MySQL reorderHomeSections transaction error:', err.message);
+        return false;
+      } finally {
+        connection.release();
+      }
+    } catch (e) {
+      console.error('MySQL pool reorderHomeSections error:', e.message);
+      return false;
+    }
+  }
+  return true;
+}
+
+async function resetHomeSections() {
+  if (!pool) return false;
+  try {
+    await pool.query('DELETE FROM home_sections');
+    await syncHomeSectionsWithCategories();
+    return true;
+  } catch (e) {
+    console.error('resetHomeSections error:', e.message);
+    return false;
+  }
 }
 
 // ==========================================
@@ -1721,6 +1967,11 @@ module.exports = {
   updateCategory,
   deleteCategory,
   reorderCategories,
+  // Home Sections
+  getHomeSections,
+  updateHomeSection,
+  reorderHomeSections,
+  resetHomeSections,
   recordAnalyticsEvent,
   getAnalyticsSummary,
   // Auth

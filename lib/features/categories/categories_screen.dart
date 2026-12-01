@@ -62,8 +62,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         categoriesAsync.valueOrNull ?? StationCategory.defaultCategories;
     final allStations = allStationsAsync.valueOrNull ?? [];
 
-    // Filter out 'all' category for the category grid
-    final categories = rawCategories.where((c) => c.id != 'all').toList();
+    // Filter out 'all' and hidden categories for the category grid
+    final categories = rawCategories
+        .where((c) => c.id != 'all' && c.isVisible)
+        .toList();
 
     String normCat(String c) =>
         c.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
@@ -237,7 +239,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     ]);
                   },
                   child: _activeCategory != null
-                      ? _buildCategoryStationsList(allStations, _activeCategory!)
+                      ? _buildCategoryStationsList(
+                          allStations,
+                          _activeCategory!,
+                        )
                       : _buildCategoriesGrid(categories, stationCountMap),
                 ),
               ),
@@ -303,9 +308,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       ),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 1,
-        crossAxisSpacing: 14,
-        mainAxisSpacing: 14,
+        childAspectRatio: 2.8,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
       ),
       itemCount: filteredCategories.length,
       itemBuilder: (context, index) {
@@ -317,7 +322,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         return Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(8),
             onTap: () {
               setState(() {
                 _activeCategory = cat.id;
@@ -327,7 +332,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             },
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(8),
                 gradient: !hasBgImage
                     ? LinearGradient(
                         begin: Alignment.topLeft,
@@ -351,7 +356,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(8),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -386,19 +391,19 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                         ),
                       ),
                       // Smooth dark gradient overlay for optimal text readability
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.black.withAlpha(25),
-                              Colors.black.withAlpha(110),
-                              Colors.black.withAlpha(210),
-                            ],
-                          ),
-                        ),
-                      ),
+                      // Container(
+                      //   decoration: BoxDecoration(
+                      //     gradient: LinearGradient(
+                      //       begin: Alignment.topCenter,
+                      //       end: Alignment.bottomCenter,
+                      //       colors: [
+                      //         Colors.black.withAlpha(25),
+                      //         Colors.black.withAlpha(110),
+                      //         Colors.black.withAlpha(210),
+                      //       ],
+                      //     ),
+                      //   ),
+                      // ),
                     ],
 
                     // Card Content
@@ -406,56 +411,56 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                       padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           // Top Row: Just station count number (marked icon removed!)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 3.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withAlpha(85),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: Colors.white.withAlpha(40),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Text(
-                                  '$count',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                          // Row(
+                          //   mainAxisAlignment: MainAxisAlignment.end,
+                          //   children: [
+                          //     Container(
+                          //       padding: const EdgeInsets.symmetric(
+                          //         horizontal: 6,
+                          //         vertical: 3,
+                          //       ),
+                          //       decoration: BoxDecoration(
+                          //         color: Colors.black.withAlpha(100),
+                          //         borderRadius: BorderRadius.circular(2),
+                          //         border: Border.all(
+                          //           color: Colors.white.withAlpha(40),
+                          //           width: 0.8,
+                          //         ),
+                          //       ),
+                          //       child: Text(
+                          //         '$count',
+                          //         style: const TextStyle(
+                          //           color: Colors.white,
+                          //           fontSize: 11,
+                          //           fontWeight: FontWeight.bold,
+                          //         ),
+                          //       ),
+                          //     ),
+                          //   ],
+                          // ),
 
                           // Bottom Title: Category name (marked Tamil subtitle removed!)
-                          Text(
-                            cat.nameEn.toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black87,
-                                  offset: Offset(0, 1.5),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          // Text(
+                          //   cat.nameEn.toUpperCase(),
+                          //   style: const TextStyle(
+                          //     color: Colors.white,
+                          //     fontSize: 11,
+                          //     fontWeight: FontWeight.bold,
+                          //     letterSpacing: 0,
+                          //     shadows: [
+                          //       Shadow(
+                          //         color: Colors.black87,
+                          //         offset: Offset(0, 1.5),
+                          //         blurRadius: 4,
+                          //       ),
+                          //     ],
+                          //   ),
+                          //   maxLines: 2,
+                          //   overflow: TextOverflow.ellipsis,
+                          // ),
                         ],
                       ),
                     ),
@@ -514,8 +519,10 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'No stations found in this category',
-                  style:
-                      TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 15,
+                  ),
                 ),
               ],
             ),
