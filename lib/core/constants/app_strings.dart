@@ -64,4 +64,6 @@ class AppStrings {
   static const String termsConditionsUrl =
       'https://tamilradio-isai.web.app/terms-and-conditions.html';
   static const String officialWebsiteUrl = 'https://tamilradioisai.com';
+  static const String playStoreUrl =
+      'https://play.google.com/store/apps/details?id=com.tamilradio.isai.fmradio';
 }

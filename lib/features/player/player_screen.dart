@@ -286,9 +286,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                       : null;
                                   final link = station.websiteUrl.isNotEmpty
                                       ? station.websiteUrl
-                                      : (BrandConfigService.instance.websiteUrl.isNotEmpty
-                                          ? BrandConfigService.instance.websiteUrl
-                                          : 'https://play.google.com/store/apps/details?id=com.tamilradio.isai.fmradio');
+                                      : AppStrings.playStoreUrl;
                                   Share.share(
                                     '📻 Listening to ${station.name} on ${BrandConfigService.instance.appFullName}!\n\n👉 Tune in: $link',
                                     subject: station.name,

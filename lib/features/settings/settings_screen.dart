@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_strings.dart';
 import '../../services/storage/brand_config_service.dart';
 import '../../services/storage/settings_service.dart';
 import '../../shared/providers/radio_providers.dart';
@@ -196,9 +197,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     final origin = box != null
                         ? box.localToGlobal(Offset.zero) & box.size
                         : null;
-                    final appUrl = brand.websiteUrl.isNotEmpty
-                        ? brand.websiteUrl
-                        : 'https://play.google.com/store/apps/details?id=com.tamilradio.isai.fmradio';
+                    const appUrl = AppStrings.playStoreUrl;
                     final shareText = '🎵 ${brand.appFullName}\n'
                         '${brand.appTagline} • ${brand.appTaglineEn}\n\n'
                         'Tune in to 24x7 non-stop Tamil FM radio stations live:\n'
