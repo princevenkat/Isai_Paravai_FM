@@ -5,6 +5,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
+import '../../core/config/api_config.dart';
 
 class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   final AndroidEqualizer _equalizer = AndroidEqualizer();
@@ -273,6 +274,29 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
+  String _normalizePlayableUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return trimmed;
+    final cleanBase = ApiConfig.baseUrl.replaceFirst(RegExp(r'/+$'), '');
+    if (trimmed.startsWith('/api/') || trimmed.startsWith('/uploads/')) {
+      return '$cleanBase$trimmed';
+    }
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed != null && parsed.hasAuthority) {
+      final path = parsed.path;
+      final isInternalApi = path.startsWith('/api/m3u/') ||
+          path.startsWith('/api/collections/') ||
+          path.startsWith('/api/drive/') ||
+          path.startsWith('/api/media/') ||
+          path.startsWith('/uploads/');
+      if (isInternalApi || parsed.host == 'isaiparavaifm.vercel.app') {
+        final queryPart = parsed.hasQuery ? '?${parsed.query}' : '';
+        return '$cleanBase$path$queryPart';
+      }
+    }
+    return trimmed;
+  }
+
   bool _isM3uPlaylist(String url) {
     final lower = url.toLowerCase();
     // Do not treat HLS live streams (.m3u8) as static track playlists
@@ -281,14 +305,15 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<List<AudioSource>> _resolveM3uTracks(String m3uUrl, MediaItem parentMedia) async {
+    final resolvedM3uUrl = _normalizePlayableUrl(m3uUrl);
     try {
       final response = await http.get(
-        Uri.parse(m3uUrl),
+        Uri.parse(resolvedM3uUrl),
         headers: {
           'Accept': 'audio/x-mpegurl, text/plain, */*',
           'User-Agent': 'IsaiParavaiRadio/1.0.0 (Android; ExoPlayer)'
         },
-      ).timeout(const Duration(seconds: 10));
+      ).timeout(const Duration(seconds: 15));
 
       if (response.statusCode != 200) return [];
       final lines = response.body.split(RegExp(r'\r?\n'));
@@ -361,9 +386,9 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
             }
           }
         } else if (!line.startsWith('#') && (line.startsWith('http://') || line.startsWith('https://') || line.startsWith('/'))) {
-          var trackUrl = line;
+          var trackUrl = _normalizePlayableUrl(line);
           if (trackUrl.startsWith('/')) {
-            final baseUri = Uri.parse(m3uUrl);
+            final baseUri = Uri.parse(resolvedM3uUrl);
             trackUrl = '${baseUri.scheme}://${baseUri.host}${baseUri.hasPort ? ':${baseUri.port}' : ''}$trackUrl';
           }
 
@@ -424,34 +449,35 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> playMediaItem(MediaItem mediaItem) async {
     this.mediaItem.add(mediaItem);
     try {
-      final streamUrl = mediaItem.id;
+      final streamUrl = _normalizePlayableUrl(mediaItem.id);
       if (_isM3uPlaylist(streamUrl)) {
         final sources = await _resolveM3uTracks(streamUrl, mediaItem);
-        if (sources.isNotEmpty) {
-          final playlist = ConcatenatingAudioSource(
-            useLazyPreparation: true,
-            children: sources,
-          );
-          final trackItems = sources
-              .whereType<UriAudioSource>()
-              .map((s) => s.tag as MediaItem)
-              .toList();
-          queue.add(trackItems);
-          if (trackItems.isNotEmpty) {
-            this.mediaItem.add(trackItems.first);
-          }
-          await _player.setAudioSource(playlist);
-          await _player.play();
-          _reapplyEqualizer();
-          return;
+        if (sources.isEmpty) {
+          throw Exception('Playlist unavailable or empty');
         }
+        final playlist = ConcatenatingAudioSource(
+          useLazyPreparation: true,
+          children: sources,
+        );
+        final trackItems = sources
+            .whereType<UriAudioSource>()
+            .map((s) => s.tag as MediaItem)
+            .toList();
+        queue.add(trackItems);
+        if (trackItems.isNotEmpty) {
+          this.mediaItem.add(trackItems.first);
+        }
+        await _player.setAudioSource(playlist);
+        await _player.play();
+        _reapplyEqualizer();
+        return;
       }
 
       // Default single station or HLS live stream
       queue.add([mediaItem]);
       await _player.setAudioSource(
         AudioSource.uri(
-          Uri.parse(mediaItem.id),
+          Uri.parse(streamUrl),
           tag: mediaItem,
         ),
       );

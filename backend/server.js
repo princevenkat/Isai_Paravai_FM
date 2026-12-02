@@ -664,20 +664,42 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   }
 
-  function sanitizeMediaUrl(mediaUrl) {
-    if (!mediaUrl || typeof mediaUrl !== 'string') return mediaUrl;
-    if (mediaUrl.includes('.private.blob.vercel-storage.com')) {
-      const host = req.headers.host || `localhost:${PORT}`;
-      const protocol = req.headers['x-forwarded-proto'] || 'https';
-      return `${protocol}://${host}/api/media/blob?url=${encodeURIComponent(mediaUrl)}`;
-    }
-    return mediaUrl;
-  }
-
   function getBaseUrl() {
     const host = req.headers.host || `localhost:${PORT}`;
     const protocol = req.headers['x-forwarded-proto'] || (req.connection?.encrypted ? 'https' : 'http');
     return `${protocol}://${host}`;
+  }
+
+  function sanitizeMediaUrl(mediaUrl) {
+    if (!mediaUrl || typeof mediaUrl !== 'string') return mediaUrl;
+    const trimmed = mediaUrl.trim();
+    if (!trimmed) return mediaUrl;
+    const baseUrl = getBaseUrl();
+
+    if (trimmed.includes('.private.blob.vercel-storage.com')) {
+      return `${baseUrl}/api/media/blob?url=${encodeURIComponent(trimmed)}`;
+    }
+
+    // Rewrite relative backend paths to the active host
+    if (trimmed.startsWith('/api/') || trimmed.startsWith('/uploads/')) {
+      return `${baseUrl}${trimmed}`;
+    }
+
+    // Rewrite legacy/migrated backend API & media URLs (e.g. after domain change) to active host
+    try {
+      const parsed = new URL(trimmed);
+      const isInternalPath =
+        parsed.pathname.startsWith('/api/m3u/') ||
+        parsed.pathname.startsWith('/api/collections/') ||
+        parsed.pathname.startsWith('/api/drive/') ||
+        parsed.pathname.startsWith('/api/media/') ||
+        parsed.pathname.startsWith('/uploads/');
+      if (isInternalPath || parsed.hostname === 'isaiparavaifm.vercel.app') {
+        return `${baseUrl}${parsed.pathname}${parsed.search}`;
+      }
+    } catch (_) {}
+
+    return mediaUrl;
   }
 
   function checkAuth() {
@@ -857,6 +879,7 @@ const server = http.createServer(async (req, res) => {
       const enhanced = stations.map(st => ({
         ...st,
         logoUrl: sanitizeMediaUrl(st.logoUrl),
+        streamUrl: sanitizeMediaUrl(st.streamUrl),
         activeListeners: activeMap[st.id] || 0
       }));
 
@@ -883,7 +906,11 @@ const server = http.createServer(async (req, res) => {
     if (stationMatch && req.method === 'GET') {
       const station = await db.getStationById(stationMatch[1]);
       if (!station) return sendJson(404, { error: 'Station not found' });
-      return sendJson(200, station);
+      return sendJson(200, {
+        ...station,
+        logoUrl: sanitizeMediaUrl(station.logoUrl),
+        streamUrl: sanitizeMediaUrl(station.streamUrl)
+      });
     }
 
     if (pathname === '/api/stations' && req.method === 'POST') {
