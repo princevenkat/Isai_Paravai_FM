@@ -1,4 +1,5 @@
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const db = require('./db');
@@ -43,6 +44,136 @@ function pruneActiveListeners() {
 // Active listener cleanup interval (only when running as standalone server)
 if (require.main === module) {
   setInterval(pruneActiveListeners, 15000);
+}
+
+// Cached Google Play Store Stats (5 minute TTL)
+const DEFAULT_PLAY_STORE_PACKAGE = process.env.PLAY_STORE_PACKAGE || 'com.tamilradio.isai.fmradio';
+let playStoreCache = {
+  packageId: '',
+  data: null,
+  fetchedAt: 0
+};
+
+function fetchHtmlText(targetUrl) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(targetUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9'
+      },
+      timeout: 8000
+    }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        return fetchHtmlText(res.headers.location).then(resolve).catch(reject);
+      }
+      if (res.statusCode !== 200) {
+        return reject(new Error(`Google Play HTTP ${res.statusCode}`));
+      }
+      let raw = '';
+      res.setEncoding('utf8');
+      res.on('data', chunk => { raw += chunk; });
+      res.on('end', () => resolve(raw));
+    });
+    req.on('error', reject);
+    req.on('timeout', () => {
+      req.destroy(new Error('Google Play Store request timeout'));
+    });
+  });
+}
+
+async function fetchPlayStoreStats(packageId = DEFAULT_PLAY_STORE_PACKAGE, forceRefresh = false) {
+  const pkg = (packageId || DEFAULT_PLAY_STORE_PACKAGE).trim();
+  const now = Date.now();
+  if (!forceRefresh && playStoreCache.data && playStoreCache.packageId === pkg && (now - playStoreCache.fetchedAt < 5 * 60 * 1000)) {
+    return playStoreCache.data;
+  }
+
+  const playUrl = `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}&hl=en&gl=US`;
+  try {
+    const html = await fetchHtmlText(playUrl);
+    let appName = '';
+    let developer = '';
+    let downloadsDisplay = '';
+    let minInstalls = 0;
+    let downloadsExact = 0;
+    let version = '';
+    let updated = '';
+    let rating = null;
+    let reviewsCount = 0;
+    let iconUrl = '';
+
+    const ds5Match = html.match(/AF_initDataCallback\(\{key:\s*'ds:5'[\s\S]*?data:([\s\S]*?),\s*sideChannel:/);
+    if (ds5Match && ds5Match[1]) {
+      try {
+        const parsed = JSON.parse(ds5Match[1]);
+        const inner = parsed && parsed[1] && parsed[1][2] ? parsed[1][2] : null;
+        if (Array.isArray(inner)) {
+          appName = inner[0]?.[0] || '';
+          const dlTuple = inner[13];
+          if (Array.isArray(dlTuple)) {
+            downloadsDisplay = String(dlTuple[0] || '');
+            minInstalls = Number(dlTuple[1] || 0);
+            downloadsExact = Number(dlTuple[2] || minInstalls || 0);
+          }
+          developer = inner[37]?.[0] || '';
+          if (Array.isArray(inner[51])) {
+            const scoreVal = inner[51]?.[0]?.[1];
+            if (typeof scoreVal === 'number' && scoreVal > 0) {
+              rating = Number(scoreVal.toFixed(1));
+            }
+            const revVal = inner[51]?.[2]?.[1];
+            if (typeof revVal === 'number') {
+              reviewsCount = revVal;
+            }
+          }
+          iconUrl = inner[95]?.[0]?.[3]?.[2] || '';
+          const extraObj = inner.find(x => x && typeof x === 'object' && !Array.isArray(x));
+          if (extraObj) {
+            version = extraObj['141']?.[0]?.[0]?.[0] || '';
+            updated = extraObj['146']?.[0]?.[0] || '';
+          }
+        }
+      } catch (_) {}
+    }
+
+    // HTML fallback if ds:5 structure changes
+    if (!downloadsDisplay) {
+      const dlHtmlMatch = html.match(/<div class="ClM7O">([^<]+)<\/div><div class="g1rdde">Downloads<\/div>/i);
+      if (dlHtmlMatch) downloadsDisplay = dlHtmlMatch[1].trim();
+    }
+
+    const result = {
+      available: true,
+      packageId: pkg,
+      appName: appName || 'Tamil FM Radio',
+      developer: developer || 'Amigo Websolutions',
+      downloadsDisplay: downloadsDisplay || (downloadsExact > 0 ? `${downloadsExact}+` : '0+'),
+      downloadsExact,
+      minInstalls,
+      version,
+      updated,
+      rating,
+      reviewsCount,
+      iconUrl,
+      playStoreUrl: `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}`,
+      fetchedAt: new Date().toISOString()
+    };
+
+    playStoreCache = {
+      packageId: pkg,
+      data: result,
+      fetchedAt: now
+    };
+    return result;
+  } catch (err) {
+    return {
+      available: false,
+      packageId: pkg,
+      error: err.message,
+      playStoreUrl: `https://play.google.com/store/apps/details?id=${encodeURIComponent(pkg)}`,
+      fetchedAt: new Date().toISOString()
+    };
+  }
 }
 
 // MIME types for static files
@@ -1047,12 +1178,32 @@ const server = http.createServer(async (req, res) => {
           secondsAgo: Math.max(0, Math.round((Date.now() - session.lastHeartbeat) / 1000))
         });
       }
-      const summary = await db.getAnalyticsSummary({
-        count: activeListeners.size,
-        activeMap,
-        activeList
+      const [summary, playStore] = await Promise.all([
+        db.getAnalyticsSummary({
+          count: activeListeners.size,
+          activeMap,
+          activeList
+        }),
+        fetchPlayStoreStats(query.packageId || DEFAULT_PLAY_STORE_PACKAGE, false).catch(() => null)
+      ]);
+      return sendJson(200, {
+        ...(summary || {}),
+        playStore: playStore || null
       });
-      return sendJson(200, summary || {});
+    }
+
+    if (pathname === '/api/analytics/user-channels' && req.method === 'GET') {
+      const period = query.period || 'all';
+      const limit = query.limit || 250;
+      const stats = await db.getUserChannelStats({ period, limit });
+      return sendJson(200, stats);
+    }
+
+    if (pathname === '/api/playstore/stats' && req.method === 'GET') {
+      const force = query.refresh === '1' || query.refresh === 'true';
+      const pkg = query.packageId || DEFAULT_PLAY_STORE_PACKAGE;
+      const stats = await fetchPlayStoreStats(pkg, force);
+      return sendJson(200, stats);
     }
 
     // ==========================================

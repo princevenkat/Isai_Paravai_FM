@@ -1292,6 +1292,149 @@
       opacity: 0.55;
       background: rgba(0, 0, 0, 0.2);
     }
+
+    /* Google Play Store Integration Card */
+    .playstore-banner {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(34, 5, 61, 0.9) 55%, rgba(59, 130, 246, 0.1) 100%);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 18px;
+      padding: 18px 22px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .playstore-app-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 240px;
+    }
+
+    .playstore-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: rgba(16, 0, 32, 0.6);
+      flex-shrink: 0;
+    }
+
+    .playstore-metrics {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .ps-stat-box {
+      background: rgba(16, 0, 32, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 8px 14px;
+      text-align: center;
+      min-width: 100px;
+    }
+
+    .ps-stat-val {
+      font-size: 19px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.2;
+    }
+
+    .ps-stat-lbl {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-top: 2px;
+    }
+
+    /* User x Channel Breakdown Cards */
+    .user-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    .user-listen-card {
+      background: rgba(24, 0, 47, 0.55);
+      border: 1px solid rgba(75, 8, 122, 0.45);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.2s;
+    }
+
+    .user-listen-card:hover {
+      border-color: rgba(230, 0, 126, 0.45);
+    }
+
+    .user-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      gap: 10px;
+    }
+
+    .user-hms-badge {
+      background: rgba(230, 0, 126, 0.16);
+      border: 1px solid rgba(230, 0, 126, 0.35);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .user-channel-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(16, 0, 32, 0.45);
+    }
+
+    .hms-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--gold);
+      background: rgba(255, 210, 31, 0.12);
+      border: 1px solid rgba(255, 210, 31, 0.25);
+      padding: 3px 8px;
+      border-radius: 7px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 768px) {
+      .playstore-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 15px;
+      }
+      .playstore-metrics {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .user-cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1461,6 +1604,58 @@
           <div class="kpi-val" id="val-total-stations">0</div>
           <div class="kpi-sub">Active stations in MySQL</div>
         </div>
+
+        <!-- 7. Google Play Store Downloads -->
+        <div class="kpi-card" style="--kpi-accent: #34D399;">
+          <div class="kpi-header">
+            <span class="kpi-title">Play Store Downloads</span>
+            <span class="kpi-icon">▶️</span>
+          </div>
+          <div class="kpi-val" id="val-playstore-downloads" style="color: #34D399;">--</div>
+          <div class="kpi-sub" id="val-playstore-badge">Syncing Google Play...</div>
+        </div>
+      </div>
+
+      <!-- Google Play Store Live Listing Integration Banner -->
+      <div class="playstore-banner" id="playstore-banner">
+        <div class="playstore-app-info">
+          <img id="ps-app-icon" class="playstore-icon" src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200&q=80" alt="Play Store App">
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <strong id="ps-app-name" style="font-size: 15px; color: #fff;">Tamil FM Radio</strong>
+              <span class="badge" style="background: rgba(52, 211, 153, 0.16); color: #34D399; border: 1px solid rgba(52, 211, 153, 0.35);">Google Play Live</span>
+            </div>
+            <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 3px;">
+              <code id="ps-package-id" style="color: var(--gold);">com.tamilradio.isai.fmradio</code> • <span id="ps-developer">Amigo Websolutions</span>
+            </div>
+            <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;" id="ps-updated-info">
+              Fetching live store metadata...
+            </div>
+          </div>
+        </div>
+
+        <div class="playstore-metrics">
+          <div class="ps-stat-box">
+            <div class="ps-stat-val" id="ps-exact-count" style="color: #34D399;">--</div>
+            <div class="ps-stat-lbl">Play Downloads</div>
+          </div>
+          <div class="ps-stat-box">
+            <div class="ps-stat-val" id="ps-milestone-badge" style="color: var(--gold);">--</div>
+            <div class="ps-stat-lbl">Store Milestone</div>
+          </div>
+          <div class="ps-stat-box">
+            <div class="ps-stat-val" id="ps-store-version">--</div>
+            <div class="ps-stat-lbl">Store Version</div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 11.5px; justify-content: center;" onclick="syncPlayStoreNow()">
+              🔄 Sync Play Store
+            </button>
+            <a id="ps-store-link" href="https://play.google.com/store/apps/details?id=com.tamilradio.isai.fmradio" target="_blank" class="btn btn-primary" style="padding: 6px 12px; font-size: 11.5px; justify-content: center;">
+              🔗 Open Play Store
+            </a>
+          </div>
+        </div>
       </div>
 
       <!-- 7-Day Interactive Stream Activity Chart Panel -->
@@ -1526,6 +1721,37 @@
             <div id="event-log-container" style="max-height: 480px; overflow-y: auto;">Waiting for mobile telemetry events...</div>
           </div>
         </div>
+      </div>
+
+      <!-- User-wise Per-Channel Listening Duration Breakdown (Hours : Minutes : Seconds) -->
+      <div class="panel" style="margin-top: 24px;">
+        <div class="panel-header" style="flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h2 class="panel-title">🎧 Each User × Channel Listen Duration <span style="font-size: 11.5px; font-weight: 600; color: var(--gold);">(Hours : Minutes : Seconds)</span></h2>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
+              Exact hours, minutes, and seconds each listener spent on each radio channel.
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <div class="filter-pills">
+              <button class="filter-pill active" id="btn-uc-view-grouped" onclick="switchUserChannelView('grouped')">👥 By User</button>
+              <button class="filter-pill" id="btn-uc-view-table" onclick="switchUserChannelView('table')">📋 Detailed Table</button>
+            </div>
+            <div class="filter-pills">
+              <button class="filter-pill active" id="btn-uc-period-all" onclick="changeUserChannelPeriod('all')">All Time</button>
+              <button class="filter-pill" id="btn-uc-period-24h" onclick="changeUserChannelPeriod('24h')">24h</button>
+              <button class="filter-pill" id="btn-uc-period-7d" onclick="changeUserChannelPeriod('7d')">7d</button>
+              <button class="filter-pill" id="btn-uc-period-30d" onclick="changeUserChannelPeriod('30d')">30d</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
+          <input type="text" id="uc-search-input" class="leaderboard-search" style="max-width: 360px; margin-bottom: 0;" placeholder="🔍 Search user ID (e.g. 001331) or channel name..." oninput="filterUserChannelSearch(this.value)">
+          <span id="uc-summary-badge" style="font-size: 12px; color: var(--text-muted);">Loading user-channel sessions...</span>
+        </div>
+
+        <div id="user-channel-container">Loading user listening breakdown...</div>
       </div>
     </div>
 
@@ -2645,6 +2871,10 @@
     let currentLeaderboardTab = 'listen';
     let currentLeaderboardSearch = '';
     let currentEventFilter = 'all';
+    let currentUserChannelData = null;
+    let userChannelViewMode = 'grouped';
+    let userChannelPeriod = 'all';
+    let userChannelSearch = '';
 
     async function loadSummary(manual = false) {
       try {
@@ -2681,6 +2911,11 @@
           syncLabel.innerText = `Updated at ${new Date().toLocaleTimeString()}`;
         }
 
+        // 1.5 Google Play Store Live Downloads
+        if (data.playStore) {
+          renderPlayStoreStats(data.playStore);
+        }
+
         // 2. Active Streams Spotlight Banner
         renderActiveStreamsSpotlight(data.activeListenersNow || 0, data.activeSessions || []);
 
@@ -2695,6 +2930,14 @@
 
         // 6. Recent Telemetry Feed
         renderEvents();
+
+        // 7. User x Channel Listen Duration (H:M:S)
+        if (userChannelPeriod === 'all' && data.userChannelStats) {
+          currentUserChannelData = data.userChannelStats;
+          renderUserChannelStats();
+        } else if (manual) {
+          await fetchUserChannelStats(userChannelPeriod);
+        }
 
         if (manual) showToast('Analytics Synchronized');
       } catch (err) {
@@ -3011,6 +3254,255 @@
           </div>
         `;
       }).join('');
+    }
+
+    // ==========================================
+    // GOOGLE PLAY STORE DOWNLOADS INTEGRATION
+    // ==========================================
+    function renderPlayStoreStats(ps) {
+      if (!ps) return;
+      const kpiVal = document.getElementById('val-playstore-downloads');
+      const kpiSub = document.getElementById('val-playstore-badge');
+      const bannerExact = document.getElementById('ps-exact-count');
+      const bannerMilestone = document.getElementById('ps-milestone-badge');
+      const bannerVer = document.getElementById('ps-store-version');
+      const appNameEl = document.getElementById('ps-app-name');
+      const pkgEl = document.getElementById('ps-package-id');
+      const devEl = document.getElementById('ps-developer');
+      const updEl = document.getElementById('ps-updated-info');
+      const iconEl = document.getElementById('ps-app-icon');
+      const linkEl = document.getElementById('ps-store-link');
+
+      if (!ps.available) {
+        if (kpiVal) kpiVal.innerText = '--';
+        if (kpiSub) kpiSub.innerText = ps.error ? 'Sync error' : 'Play Store unavailable';
+        if (updEl) updEl.innerText = `Unable to reach Play Store (${ps.error || 'offline'})`;
+        return;
+      }
+
+      const exact = ps.downloadsExact > 0 ? Number(ps.downloadsExact).toLocaleString() : (ps.downloadsDisplay || '0');
+      const milestone = ps.downloadsDisplay || '0+';
+
+      if (kpiVal) kpiVal.innerText = exact;
+      if (kpiSub) {
+        kpiSub.innerText = `${milestone} badge${ps.version ? ` • v${ps.version}` : ''}`;
+      }
+      if (bannerExact) bannerExact.innerText = exact;
+      if (bannerMilestone) bannerMilestone.innerText = milestone;
+      if (bannerVer) bannerVer.innerText = ps.version ? `v${ps.version}` : '--';
+      if (appNameEl && ps.appName) appNameEl.innerText = ps.appName;
+      if (pkgEl && ps.packageId) pkgEl.innerText = ps.packageId;
+      if (devEl && ps.developer) devEl.innerText = ps.developer;
+      if (iconEl && ps.iconUrl) iconEl.src = ps.iconUrl;
+      if (linkEl && ps.playStoreUrl) linkEl.href = ps.playStoreUrl;
+      if (updEl) {
+        const ratingStr = ps.rating ? `⭐ ${ps.rating} (${ps.reviewsCount || 0} reviews) • ` : '';
+        updEl.innerText = `${ratingStr}${ps.updated ? `Updated ${ps.updated}` : 'Live on Google Play'}`;
+      }
+    }
+
+    async function syncPlayStoreNow() {
+      const updEl = document.getElementById('ps-updated-info');
+      if (updEl) updEl.innerText = 'Syncing live from Google Play Store...';
+      try {
+        const res = await fetch('/api/playstore/stats?refresh=1');
+        const data = await res.json();
+        renderPlayStoreStats(data);
+        if (data.available) {
+          showToast(`▶️ Google Play Synced: ${data.downloadsExact || data.downloadsDisplay} downloads`);
+        } else {
+          showToast('⚠️ Play Store sync failed: ' + (data.error || 'Error'));
+        }
+      } catch (err) {
+        showToast('⚠️ Play Store sync error: ' + err.message);
+      }
+    }
+
+    // ==========================================
+    // EACH USER x CHANNEL LISTEN DURATION (H:M:S)
+    // ==========================================
+    function switchUserChannelView(mode) {
+      userChannelViewMode = mode;
+      ['grouped', 'table'].forEach(m => {
+        const btn = document.getElementById(`btn-uc-view-${m}`);
+        if (btn) btn.classList.toggle('active', m === mode);
+      });
+      renderUserChannelStats();
+    }
+
+    async function changeUserChannelPeriod(period) {
+      userChannelPeriod = period;
+      ['all', '24h', '7d', '30d'].forEach(p => {
+        const btn = document.getElementById(`btn-uc-period-${p}`);
+        if (btn) btn.classList.toggle('active', p === period);
+      });
+      await fetchUserChannelStats(period);
+    }
+
+    async function fetchUserChannelStats(period = 'all') {
+      const container = document.getElementById('user-channel-container');
+      if (container) {
+        container.innerHTML = '<div style="color: var(--text-muted); padding: 24px; text-align: center;">Loading user listening duration...</div>';
+      }
+      try {
+        const res = await fetch(`/api/analytics/user-channels?period=${encodeURIComponent(period)}&limit=300`);
+        currentUserChannelData = await res.json();
+        renderUserChannelStats();
+      } catch (err) {
+        console.error('User channel stats error:', err);
+      }
+    }
+
+    function filterUserChannelSearch(query) {
+      userChannelSearch = (query || '').toLowerCase().trim();
+      renderUserChannelStats();
+    }
+
+    function renderUserChannelStats() {
+      const container = document.getElementById('user-channel-container');
+      const badgeEl = document.getElementById('uc-summary-badge');
+      if (!container) return;
+
+      if (!currentUserChannelData) {
+        container.innerHTML = '<div style="color: var(--text-muted); padding: 24px; text-align: center;">Waiting for listening data...</div>';
+        return;
+      }
+
+      const users = currentUserChannelData.users || [];
+      const rows = currentUserChannelData.rows || [];
+
+      if (badgeEl) {
+        badgeEl.innerText = `${users.length} listeners • ${rows.length} user-channel records`;
+      }
+
+      if (userChannelViewMode === 'table') {
+        let filteredRows = rows;
+        if (userChannelSearch) {
+          filteredRows = rows.filter(r =>
+            (r.userLabel || '').toLowerCase().includes(userChannelSearch) ||
+            (r.deviceId || '').toLowerCase().includes(userChannelSearch) ||
+            (r.stationName || '').toLowerCase().includes(userChannelSearch)
+          );
+        }
+
+        if (filteredRows.length === 0) {
+          container.innerHTML = '<div style="color: var(--text-muted); padding: 28px; text-align: center;">No matching user listening sessions found.</div>';
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="table-container" style="max-height: 540px; overflow-y: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>User (Device)</th>
+                  <th>Platform</th>
+                  <th>Channel Name</th>
+                  <th style="text-align: center;">Plays</th>
+                  <th style="text-align: center;">Hours</th>
+                  <th style="text-align: center;">Minutes</th>
+                  <th style="text-align: center;">Seconds</th>
+                  <th>Total (H:M:S)</th>
+                  <th>Last Active</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filteredRows.map(r => `
+                  <tr>
+                    <td>
+                      <strong style="color: #fff;">${escapeHtml(r.userLabel)}</strong>
+                      <div style="font-size: 10px; color: var(--text-muted);" title="${escapeHtml(r.deviceId)}">${escapeHtml(r.deviceId.substring(0, 18))}…</div>
+                    </td>
+                    <td><span class="platform-pill">${r.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span></td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 8px;">
+                        ${r.logoUrl ? `<img src="${resolveMediaUrl(r.logoUrl)}" style="width: 26px; height: 26px; border-radius: 6px; object-fit: cover;" onerror="this.style.display='none'">` : '📻'}
+                        <strong style="color: #fff;">${escapeHtml(r.stationName)}</strong>
+                      </div>
+                    </td>
+                    <td style="text-align: center;"><span class="badge" style="background: rgba(75,8,122,0.45); color: #D8CBEB;">${r.playCount}</span></td>
+                    <td style="text-align: center; font-weight: 700; color: #fff;">${r.hours}h</td>
+                    <td style="text-align: center; font-weight: 700; color: var(--text-secondary);">${r.minutes}m</td>
+                    <td style="text-align: center; font-weight: 700; color: var(--text-muted);">${r.seconds}s</td>
+                    <td><span class="hms-pill">${r.formattedHMS}</span></td>
+                    <td style="font-size: 11px; color: var(--text-muted);">${formatRelativeTime(r.lastActive)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+        return;
+      }
+
+      // Grouped by User cards view
+      let filteredUsers = users;
+      if (userChannelSearch) {
+        filteredUsers = users
+          .map(u => {
+            const matchesUser = (u.userLabel || '').toLowerCase().includes(userChannelSearch) ||
+                                (u.deviceId || '').toLowerCase().includes(userChannelSearch);
+            if (matchesUser) return u;
+            const matchingChannels = (u.channels || []).filter(ch =>
+              (ch.stationName || '').toLowerCase().includes(userChannelSearch)
+            );
+            if (matchingChannels.length > 0) {
+              return { ...u, channels: matchingChannels };
+            }
+            return null;
+          })
+          .filter(Boolean);
+      }
+
+      if (filteredUsers.length === 0) {
+        container.innerHTML = '<div style="color: var(--text-muted); padding: 28px; text-align: center;">No user listening records found for this filter.</div>';
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="user-cards-grid">
+          ${filteredUsers.slice(0, 40).map(u => `
+            <div class="user-listen-card">
+              <div class="user-card-header">
+                <div>
+                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <strong style="color: #fff; font-size: 14px;">👤 ${escapeHtml(u.userLabel)}</strong>
+                    <span class="platform-pill">${u.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;" title="Full ID: ${escapeHtml(u.deviceId)}">
+                    ${u.channelCount} channel${u.channelCount !== 1 ? 's' : ''} • ${u.totalPlays} plays • ${formatRelativeTime(u.lastActive)}
+                  </div>
+                </div>
+                <div class="user-hms-badge" title="Total listen time: ${u.hours} hours, ${u.minutes} minutes, ${u.seconds} seconds">
+                  ⏱️ ${u.formattedHMS}
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto;">
+                ${u.channels.map(ch => `
+                  <div class="user-channel-row">
+                    ${ch.logoUrl ? `<img src="${resolveMediaUrl(ch.logoUrl)}" style="width: 28px; height: 28px; border-radius: 7px; object-fit: cover; flex-shrink: 0;" onerror="this.style.display='none'">` : `<div style="width: 28px; height: 28px; border-radius: 7px; background: rgba(230,0,126,0.16); display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;">📻</div>`}
+                    <div style="flex: 1; min-width: 0;">
+                      <div style="font-size: 12.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${escapeHtml(ch.stationName)}
+                      </div>
+                      <div style="display: flex; align-items: center; gap: 8px; margin-top: 3px;">
+                        <div style="flex: 1; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden;">
+                          <div style="width: ${ch.sharePercent || 0}%; height: 100%; background: var(--gradient-brand);"></div>
+                        </div>
+                        <span style="font-size: 10px; color: var(--text-muted); white-space: nowrap;">${ch.playCount} plays</span>
+                      </div>
+                    </div>
+                    <div class="hms-pill" title="${ch.hours}h ${ch.minutes}m ${ch.seconds}s">
+                      ${ch.formattedHMS}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
     }
 
     async function loadBranding() {

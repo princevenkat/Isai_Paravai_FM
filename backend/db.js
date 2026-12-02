@@ -1078,7 +1078,8 @@ async function getAnalyticsSummary(activeParam = 0) {
           deviceId: e.deviceId,
           platform: e.platform || 'android',
           timestamp: e.timestamp
-        }))
+        })),
+        userChannelStats: await getUserChannelStats({ period: 'all', limit: 150 })
       };
     } catch (err) {
       console.error('getAnalyticsSummary error:', err);
@@ -1100,8 +1101,159 @@ async function getAnalyticsSummary(activeParam = 0) {
     topByListenTime: [],
     platforms: [],
     history: [],
-    recentEvents: []
+    recentEvents: [],
+    userChannelStats: { users: [], rows: [], totalUsers: 0, totalPairs: 0 }
   };
+}
+
+function breakdownHMS(totalSeconds) {
+  const s = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const hours = Math.floor(s / 3600);
+  const minutes = Math.floor((s % 3600) / 60);
+  const seconds = s % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return {
+    totalSeconds: s,
+    hours,
+    minutes,
+    seconds,
+    formattedHMS: `${hours}h ${pad(minutes)}m ${pad(seconds)}s`
+  };
+}
+
+function formatDeviceTag(deviceId) {
+  if (!deviceId) return 'Anonymous';
+  const parts = String(deviceId).split('_');
+  if (parts.length >= 3 && parts[parts.length - 1]) {
+    return `Device #${parts[parts.length - 1]}`;
+  }
+  if (deviceId.length > 10) {
+    return `Device …${deviceId.slice(-6)}`;
+  }
+  return String(deviceId);
+}
+
+async function getUserChannelStats({ period = 'all', limit = 200 } = {}) {
+  if (!pool) {
+    return { users: [], rows: [], totalUsers: 0, totalPairs: 0 };
+  }
+  try {
+    let timeClause = '';
+    if (period === '24h') {
+      timeClause = 'AND created_at >= NOW() - INTERVAL 24 HOUR';
+    } else if (period === '7d') {
+      timeClause = 'AND created_at >= NOW() - INTERVAL 7 DAY';
+    } else if (period === '30d') {
+      timeClause = 'AND created_at >= NOW() - INTERVAL 30 DAY';
+    }
+
+    const [rawRows] = await pool.query(`
+      SELECT
+        device_id,
+        station_id,
+        MAX(station_name) as station_name,
+        COALESCE(SUM(CASE WHEN type = 'listen' THEN duration_seconds ELSE 0 END), 0) as total_seconds,
+        COALESCE(SUM(CASE WHEN type = 'listen' THEN 1 ELSE 0 END), 0) as play_count,
+        COALESCE(SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END), 0) as view_count,
+        MAX(platform) as platform,
+        MAX(created_at) as last_active
+      FROM analytics_events
+      WHERE device_id IS NOT NULL AND device_id != '' ${timeClause}
+      GROUP BY device_id, station_id
+      HAVING total_seconds > 0 OR play_count > 0
+      ORDER BY total_seconds DESC, play_count DESC
+      LIMIT ?
+    `, [Math.min(Math.max(parseInt(limit, 10) || 200, 10), 1000)]);
+
+    const allStationsList = await getAllStations();
+    const stationMap = new Map(allStationsList.map(st => [st.id, st]));
+
+    const flatRows = rawRows.map(r => {
+      const secs = Number(r.total_seconds || 0);
+      const hms = breakdownHMS(secs);
+      const st = stationMap.get(r.station_id);
+      return {
+        deviceId: r.device_id,
+        userLabel: formatDeviceTag(r.device_id),
+        platform: r.platform || 'android',
+        stationId: r.station_id,
+        stationName: st ? st.name : (r.station_name || r.station_id),
+        tamilName: st ? st.tamilName : '',
+        logoUrl: st ? st.logoUrl : '',
+        playCount: Number(r.play_count || 0),
+        viewCount: Number(r.view_count || 0),
+        ...hms,
+        lastActive: r.last_active
+      };
+    });
+
+    // Group by user (device_id)
+    const usersMap = new Map();
+    for (const row of flatRows) {
+      if (!usersMap.has(row.deviceId)) {
+        usersMap.set(row.deviceId, {
+          deviceId: row.deviceId,
+          userLabel: row.userLabel,
+          platform: row.platform,
+          totalSeconds: 0,
+          totalPlays: 0,
+          lastActive: row.lastActive,
+          channels: []
+        });
+      }
+      const u = usersMap.get(row.deviceId);
+      u.totalSeconds += row.totalSeconds;
+      u.totalPlays += row.playCount;
+      if (row.lastActive && (!u.lastActive || new Date(row.lastActive) > new Date(u.lastActive))) {
+        u.lastActive = row.lastActive;
+      }
+      u.channels.push({
+        stationId: row.stationId,
+        stationName: row.stationName,
+        tamilName: row.tamilName,
+        logoUrl: row.logoUrl,
+        playCount: row.playCount,
+        viewCount: row.viewCount,
+        totalSeconds: row.totalSeconds,
+        hours: row.hours,
+        minutes: row.minutes,
+        seconds: row.seconds,
+        formattedHMS: row.formattedHMS,
+        lastActive: row.lastActive
+      });
+    }
+
+    const users = Array.from(usersMap.values())
+      .map(u => {
+        const hms = breakdownHMS(u.totalSeconds);
+        u.channels.sort((a, b) => b.totalSeconds - a.totalSeconds || b.playCount - a.playCount);
+        const channelsWithShare = u.channels.map(ch => ({
+          ...ch,
+          sharePercent: u.totalSeconds > 0 ? Math.round((ch.totalSeconds / u.totalSeconds) * 100) : 0
+        }));
+        return {
+          deviceId: u.deviceId,
+          userLabel: u.userLabel,
+          platform: u.platform,
+          ...hms,
+          totalPlays: u.totalPlays,
+          channelCount: channelsWithShare.length,
+          lastActive: u.lastActive,
+          channels: channelsWithShare
+        };
+      })
+      .sort((a, b) => b.totalSeconds - a.totalSeconds || b.totalPlays - a.totalPlays);
+
+    return {
+      users,
+      rows: flatRows,
+      totalUsers: users.length,
+      totalPairs: flatRows.length
+    };
+  } catch (err) {
+    console.error('getUserChannelStats error:', err.message);
+    return { users: [], rows: [], totalUsers: 0, totalPairs: 0 };
+  }
 }
 
 function formatSeconds(totalSeconds) {
@@ -1974,6 +2126,7 @@ module.exports = {
   resetHomeSections,
   recordAnalyticsEvent,
   getAnalyticsSummary,
+  getUserChannelStats,
   // Auth
   generateAuthToken,
   verifyAuthToken,
