@@ -4,6 +4,7 @@
   "description": "Dynamic Web Backend & Analytics Tracking for Isai Paravai FM - Tamil Radio",
   "main": "server.js",
   "scripts": {
+    "build": "node -e \"console.log('Backend ready - no build step required')\"",
     "start": "node server.js",
     "seed": "python scripts/seed.py"
   },
