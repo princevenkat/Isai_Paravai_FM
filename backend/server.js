@@ -1155,6 +1155,8 @@ const server = http.createServer(async (req, res) => {
       }
       activeListeners.set(body.deviceId, {
         stationId: body.stationId,
+        deviceModel: body.deviceModel || '',
+        osVersion: body.osVersion || '',
         lastHeartbeat: Date.now()
       });
       return sendJson(200, { success: true, activeListeners: activeListeners.size });
@@ -1172,6 +1174,8 @@ const server = http.createServer(async (req, res) => {
             : (deviceId.length > 10 ? `Device …${deviceId.slice(-6)}` : deviceId);
         activeList.push({
           deviceId: shortLabel,
+          deviceModel: session.deviceModel || '',
+          osVersion: session.osVersion || '',
           rawDeviceId: deviceId,
           stationId: session.stationId,
           lastHeartbeat: session.lastHeartbeat,
@@ -1193,9 +1197,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/analytics/user-channels' && req.method === 'GET') {
-      const period = query.period || 'all';
-      const limit = query.limit || 250;
-      const stats = await db.getUserChannelStats({ period, limit });
+      const stats = await db.getUserChannelStats({
+        period: query.period || 'all',
+        page: query.page || 1,
+        pageSize: query.pageSize || 10,
+        search: query.search || '',
+        stationId: query.stationId || 'all',
+        sortBy: query.sortBy || 'time',
+        view: query.view || 'users'
+      });
       return sendJson(200, stats);
     }
 

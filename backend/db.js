@@ -183,6 +183,8 @@ async function createTables() {
       station_name VARCHAR(255) NOT NULL,
       duration_seconds INT DEFAULT 0,
       device_id VARCHAR(128) DEFAULT '',
+      device_model VARCHAR(128) DEFAULT '',
+      os_version VARCHAR(32) DEFAULT '',
       platform VARCHAR(32) DEFAULT 'android',
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_station (station_id),
@@ -288,9 +290,15 @@ async function createTables() {
   await pool.query(collectionItemsTable);
   await pool.query(gdriveAuthTable);
 
-  // Safe migration for existing categories table
+  // Safe migrations for existing tables
   try {
     await pool.query('ALTER TABLE categories ADD COLUMN is_visible BOOLEAN DEFAULT TRUE');
+  } catch (_) {}
+  try {
+    await pool.query("ALTER TABLE analytics_events ADD COLUMN device_model VARCHAR(128) DEFAULT ''");
+  } catch (_) {}
+  try {
+    await pool.query("ALTER TABLE analytics_events ADD COLUMN os_version VARCHAR(32) DEFAULT ''");
   } catch (_) {}
 }
 
@@ -870,8 +878,8 @@ async function recordAnalyticsEvent(event) {
   // 1. Insert into analytics_events
   await pool.query(`
     INSERT INTO analytics_events (
-      id, type, station_id, station_name, duration_seconds, device_id, platform
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      id, type, station_id, station_name, duration_seconds, device_id, device_model, os_version, platform
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [
     id,
     event.type,
@@ -879,6 +887,8 @@ async function recordAnalyticsEvent(event) {
     event.stationName,
     event.durationSeconds || 0,
     event.deviceId || '',
+    event.deviceModel || event.deviceName || '',
+    event.osVersion || '',
     event.platform || 'android'
   ]);
 
@@ -983,7 +993,9 @@ async function getAnalyticsSummary(activeParam = 0) {
       // 9. Recent Telemetry Events
       const [recentEvents] = await pool.query(`
         SELECT id, type, station_id as stationId, station_name as stationName,
-               duration_seconds as durationSeconds, device_id as deviceId, platform, created_at as timestamp
+               duration_seconds as durationSeconds, device_id as deviceId,
+               device_model as deviceModel, os_version as osVersion,
+               platform, created_at as timestamp
         FROM analytics_events
         ORDER BY created_at DESC
         LIMIT 40
@@ -1008,6 +1020,8 @@ async function getAnalyticsSummary(activeParam = 0) {
         const st = stationMap.get(item.stationId);
         return {
           deviceId: item.deviceId,
+          deviceModel: item.deviceModel || '',
+          osVersion: item.osVersion || '',
           stationId: item.stationId,
           secondsAgo: item.secondsAgo,
           stationName: st ? st.name : item.stationId,
@@ -1076,10 +1090,12 @@ async function getAnalyticsSummary(activeParam = 0) {
           durationSeconds: Number(e.durationSeconds || 0),
           formattedDuration: formatSeconds(Number(e.durationSeconds || 0)),
           deviceId: e.deviceId,
+          deviceModel: e.deviceModel || '',
+          osVersion: e.osVersion || '',
           platform: e.platform || 'android',
           timestamp: e.timestamp
         })),
-        userChannelStats: await getUserChannelStats({ period: 'all', limit: 150 })
+        userChannelStats: await getUserChannelStats({ period: 'all', page: 1, pageSize: 10 })
       };
     } catch (err) {
       console.error('getAnalyticsSummary error:', err);
@@ -1102,7 +1118,7 @@ async function getAnalyticsSummary(activeParam = 0) {
     platforms: [],
     history: [],
     recentEvents: [],
-    userChannelStats: { users: [], rows: [], totalUsers: 0, totalPairs: 0 }
+    userChannelStats: { users: [], rows: [], totalUsers: 0, totalPairs: 0, page: 1, pageSize: 10, totalPages: 1 }
   };
 }
 
@@ -1133,10 +1149,31 @@ function formatDeviceTag(deviceId) {
   return String(deviceId);
 }
 
-async function getUserChannelStats({ period = 'all', limit = 200 } = {}) {
+async function getUserChannelStats({
+  period = 'all',
+  page = 1,
+  pageSize = 10,
+  search = '',
+  stationId = 'all',
+  sortBy = 'time',
+  view = 'users'
+} = {}) {
+  const safePageSize = Math.min(Math.max(parseInt(pageSize, 10) || 10, 5), 50);
+  const safePage = Math.max(parseInt(page, 10) || 1, 1);
+  const offset = (safePage - 1) * safePageSize;
+
   if (!pool) {
-    return { users: [], rows: [], totalUsers: 0, totalPairs: 0 };
+    return {
+      users: [],
+      rows: [],
+      totalUsers: 0,
+      totalPairs: 0,
+      page: safePage,
+      pageSize: safePageSize,
+      totalPages: 1
+    };
   }
+
   try {
     let timeClause = '';
     if (period === '24h') {
@@ -1147,7 +1184,156 @@ async function getUserChannelStats({ period = 'all', limit = 200 } = {}) {
       timeClause = 'AND created_at >= NOW() - INTERVAL 30 DAY';
     }
 
-    const [rawRows] = await pool.query(`
+    const params = [];
+    let filterClause = '';
+
+    if (stationId && stationId !== 'all') {
+      filterClause += ' AND station_id = ?';
+      params.push(stationId);
+    }
+
+    const cleanSearch = String(search || '').trim();
+    if (cleanSearch) {
+      filterClause += ' AND (device_id LIKE ? OR device_model LIKE ? OR station_name LIKE ? OR station_id LIKE ?)';
+      const likeTerm = `%${cleanSearch}%`;
+      params.push(likeTerm, likeTerm, likeTerm, likeTerm);
+    }
+
+    const orderExpr = sortBy === 'plays'
+      ? 'total_plays DESC, total_seconds DESC'
+      : (sortBy === 'recent'
+        ? 'last_active DESC, total_seconds DESC'
+        : 'total_seconds DESC, total_plays DESC');
+
+    const allStationsList = await getAllStations();
+    const stationMap = new Map(allStationsList.map(st => [st.id, st]));
+
+    // 1. Flat User x Channel Paginated View (for table mode)
+    if (view === 'table') {
+      const [countRows] = await pool.query(`
+        SELECT COUNT(*) as total FROM (
+          SELECT device_id, station_id,
+            COALESCE(SUM(CASE WHEN type = 'listen' THEN duration_seconds ELSE 0 END), 0) as total_seconds,
+            COALESCE(SUM(CASE WHEN type = 'listen' THEN 1 ELSE 0 END), 0) as total_plays
+          FROM analytics_events
+          WHERE device_id IS NOT NULL AND device_id != '' ${timeClause} ${filterClause}
+          GROUP BY device_id, station_id
+          HAVING total_seconds > 0 OR total_plays > 0
+        ) sub
+      `, params);
+
+      const totalPairs = Number(countRows[0]?.total || 0);
+      const totalPages = Math.max(1, Math.ceil(totalPairs / safePageSize));
+
+      const [rawRows] = await pool.query(`
+        SELECT
+          device_id,
+          station_id,
+          MAX(station_name) as station_name,
+          COALESCE(SUM(CASE WHEN type = 'listen' THEN duration_seconds ELSE 0 END), 0) as total_seconds,
+          COALESCE(SUM(CASE WHEN type = 'listen' THEN 1 ELSE 0 END), 0) as total_plays,
+          COALESCE(SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END), 0) as view_count,
+          MAX(platform) as platform,
+          MAX(NULLIF(device_model, '')) as device_model,
+          MAX(NULLIF(os_version, '')) as os_version,
+          MAX(created_at) as last_active
+        FROM analytics_events
+        WHERE device_id IS NOT NULL AND device_id != '' ${timeClause} ${filterClause}
+        GROUP BY device_id, station_id
+        HAVING total_seconds > 0 OR total_plays > 0
+        ORDER BY ${orderExpr}
+        LIMIT ? OFFSET ?
+      `, [...params, safePageSize, offset]);
+
+      const rows = rawRows.map(r => {
+        const secs = Number(r.total_seconds || 0);
+        const hms = breakdownHMS(secs);
+        const st = stationMap.get(r.station_id);
+        return {
+          deviceId: r.device_id,
+          userLabel: formatDeviceTag(r.device_id),
+          deviceModel: r.device_model || '',
+          osVersion: r.os_version || '',
+          platform: r.platform || 'android',
+          stationId: r.station_id,
+          stationName: st ? st.name : (r.station_name || r.station_id),
+          tamilName: st ? st.tamilName : '',
+          logoUrl: st ? st.logoUrl : '',
+          playCount: Number(r.total_plays || 0),
+          viewCount: Number(r.view_count || 0),
+          ...hms,
+          lastActive: r.last_active
+        };
+      });
+
+      return {
+        users: [],
+        rows,
+        totalUsers: totalPairs,
+        totalPairs,
+        page: safePage,
+        pageSize: safePageSize,
+        totalPages
+      };
+    }
+
+    // 2. Paginated Grouped-By-User View (Master-Detail: scalable to 100k+ users!)
+    const [userCountRes] = await pool.query(`
+      SELECT COUNT(*) as total FROM (
+        SELECT device_id,
+          COALESCE(SUM(CASE WHEN type = 'listen' THEN duration_seconds ELSE 0 END), 0) as total_seconds,
+          COALESCE(SUM(CASE WHEN type = 'listen' THEN 1 ELSE 0 END), 0) as total_plays
+        FROM analytics_events
+        WHERE device_id IS NOT NULL AND device_id != '' ${timeClause} ${filterClause}
+        GROUP BY device_id
+        HAVING total_seconds > 0 OR total_plays > 0
+      ) u
+    `, params);
+
+    const totalUsers = Number(userCountRes[0]?.total || 0);
+    const totalPages = Math.max(1, Math.ceil(totalUsers / safePageSize));
+
+    const [pagedUserRows] = await pool.query(`
+      SELECT
+        device_id,
+        MAX(platform) as platform,
+        MAX(NULLIF(device_model, '')) as device_model,
+        MAX(NULLIF(os_version, '')) as os_version,
+        COALESCE(SUM(CASE WHEN type = 'listen' THEN duration_seconds ELSE 0 END), 0) as total_seconds,
+        COALESCE(SUM(CASE WHEN type = 'listen' THEN 1 ELSE 0 END), 0) as total_plays,
+        COUNT(DISTINCT CASE WHEN type = 'listen' THEN station_id ELSE NULL END) as channel_count,
+        MAX(created_at) as last_active
+      FROM analytics_events
+      WHERE device_id IS NOT NULL AND device_id != '' ${timeClause} ${filterClause}
+      GROUP BY device_id
+      HAVING total_seconds > 0 OR total_plays > 0
+      ORDER BY ${orderExpr}
+      LIMIT ? OFFSET ?
+    `, [...params, safePageSize, offset]);
+
+    if (!pagedUserRows || pagedUserRows.length === 0) {
+      return {
+        users: [],
+        rows: [],
+        totalUsers,
+        totalPairs: 0,
+        page: safePage,
+        pageSize: safePageSize,
+        totalPages
+      };
+    }
+
+    // Fetch per-channel breakdown ONLY for the users on this current page
+    const deviceIds = pagedUserRows.map(r => r.device_id);
+    const placeholders = deviceIds.map(() => '?').join(',');
+    const chParams = [...deviceIds];
+    let chExtra = '';
+    if (stationId && stationId !== 'all') {
+      chExtra += ' AND station_id = ?';
+      chParams.push(stationId);
+    }
+
+    const [channelRows] = await pool.query(`
       SELECT
         device_id,
         station_id,
@@ -1155,27 +1341,23 @@ async function getUserChannelStats({ period = 'all', limit = 200 } = {}) {
         COALESCE(SUM(CASE WHEN type = 'listen' THEN duration_seconds ELSE 0 END), 0) as total_seconds,
         COALESCE(SUM(CASE WHEN type = 'listen' THEN 1 ELSE 0 END), 0) as play_count,
         COALESCE(SUM(CASE WHEN type = 'view' THEN 1 ELSE 0 END), 0) as view_count,
-        MAX(platform) as platform,
         MAX(created_at) as last_active
       FROM analytics_events
-      WHERE device_id IS NOT NULL AND device_id != '' ${timeClause}
+      WHERE device_id IN (${placeholders}) ${timeClause} ${chExtra}
       GROUP BY device_id, station_id
       HAVING total_seconds > 0 OR play_count > 0
       ORDER BY total_seconds DESC, play_count DESC
-      LIMIT ?
-    `, [Math.min(Math.max(parseInt(limit, 10) || 200, 10), 1000)]);
+    `, chParams);
 
-    const allStationsList = await getAllStations();
-    const stationMap = new Map(allStationsList.map(st => [st.id, st]));
-
-    const flatRows = rawRows.map(r => {
+    const channelsByDevice = new Map();
+    for (const r of channelRows) {
+      if (!channelsByDevice.has(r.device_id)) {
+        channelsByDevice.set(r.device_id, []);
+      }
       const secs = Number(r.total_seconds || 0);
       const hms = breakdownHMS(secs);
       const st = stationMap.get(r.station_id);
-      return {
-        deviceId: r.device_id,
-        userLabel: formatDeviceTag(r.device_id),
-        platform: r.platform || 'android',
+      channelsByDevice.get(r.device_id).push({
         stationId: r.station_id,
         stationName: st ? st.name : (r.station_name || r.station_id),
         tamilName: st ? st.tamilName : '',
@@ -1184,75 +1366,51 @@ async function getUserChannelStats({ period = 'all', limit = 200 } = {}) {
         viewCount: Number(r.view_count || 0),
         ...hms,
         lastActive: r.last_active
-      };
-    });
-
-    // Group by user (device_id)
-    const usersMap = new Map();
-    for (const row of flatRows) {
-      if (!usersMap.has(row.deviceId)) {
-        usersMap.set(row.deviceId, {
-          deviceId: row.deviceId,
-          userLabel: row.userLabel,
-          platform: row.platform,
-          totalSeconds: 0,
-          totalPlays: 0,
-          lastActive: row.lastActive,
-          channels: []
-        });
-      }
-      const u = usersMap.get(row.deviceId);
-      u.totalSeconds += row.totalSeconds;
-      u.totalPlays += row.playCount;
-      if (row.lastActive && (!u.lastActive || new Date(row.lastActive) > new Date(u.lastActive))) {
-        u.lastActive = row.lastActive;
-      }
-      u.channels.push({
-        stationId: row.stationId,
-        stationName: row.stationName,
-        tamilName: row.tamilName,
-        logoUrl: row.logoUrl,
-        playCount: row.playCount,
-        viewCount: row.viewCount,
-        totalSeconds: row.totalSeconds,
-        hours: row.hours,
-        minutes: row.minutes,
-        seconds: row.seconds,
-        formattedHMS: row.formattedHMS,
-        lastActive: row.lastActive
       });
     }
 
-    const users = Array.from(usersMap.values())
-      .map(u => {
-        const hms = breakdownHMS(u.totalSeconds);
-        u.channels.sort((a, b) => b.totalSeconds - a.totalSeconds || b.playCount - a.playCount);
-        const channelsWithShare = u.channels.map(ch => ({
-          ...ch,
-          sharePercent: u.totalSeconds > 0 ? Math.round((ch.totalSeconds / u.totalSeconds) * 100) : 0
-        }));
-        return {
-          deviceId: u.deviceId,
-          userLabel: u.userLabel,
-          platform: u.platform,
-          ...hms,
-          totalPlays: u.totalPlays,
-          channelCount: channelsWithShare.length,
-          lastActive: u.lastActive,
-          channels: channelsWithShare
-        };
-      })
-      .sort((a, b) => b.totalSeconds - a.totalSeconds || b.totalPlays - a.totalPlays);
+    const users = pagedUserRows.map(u => {
+      const totalSecs = Number(u.total_seconds || 0);
+      const hms = breakdownHMS(totalSecs);
+      const chList = (channelsByDevice.get(u.device_id) || []).map(ch => ({
+        ...ch,
+        sharePercent: totalSecs > 0 ? Math.round((ch.totalSeconds / totalSecs) * 100) : 0
+      }));
+      return {
+        deviceId: u.device_id,
+        userLabel: formatDeviceTag(u.device_id),
+        deviceModel: u.device_model || '',
+        osVersion: u.os_version || '',
+        platform: u.platform || 'android',
+        ...hms,
+        totalPlays: Number(u.total_plays || 0),
+        channelCount: chList.length || Number(u.channel_count || 0),
+        lastActive: u.last_active,
+        topChannel: chList[0] ? chList[0].stationName : '',
+        channels: chList
+      };
+    });
 
     return {
       users,
-      rows: flatRows,
-      totalUsers: users.length,
-      totalPairs: flatRows.length
+      rows: [],
+      totalUsers,
+      totalPairs: channelRows.length,
+      page: safePage,
+      pageSize: safePageSize,
+      totalPages
     };
   } catch (err) {
     console.error('getUserChannelStats error:', err.message);
-    return { users: [], rows: [], totalUsers: 0, totalPairs: 0 };
+    return {
+      users: [],
+      rows: [],
+      totalUsers: 0,
+      totalPairs: 0,
+      page: safePage,
+      pageSize: safePageSize,
+      totalPages: 1
+    };
   }
 }
 

@@ -1355,56 +1355,92 @@
       margin-top: 2px;
     }
 
-    /* User x Channel Breakdown Cards */
-    .user-cards-grid {
+    /* Master-Detail Paginated User x Channel Styles */
+    .uc-master-row {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .uc-master-row:hover {
+      background: rgba(230, 0, 126, 0.08) !important;
+    }
+
+    .uc-master-row.expanded {
+      background: rgba(230, 0, 126, 0.12) !important;
+    }
+
+    .uc-detail-row {
+      background: rgba(16, 0, 32, 0.72) !important;
+    }
+
+    .uc-detail-drawer {
+      padding: 12px 16px;
+      border-left: 3px solid var(--magenta);
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 8px;
     }
 
-    .user-listen-card {
-      background: rgba(24, 0, 47, 0.55);
-      border: 1px solid rgba(75, 8, 122, 0.45);
-      border-radius: 16px;
-      padding: 16px;
+    .uc-channel-mini {
       display: flex;
-      flex-direction: column;
-      gap: 12px;
-      transition: border-color 0.2s;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(34, 5, 61, 0.65);
+      border: 1px solid rgba(75, 8, 122, 0.45);
     }
 
-    .user-listen-card:hover {
-      border-color: rgba(230, 0, 126, 0.45);
+    .uc-expand-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--card-border);
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
     }
 
-    .user-card-header {
+    .uc-master-row.expanded .uc-expand-btn {
+      background: rgba(230, 0, 126, 0.25);
+      border-color: var(--magenta);
+      color: #fff;
+    }
+
+    .uc-pagination-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-bottom: 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--card-border);
     }
 
-    .user-hms-badge {
-      background: rgba(230, 0, 126, 0.16);
-      border: 1px solid rgba(230, 0, 126, 0.35);
+    .page-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--card-border);
       color: #fff;
-      padding: 5px 10px;
-      border-radius: 10px;
+      border-radius: 8px;
+      padding: 5px 11px;
       font-size: 12px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
     }
 
-    .user-channel-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 7px 9px;
-      border-radius: 10px;
-      background: rgba(16, 0, 32, 0.45);
+    .page-btn:hover:not(:disabled) {
+      background: rgba(230, 0, 126, 0.25);
+      border-color: var(--magenta);
+    }
+
+    .page-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
     }
 
     .hms-pill {
@@ -1431,8 +1467,14 @@
         grid-template-columns: repeat(2, 1fr);
         gap: 8px;
       }
-      .user-cards-grid {
+      .uc-detail-drawer {
         grid-template-columns: 1fr;
+        padding: 10px;
+      }
+      .uc-pagination-bar {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
       }
     }
   </style>
@@ -1727,15 +1769,15 @@
       <div class="panel" style="margin-top: 24px;">
         <div class="panel-header" style="flex-wrap: wrap; gap: 12px;">
           <div>
-            <h2 class="panel-title">🎧 Each User × Channel Listen Duration <span style="font-size: 11.5px; font-weight: 600; color: var(--gold);">(Hours : Minutes : Seconds)</span></h2>
+            <h2 class="panel-title">🎧 Listeners × Channel Listen Duration <span style="font-size: 11.5px; font-weight: 600; color: var(--gold);">(Hours : Minutes : Seconds)</span></h2>
             <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
-              Exact hours, minutes, and seconds each listener spent on each radio channel.
+              Compact paginated listener view. Click any user row to expand all channels they listened to.
             </div>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
             <div class="filter-pills">
-              <button class="filter-pill active" id="btn-uc-view-grouped" onclick="switchUserChannelView('grouped')">👥 By User</button>
-              <button class="filter-pill" id="btn-uc-view-table" onclick="switchUserChannelView('table')">📋 Detailed Table</button>
+              <button class="filter-pill active" id="btn-uc-view-users" onclick="switchUserChannelView('users')">👥 By User (Compact)</button>
+              <button class="filter-pill" id="btn-uc-view-table" onclick="switchUserChannelView('table')">📋 Channel Logs</button>
             </div>
             <div class="filter-pills">
               <button class="filter-pill active" id="btn-uc-period-all" onclick="changeUserChannelPeriod('all')">All Time</button>
@@ -1746,12 +1788,41 @@
           </div>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
-          <input type="text" id="uc-search-input" class="leaderboard-search" style="max-width: 360px; margin-bottom: 0;" placeholder="🔍 Search user ID (e.g. 001331) or channel name..." oninput="filterUserChannelSearch(this.value)">
-          <span id="uc-summary-badge" style="font-size: 12px; color: var(--text-muted);">Loading user-channel sessions...</span>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; flex: 1; min-width: 260px;">
+            <input type="text" id="uc-search-input" class="leaderboard-search" style="max-width: 260px; margin-bottom: 0;" placeholder="🔍 Search user ID or channel..." oninput="handleUserChannelSearch(this.value)">
+            <select id="uc-station-filter" class="form-control" style="max-width: 200px; padding: 7px 10px; font-size: 12px;" onchange="changeUserChannelStation(this.value)">
+              <option value="all">📻 All Channels</option>
+            </select>
+            <select id="uc-sort-filter" class="form-control" style="max-width: 160px; padding: 7px 10px; font-size: 12px;" onchange="changeUserChannelSort(this.value)">
+              <option value="time">⏱️ Top Listen Time</option>
+              <option value="plays">🎧 Most Plays</option>
+              <option value="recent">🕒 Most Recent</option>
+            </select>
+          </div>
+          <span id="uc-summary-badge" style="font-size: 12px; color: var(--text-muted);">Loading listeners...</span>
         </div>
 
         <div id="user-channel-container">Loading user listening breakdown...</div>
+
+        <!-- Clean Pagination Bar -->
+        <div class="uc-pagination-bar" id="uc-pagination-bar" style="display: none;">
+          <div style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-muted);">
+            <span id="uc-page-info">Showing 1–10 of 0</span>
+            <select id="uc-page-size" class="form-control" style="width: auto; padding: 4px 8px; font-size: 11.5px;" onchange="changeUserChannelPageSize(this.value)">
+              <option value="10" selected>10 / page</option>
+              <option value="25">25 / page</option>
+              <option value="50">50 / page</option>
+            </select>
+          </div>
+          <div style="display: flex; gap: 6px; align-items: center; justify-content: center;">
+            <button class="page-btn" id="uc-btn-first" onclick="goToUserChannelPage(1)">«</button>
+            <button class="page-btn" id="uc-btn-prev" onclick="goToUserChannelPage(userChannelPage - 1)">‹ Prev</button>
+            <span id="uc-page-num" style="font-size: 12px; font-weight: 700; color: #fff; padding: 0 8px;">Page 1 / 1</span>
+            <button class="page-btn" id="uc-btn-next" onclick="goToUserChannelPage(userChannelPage + 1)">Next ›</button>
+            <button class="page-btn" id="uc-btn-last" onclick="goToUserChannelPage(userChannelTotalPages)">»</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2872,9 +2943,16 @@
     let currentLeaderboardSearch = '';
     let currentEventFilter = 'all';
     let currentUserChannelData = null;
-    let userChannelViewMode = 'grouped';
+    let userChannelViewMode = 'users';
     let userChannelPeriod = 'all';
     let userChannelSearch = '';
+    let userChannelStation = 'all';
+    let userChannelSort = 'time';
+    let userChannelPage = 1;
+    let userChannelPageSize = 10;
+    let userChannelTotalPages = 1;
+    let expandedUserIds = new Set();
+    let ucSearchTimer = null;
 
     async function loadSummary(manual = false) {
       try {
@@ -2932,11 +3010,19 @@
         renderEvents();
 
         // 7. User x Channel Listen Duration (H:M:S)
-        if (userChannelPeriod === 'all' && data.userChannelStats) {
+        const isDefaultUc = userChannelViewMode === 'users' &&
+            userChannelPeriod === 'all' &&
+            userChannelPage === 1 &&
+            userChannelPageSize === 10 &&
+            !userChannelSearch &&
+            userChannelStation === 'all' &&
+            userChannelSort === 'time';
+
+        if (isDefaultUc && data.userChannelStats) {
           currentUserChannelData = data.userChannelStats;
           renderUserChannelStats();
         } else if (manual) {
-          await fetchUserChannelStats(userChannelPeriod);
+          await fetchUserChannelStats(false);
         }
 
         if (manual) showToast('Analytics Synchronized');
@@ -2958,6 +3044,7 @@
           <div class="stream-chip">
             ${s.logoUrl ? `<img src="${resolveMediaUrl(s.logoUrl)}" onerror="this.src='https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100&q=80'">` : '📻'}
             <strong>${escapeHtml(s.stationName)}</strong>
+            ${s.deviceModel ? `<span style="font-size: 10.5px; color: var(--gold);">• ${escapeHtml(s.deviceModel)}</span>` : ''}
             <span style="font-size: 10px; color: var(--text-muted);">${s.secondsAgo}s ago</span>
           </div>
         `).join('');
@@ -3235,6 +3322,8 @@
         const relativeTime = formatRelativeTime(e.timestamp);
         const exactTime = new Date(e.timestamp).toLocaleString();
         const devLabel = formatDeviceLabel(e.deviceId);
+        const displayModel = e.deviceModel ? `${escapeHtml(e.deviceModel)}` : escapeHtml(devLabel);
+        const osBadge = e.osVersion ? ` (${escapeHtml(e.osVersion)})` : '';
 
         return `
           <div class="event-card-item ${cardClass}">
@@ -3243,9 +3332,9 @@
                 <strong style="color: #fff; font-size: 13px;">${escapeHtml(e.stationName)}</strong>
                 ${isListen ? `<span style="font-size: 11px; color: var(--magenta); font-weight: bold; background: rgba(230,0,126,0.15); padding: 2px 6px; border-radius: 6px;">🎧 ${durationText}</span>` : '<span style="font-size: 11px; color: var(--gold); font-weight: bold;">👁️ View</span>'}
               </div>
-              <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 6px;">
-                <span class="platform-pill">${e.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span>
-                <span title="Full Device ID: ${escapeHtml(e.deviceId || '')}">${escapeHtml(devLabel)}</span>
+              <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span class="platform-pill">${e.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}${osBadge}</span>
+                <span title="User ID: ${escapeHtml(e.deviceId || '')}" style="color: ${e.deviceModel ? '#fff' : 'var(--text-muted)'}; font-weight: ${e.deviceModel ? '600' : '400'};">📱 ${displayModel}</span>
               </div>
             </div>
             <div style="font-size: 11px; color: var(--text-secondary); text-align: right; flex-shrink: 0;" title="${exactTime}">
@@ -3323,29 +3412,82 @@
     // ==========================================
     function switchUserChannelView(mode) {
       userChannelViewMode = mode;
-      ['grouped', 'table'].forEach(m => {
+      userChannelPage = 1;
+      ['users', 'table'].forEach(m => {
         const btn = document.getElementById(`btn-uc-view-${m}`);
         if (btn) btn.classList.toggle('active', m === mode);
       });
-      renderUserChannelStats();
+      fetchUserChannelStats(true);
     }
 
     async function changeUserChannelPeriod(period) {
       userChannelPeriod = period;
+      userChannelPage = 1;
       ['all', '24h', '7d', '30d'].forEach(p => {
         const btn = document.getElementById(`btn-uc-period-${p}`);
         if (btn) btn.classList.toggle('active', p === period);
       });
-      await fetchUserChannelStats(period);
+      await fetchUserChannelStats(true);
     }
 
-    async function fetchUserChannelStats(period = 'all') {
+    function changeUserChannelStation(stationId) {
+      userChannelStation = stationId || 'all';
+      userChannelPage = 1;
+      fetchUserChannelStats(true);
+    }
+
+    function changeUserChannelSort(sortBy) {
+      userChannelSort = sortBy || 'time';
+      userChannelPage = 1;
+      fetchUserChannelStats(true);
+    }
+
+    function changeUserChannelPageSize(size) {
+      userChannelPageSize = parseInt(size, 10) || 10;
+      userChannelPage = 1;
+      fetchUserChannelStats(true);
+    }
+
+    function goToUserChannelPage(targetPage) {
+      if (targetPage < 1 || targetPage > userChannelTotalPages || targetPage === userChannelPage) return;
+      userChannelPage = targetPage;
+      fetchUserChannelStats(true);
+    }
+
+    function handleUserChannelSearch(query) {
+      userChannelSearch = (query || '').trim();
+      userChannelPage = 1;
+      if (ucSearchTimer) clearTimeout(ucSearchTimer);
+      ucSearchTimer = setTimeout(() => {
+        fetchUserChannelStats(false);
+      }, 280);
+    }
+
+    function toggleUserAccordion(deviceId) {
+      if (expandedUserIds.has(deviceId)) {
+        expandedUserIds.delete(deviceId);
+      } else {
+        expandedUserIds.add(deviceId);
+      }
+      renderUserChannelStats();
+    }
+
+    async function fetchUserChannelStats(showLoading = false) {
       const container = document.getElementById('user-channel-container');
-      if (container) {
-        container.innerHTML = '<div style="color: var(--text-muted); padding: 24px; text-align: center;">Loading user listening duration...</div>';
+      if (showLoading && container) {
+        container.innerHTML = '<div style="color: var(--text-muted); padding: 24px; text-align: center;">Loading listener metrics...</div>';
       }
       try {
-        const res = await fetch(`/api/analytics/user-channels?period=${encodeURIComponent(period)}&limit=300`);
+        const qs = new URLSearchParams({
+          period: userChannelPeriod,
+          page: String(userChannelPage),
+          pageSize: String(userChannelPageSize),
+          search: userChannelSearch,
+          stationId: userChannelStation,
+          sortBy: userChannelSort,
+          view: userChannelViewMode
+        });
+        const res = await fetch(`/api/analytics/user-channels?${qs.toString()}`);
         currentUserChannelData = await res.json();
         renderUserChannelStats();
       } catch (err) {
@@ -3353,45 +3495,61 @@
       }
     }
 
-    function filterUserChannelSearch(query) {
-      userChannelSearch = (query || '').toLowerCase().trim();
-      renderUserChannelStats();
-    }
-
     function renderUserChannelStats() {
       const container = document.getElementById('user-channel-container');
       const badgeEl = document.getElementById('uc-summary-badge');
+      const pagBar = document.getElementById('uc-pagination-bar');
       if (!container) return;
 
       if (!currentUserChannelData) {
         container.innerHTML = '<div style="color: var(--text-muted); padding: 24px; text-align: center;">Waiting for listening data...</div>';
+        if (pagBar) pagBar.style.display = 'none';
         return;
       }
 
       const users = currentUserChannelData.users || [];
       const rows = currentUserChannelData.rows || [];
+      const totalUsers = Number(currentUserChannelData.totalUsers || 0);
+      const totalPairs = Number(currentUserChannelData.totalPairs || 0);
+      const page = Number(currentUserChannelData.page || userChannelPage || 1);
+      const pageSize = Number(currentUserChannelData.pageSize || userChannelPageSize || 10);
+      userChannelTotalPages = Math.max(1, Number(currentUserChannelData.totalPages || 1));
 
       if (badgeEl) {
-        badgeEl.innerText = `${users.length} listeners • ${rows.length} user-channel records`;
+        badgeEl.innerText = userChannelViewMode === 'table'
+          ? `${totalPairs.toLocaleString()} user-channel logs`
+          : `${totalUsers.toLocaleString()} listeners`;
       }
 
-      if (userChannelViewMode === 'table') {
-        let filteredRows = rows;
-        if (userChannelSearch) {
-          filteredRows = rows.filter(r =>
-            (r.userLabel || '').toLowerCase().includes(userChannelSearch) ||
-            (r.deviceId || '').toLowerCase().includes(userChannelSearch) ||
-            (r.stationName || '').toLowerCase().includes(userChannelSearch)
-          );
+      // Update pagination bar
+      if (pagBar) {
+        const totalCount = userChannelViewMode === 'table' ? totalPairs : totalUsers;
+        if (totalCount > 0) {
+          pagBar.style.display = 'flex';
+          const startNum = (page - 1) * pageSize + 1;
+          const endNum = Math.min(page * pageSize, totalCount);
+          const infoEl = document.getElementById('uc-page-info');
+          const numEl = document.getElementById('uc-page-num');
+          if (infoEl) infoEl.innerText = `Showing ${startNum}–${endNum} of ${totalCount.toLocaleString()}`;
+          if (numEl) numEl.innerText = `Page ${page} / ${userChannelTotalPages}`;
+          document.getElementById('uc-btn-first').disabled = page <= 1;
+          document.getElementById('uc-btn-prev').disabled = page <= 1;
+          document.getElementById('uc-btn-next').disabled = page >= userChannelTotalPages;
+          document.getElementById('uc-btn-last').disabled = page >= userChannelTotalPages;
+        } else {
+          pagBar.style.display = 'none';
         }
+      }
 
-        if (filteredRows.length === 0) {
+      // MODE 1: Detailed Flat User x Channel Table
+      if (userChannelViewMode === 'table') {
+        if (rows.length === 0) {
           container.innerHTML = '<div style="color: var(--text-muted); padding: 28px; text-align: center;">No matching user listening sessions found.</div>';
           return;
         }
 
         container.innerHTML = `
-          <div class="table-container" style="max-height: 540px; overflow-y: auto;">
+          <div class="table-container">
             <table>
               <thead>
                 <tr>
@@ -3407,11 +3565,11 @@
                 </tr>
               </thead>
               <tbody>
-                ${filteredRows.map(r => `
+                ${rows.map(r => `
                   <tr>
                     <td>
-                      <strong style="color: #fff;">${escapeHtml(r.userLabel)}</strong>
-                      <div style="font-size: 10px; color: var(--text-muted);" title="${escapeHtml(r.deviceId)}">${escapeHtml(r.deviceId.substring(0, 18))}…</div>
+                      <strong style="color: #fff;">${r.deviceModel ? `📱 ${escapeHtml(r.deviceModel)}` : escapeHtml(r.userLabel)}</strong>
+                      <div style="font-size: 10px; color: var(--text-muted);" title="${escapeHtml(r.deviceId)}">${escapeHtml(r.userLabel)}${r.osVersion ? ` • ${escapeHtml(r.osVersion)}` : ''}</div>
                     </td>
                     <td><span class="platform-pill">${r.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span></td>
                     <td>
@@ -3435,72 +3593,97 @@
         return;
       }
 
-      // Grouped by User cards view
-      let filteredUsers = users;
-      if (userChannelSearch) {
-        filteredUsers = users
-          .map(u => {
-            const matchesUser = (u.userLabel || '').toLowerCase().includes(userChannelSearch) ||
-                                (u.deviceId || '').toLowerCase().includes(userChannelSearch);
-            if (matchesUser) return u;
-            const matchingChannels = (u.channels || []).filter(ch =>
-              (ch.stationName || '').toLowerCase().includes(userChannelSearch)
-            );
-            if (matchingChannels.length > 0) {
-              return { ...u, channels: matchingChannels };
-            }
-            return null;
-          })
-          .filter(Boolean);
-      }
-
-      if (filteredUsers.length === 0) {
-        container.innerHTML = '<div style="color: var(--text-muted); padding: 28px; text-align: center;">No user listening records found for this filter.</div>';
+      // MODE 2: Clean Compact Paginated Master-Detail Accordion Table (By User)
+      if (users.length === 0) {
+        container.innerHTML = '<div style="color: var(--text-muted); padding: 28px; text-align: center;">No listener records found for this filter.</div>';
         return;
       }
 
-      container.innerHTML = `
-        <div class="user-cards-grid">
-          ${filteredUsers.slice(0, 40).map(u => `
-            <div class="user-listen-card">
-              <div class="user-card-header">
-                <div>
-                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <strong style="color: #fff; font-size: 14px;">👤 ${escapeHtml(u.userLabel)}</strong>
-                    <span class="platform-pill">${u.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}</span>
-                  </div>
-                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;" title="Full ID: ${escapeHtml(u.deviceId)}">
-                    ${u.channelCount} channel${u.channelCount !== 1 ? 's' : ''} • ${u.totalPlays} plays • ${formatRelativeTime(u.lastActive)}
-                  </div>
-                </div>
-                <div class="user-hms-badge" title="Total listen time: ${u.hours} hours, ${u.minutes} minutes, ${u.seconds} seconds">
-                  ⏱️ ${u.formattedHMS}
-                </div>
-              </div>
+      const startRank = (page - 1) * pageSize;
 
-              <div style="display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto;">
-                ${u.channels.map(ch => `
-                  <div class="user-channel-row">
-                    ${ch.logoUrl ? `<img src="${resolveMediaUrl(ch.logoUrl)}" style="width: 28px; height: 28px; border-radius: 7px; object-fit: cover; flex-shrink: 0;" onerror="this.style.display='none'">` : `<div style="width: 28px; height: 28px; border-radius: 7px; background: rgba(230,0,126,0.16); display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;">📻</div>`}
-                    <div style="flex: 1; min-width: 0;">
-                      <div style="font-size: 12.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        ${escapeHtml(ch.stationName)}
+      container.innerHTML = `
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 44px;">#</th>
+                <th>User (Device)</th>
+                <th>Top Channel</th>
+                <th style="text-align: center;">Channels</th>
+                <th style="text-align: center;">Plays</th>
+                <th>Total Listen Time</th>
+                <th>Last Active</th>
+                <th style="width: 115px; text-align: right;">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${users.map((u, idx) => {
+                const isExpanded = expandedUserIds.has(u.deviceId);
+                const rank = startRank + idx + 1;
+                const extraCount = Math.max(0, (u.channelCount || 1) - 1);
+                const safeIdAttr = escapeHtml(u.deviceId).replace(/'/g, "\\'");
+
+                return `
+                  <tr class="uc-master-row ${isExpanded ? 'expanded' : ''}" onclick="toggleUserAccordion('${safeIdAttr}')">
+                    <td><strong style="color: var(--gold);">#${rank}</strong></td>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <strong style="color: #fff;">${u.deviceModel ? `📱 ${escapeHtml(u.deviceModel)}` : `👤 ${escapeHtml(u.userLabel)}`}</strong>
+                        <span class="platform-pill">${u.platform === 'ios' ? '🍎 iOS' : '🤖 Android'}${u.osVersion ? ` ${escapeHtml(u.osVersion)}` : ''}</span>
                       </div>
-                      <div style="display: flex; align-items: center; gap: 8px; margin-top: 3px;">
-                        <div style="flex: 1; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden;">
-                          <div style="width: ${ch.sharePercent || 0}%; height: 100%; background: var(--gradient-brand);"></div>
+                      ${u.deviceModel ? `<div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;" title="${escapeHtml(u.deviceId)}">${escapeHtml(u.userLabel)}</div>` : ''}
+                    </td>
+                    <td>
+                      <span style="color: var(--text-secondary); font-weight: 600;">📻 ${escapeHtml(u.topChannel || '—')}</span>
+                      ${extraCount > 0 ? `<span style="font-size: 11px; color: var(--text-muted); margin-left: 4px;">+${extraCount} more</span>` : ''}
+                    </td>
+                    <td style="text-align: center;">
+                      <span class="badge" style="background: rgba(75,8,122,0.45); color: #D8CBEB;">${u.channelCount}</span>
+                    </td>
+                    <td style="text-align: center; font-weight: 700; color: #fff;">${u.totalPlays}</td>
+                    <td>
+                      <span class="hms-pill" title="${u.hours} hours, ${u.minutes} minutes, ${u.seconds} seconds">
+                        ⏱️ ${u.formattedHMS}
+                      </span>
+                    </td>
+                    <td style="font-size: 11.5px; color: var(--text-muted);">${formatRelativeTime(u.lastActive)}</td>
+                    <td style="text-align: right;">
+                      <button type="button" class="uc-expand-btn" onclick="event.stopPropagation(); toggleUserAccordion('${safeIdAttr}')">
+                        ${isExpanded ? '▲ Hide' : '▼ Channels'}
+                      </button>
+                    </td>
+                  </tr>
+                  ${isExpanded ? `
+                    <tr class="uc-detail-row">
+                      <td colspan="8" style="padding: 0;">
+                        <div class="uc-detail-drawer">
+                          ${(u.channels || []).map(ch => `
+                            <div class="uc-channel-mini">
+                              ${ch.logoUrl ? `<img src="${resolveMediaUrl(ch.logoUrl)}" style="width: 28px; height: 28px; border-radius: 7px; object-fit: cover; flex-shrink: 0;" onerror="this.style.display='none'">` : `<div style="width: 28px; height: 28px; border-radius: 7px; background: rgba(230,0,126,0.16); display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;">📻</div>`}
+                              <div style="flex: 1; min-width: 0;">
+                                <div style="font-size: 12.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                  ${escapeHtml(ch.stationName)}
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 6px; margin-top: 3px;">
+                                  <div style="flex: 1; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden;">
+                                    <div style="width: ${ch.sharePercent || 0}%; height: 100%; background: var(--gradient-brand);"></div>
+                                  </div>
+                                  <span style="font-size: 10px; color: var(--text-muted); white-space: nowrap;">${ch.playCount} plays (${ch.sharePercent || 0}%)</span>
+                                </div>
+                              </div>
+                              <div class="hms-pill" title="${ch.hours}h ${ch.minutes}m ${ch.seconds}s">
+                                ${ch.formattedHMS}
+                              </div>
+                            </div>
+                          `).join('')}
                         </div>
-                        <span style="font-size: 10px; color: var(--text-muted); white-space: nowrap;">${ch.playCount} plays</span>
-                      </div>
-                    </div>
-                    <div class="hms-pill" title="${ch.hours}h ${ch.minutes}m ${ch.seconds}s">
-                      ${ch.formattedHMS}
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          `).join('')}
+                      </td>
+                    </tr>
+                  ` : ''}
+                `;
+              }).join('')}
+            </tbody>
+          </table>
         </div>
       `;
     }
@@ -3672,6 +3855,14 @@
         const data = await res.json();
         allStations = data.stations || [];
         renderStationsTable(allStations);
+        const ucSelect = document.getElementById('uc-station-filter');
+        if (ucSelect) {
+          const cur = ucSelect.value || 'all';
+          ucSelect.innerHTML = `<option value="all">📻 All Channels</option>` +
+            [...allStations].sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+              .map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
+          ucSelect.value = cur;
+        }
       } catch (err) {
         console.error('Stations load error:', err);
       }

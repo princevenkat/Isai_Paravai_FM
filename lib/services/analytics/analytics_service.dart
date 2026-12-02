@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/api_config.dart';
@@ -13,15 +14,20 @@ class AnalyticsService {
   static final AnalyticsService instance = AnalyticsService._();
 
   static const String _deviceIdKey = 'user_analytics_device_id';
+  static const String _deviceModelKey = 'user_analytics_device_model';
   static const String _offlineQueueKey = 'user_analytics_offline_queue';
+  static const MethodChannel _deviceInfoChannel =
+      MethodChannel('com.tamilradio.isai.fmradio/device_info');
 
   String? _deviceId;
+  String _deviceModel = '';
+  String _osVersion = '';
   RadioStation? _activeListeningStation;
   DateTime? _listeningStartTime;
   Timer? _heartbeatTimer;
   bool _isFlushingQueue = false;
 
-  /// Initializes the service and loads or generates device ID
+  /// Initializes the service and loads or generates device ID & mobile model
   Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -31,6 +37,10 @@ class AnalyticsService {
         _deviceId = 'client_${DateTime.now().millisecondsSinceEpoch}_$rand';
         await prefs.setString(_deviceIdKey, _deviceId!);
       }
+
+      _deviceModel = prefs.getString(_deviceModelKey) ?? '';
+      await _loadNativeDeviceInfo(prefs);
+
       // Attempt to flush any previously queued offline events
       flushOfflineQueue();
     } catch (e) {
@@ -38,7 +48,36 @@ class AnalyticsService {
     }
   }
 
+  Future<void> _loadNativeDeviceInfo(SharedPreferences prefs) async {
+    try {
+      if (!kIsWeb && Platform.isAndroid) {
+        final info = await _deviceInfoChannel.invokeMethod<Map<dynamic, dynamic>>(
+          'getDeviceInfo',
+        );
+        if (info != null) {
+          final model = (info['deviceModel'] as String? ?? '').trim();
+          final os = (info['osVersion'] as String? ?? '').trim();
+          if (model.isNotEmpty) {
+            _deviceModel = model;
+            await prefs.setString(_deviceModelKey, _deviceModel);
+          }
+          if (os.isNotEmpty) {
+            _osVersion = os;
+          }
+        }
+      } else if (!kIsWeb && Platform.isIOS) {
+        _deviceModel = 'Apple iOS';
+        _osVersion = Platform.operatingSystemVersion;
+      } else if (kIsWeb) {
+        _deviceModel = 'Web Browser';
+      }
+    } catch (e) {
+      debugPrint('Device info notice: $e');
+    }
+  }
+
   String get deviceId => _deviceId ?? 'anonymous_mobile_client';
+  String get deviceModel => _deviceModel;
 
   String get _platformName {
     if (kIsWeb) return 'web';
@@ -54,6 +93,8 @@ class AnalyticsService {
       'stationId': station.id,
       'stationName': station.name,
       'deviceId': deviceId,
+      'deviceModel': _deviceModel,
+      'osVersion': _osVersion,
       'platform': _platformName,
       'timestamp': DateTime.now().toUtc().toIso8601String(),
     };
@@ -102,6 +143,8 @@ class AnalyticsService {
         'stationName': station.name,
         'durationSeconds': durationSeconds,
         'deviceId': deviceId,
+        'deviceModel': _deviceModel,
+        'osVersion': _osVersion,
         'platform': _platformName,
         'timestamp': DateTime.now().toUtc().toIso8601String(),
       };
@@ -119,6 +162,8 @@ class AnalyticsService {
         body: jsonEncode({
           'stationId': stationId,
           'deviceId': deviceId,
+          'deviceModel': _deviceModel,
+          'osVersion': _osVersion,
         }),
       ).timeout(const Duration(seconds: 4));
     } catch (_) {
