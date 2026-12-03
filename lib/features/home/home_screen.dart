@@ -692,7 +692,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: CachedNetworkImage(
                 imageUrl: station.logoUrl,
                 memCacheWidth: 400,
+                memCacheHeight: 400,
                 maxWidthDiskCache: 500,
+                maxHeightDiskCache: 500,
                 fit: BoxFit.cover,
                 placeholder: (_, __) =>
                     Container(color: AppColors.secondaryBackground),
@@ -957,20 +959,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Container(
+                          child: CachedNetworkImage(
+                            imageUrl: station.logoUrl,
                             width: 38,
                             height: 38,
-                            color: AppColors.secondaryBackground,
-                            child: CachedNetworkImage(
-                              imageUrl: station.logoUrl,
-                              memCacheWidth: 96,
-                              maxWidthDiskCache: 200,
-                              fit: BoxFit.contain,
-                              placeholder: (_, __) =>
-                                  Container(color: AppColors.secondaryBackground),
-                              errorWidget: (_, __, ___) =>
-                                  Container(color: AppColors.secondaryBackground),
-                            ),
+                            memCacheWidth: 80,
+                            memCacheHeight: 80,
+                            maxWidthDiskCache: 200,
+                            maxHeightDiskCache: 200,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) =>
+                                Container(color: AppColors.secondaryBackground),
+                            errorWidget: (_, __, ___) =>
+                                Container(color: AppColors.secondaryBackground),
                           ),
                         ),
                         const SizedBox(width: 8),

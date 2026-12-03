@@ -2,7 +2,8 @@ class ApiConfig {
   ApiConfig._();
 
   // Production Vercel live backend URL
-  static const String productionBaseUrl = 'https://isaiparavaifm.vercel.app';
+  static const String productionBaseUrl =
+      'https://sage-lightyellow-antelope-42.hostingersite.com';
 
   // Load from environment variable (supplied via --dart-define or --dart-define-from-file=.env)
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');

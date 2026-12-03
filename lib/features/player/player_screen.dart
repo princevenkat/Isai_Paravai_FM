@@ -408,7 +408,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                 width: artworkSize,
                                 height: artworkSize,
                                 decoration: BoxDecoration(
-                                  color: AppColors.secondaryBackground,
                                   borderRadius: BorderRadius.circular(24),
                                   boxShadow: [
                                     BoxShadow(
@@ -434,8 +433,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   child: CachedNetworkImage(
                                     imageUrl: displayArtworkUrl,
                                     memCacheWidth: 800,
+                                    memCacheHeight: 800,
                                     maxWidthDiskCache: 900,
-                                    fit: BoxFit.contain,
+                                    maxHeightDiskCache: 900,
+                                    fit: BoxFit.cover,
                                     placeholder: (_, __) => Container(
                                       color: AppColors.secondaryBackground,
                                       child: Icon(

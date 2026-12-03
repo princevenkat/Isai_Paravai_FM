@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 void main(List<String> args) async {
   final apiUrl = args.isNotEmpty
       ? args[0]
-      : 'https://isaiparavaifm.vercel.app/api/config';
+      : 'https://sage-lightyellow-antelope-42.hostingersite.com/api/config';
 
   Map<String, dynamic> branding;
   try {
