@@ -71,6 +71,87 @@ function setCachedMediaVariant(key, val) {
   }
   MEDIA_RESPONSE_CACHE.set(key, val);
 }
+
+const AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000;
+const inflightDriveSyncs = new Map();
+
+async function syncCollectionFromDrive(idOrSlug, options = {}) {
+  const { folderUrl = '', removeMissing = false, autoOnly = false } = options;
+  const col = await db.getCollectionByIdOrSlug(idOrSlug, true);
+  if (!col) return null;
+
+  let folderId = folderUrl
+    ? driveStreamer.extractDriveFolderId(folderUrl)
+    : (col.driveFolderId || driveStreamer.extractDriveFolderId(col.sourceUrl || ''));
+
+  if (!folderId && Array.isArray(col.items)) {
+    const driveTrack = col.items.find(it => it.gdriveFileId);
+    if (driveTrack) {
+      folderId = await driveStreamer.getFileParentFolderId(driveTrack.gdriveFileId, db);
+    }
+  }
+
+  if (!folderId) {
+    if (autoOnly) return { skippedAuto: true, reason: 'no_folder_id', collection: col };
+    throw new Error('No Google Drive folder linked to this collection. Paste a Google Drive folder URL first.');
+  }
+
+  if (autoOnly) {
+    if (!col.autoSync) return { skippedAuto: true, reason: 'disabled', collection: col };
+    const lastMs = col.lastSyncedAt ? new Date(col.lastSyncedAt).getTime() : 0;
+    if (lastMs > 0 && (Date.now() - lastMs) < AUTO_SYNC_INTERVAL_MS) {
+      return { skippedAuto: true, reason: 'fresh', collection: col };
+    }
+  }
+
+  if (inflightDriveSyncs.has(col.id)) {
+    return inflightDriveSyncs.get(col.id);
+  }
+
+  const syncPromise = (async () => {
+    const canonicalUrl = folderUrl && driveStreamer.isDriveFolderUrl(folderUrl)
+      ? folderUrl.trim()
+      : (col.sourceUrl || `https://drive.google.com/drive/folders/${folderId}`);
+    const folderRes = await driveStreamer.listDriveFolderContents(folderId, db);
+    const result = await db.syncCollectionTracks(col.id, folderRes.items || [], {
+      removeMissing,
+      sourceUrl: canonicalUrl,
+      driveFolderId: folderId
+    });
+    if (result && (result.added > 0 || result.removed > 0)) {
+      broadcastRealtime('collections_updated', {
+        action: 'sync',
+        collectionId: col.id,
+        added: result.added,
+        removed: result.removed
+      });
+    }
+    return {
+      ...result,
+      driveFolderId: folderId,
+      sourceUrl: canonicalUrl,
+      folderName: folderRes.folderName || col.name
+    };
+  })();
+
+  inflightDriveSyncs.set(col.id, syncPromise);
+  try {
+    return await syncPromise;
+  } finally {
+    inflightDriveSyncs.delete(col.id);
+  }
+}
+
+async function autoSyncCollectionIfDue(idOrSlug) {
+  try {
+    await Promise.race([
+      syncCollectionFromDrive(idOrSlug, { autoOnly: true }),
+      new Promise(resolve => setTimeout(resolve, 4500))
+    ]);
+  } catch (err) {
+    console.warn(`Auto-sync skipped for ${idOrSlug}:`, err.message);
+  }
+}
 try {
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -1559,49 +1640,16 @@ const server = http.createServer(async (req, res) => {
     // ==========================================
     // 10. COLLECTIONS & M3U PLAYLISTS
     // ==========================================
-    // Direct short M3U URL: /api/m3u/:slug.m3u
-    const shortM3uMatch = pathname.match(/^\/api\/m3u\/([a-zA-Z0-9_\-]+)\.m3u$/);
-    if (shortM3uMatch && req.method === 'GET') {
-      const slug = shortM3uMatch[1];
-      const accept = (req.headers['accept'] || '').toLowerCase();
-      const isBrowser = accept.includes('text/html') && query.format !== 'raw';
-
-      if (isBrowser) {
-        const col = await db.getCollectionByIdOrSlug(slug, true);
-        if (col) {
-          const rawUrl = `${getBaseUrl()}/api/m3u/${slug}.m3u?format=raw`;
-          const html = renderM3uWebPlayer(col, getBaseUrl(), rawUrl);
-          res.writeHead(200, {
-            'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-cache, must-revalidate',
-            'Access-Control-Allow-Origin': '*'
-          });
-          return res.end(html);
-        }
-      }
-
-      const m3uContent = await db.generateCollectionM3U(slug, getBaseUrl());
-      if (!m3uContent) return sendJson(404, { error: 'Collection not found' });
-      res.writeHead(200, {
-        'Content-Type': 'audio/x-mpegurl; charset=utf-8',
-        'Content-Disposition': `inline; filename="${slug}.m3u"`,
-        'Cache-Control': 'no-cache, must-revalidate',
-        'Access-Control-Allow-Origin': '*'
-      });
-      return res.end(m3uContent);
-    }
-
-    // Collection M3U URL: /api/collections/:idOrSlug/playlist.m3u
-    const colM3uMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/playlist\.m3u$/);
-    if (colM3uMatch && req.method === 'GET') {
-      const idOrSlug = colM3uMatch[1];
+    async function serveCollectionM3uOrWeb(idOrSlug, rawRoutePath) {
+      await autoSyncCollectionIfDue(idOrSlug);
       const accept = (req.headers['accept'] || '').toLowerCase();
       const isBrowser = accept.includes('text/html') && query.format !== 'raw';
 
       if (isBrowser) {
         const col = await db.getCollectionByIdOrSlug(idOrSlug, true);
         if (col) {
-          const rawUrl = `${getBaseUrl()}/api/collections/${idOrSlug}/playlist.m3u?format=raw`;
+          col.coverUrl = sanitizeMediaUrl(col.coverUrl);
+          const rawUrl = `${getBaseUrl()}${rawRoutePath}?format=raw`;
           const html = renderM3uWebPlayer(col, getBaseUrl(), rawUrl);
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
@@ -1623,6 +1671,18 @@ const server = http.createServer(async (req, res) => {
       return res.end(m3uContent);
     }
 
+    // Direct short M3U URL: /api/m3u/:slug.m3u
+    const shortM3uMatch = pathname.match(/^\/api\/m3u\/([a-zA-Z0-9_\-]+)\.m3u$/);
+    if (shortM3uMatch && req.method === 'GET') {
+      return serveCollectionM3uOrWeb(shortM3uMatch[1], `/api/m3u/${shortM3uMatch[1]}.m3u`);
+    }
+
+    // Collection M3U URL: /api/collections/:idOrSlug/playlist.m3u
+    const colM3uMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/playlist\.m3u$/);
+    if (colM3uMatch && req.method === 'GET') {
+      return serveCollectionM3uOrWeb(colM3uMatch[1], `/api/collections/${colM3uMatch[1]}/playlist.m3u`);
+    }
+
     // List all collections
     if (pathname === '/api/collections' && req.method === 'GET') {
       const withItems = query.items === 'true' || query.items === '1';
@@ -1630,6 +1690,7 @@ const server = http.createServer(async (req, res) => {
       const hostUrl = getBaseUrl();
       const enriched = collections.map(c => ({
         ...c,
+        coverUrl: sanitizeMediaUrl(c.coverUrl),
         m3uUrl: `${hostUrl}/api/collections/${c.id}/playlist.m3u`,
         shortM3uUrl: `${hostUrl}/api/m3u/${c.slug}.m3u`
       }));
@@ -1670,12 +1731,13 @@ const server = http.createServer(async (req, res) => {
 
       let parsedTracks = [];
       let detectedName = '';
+      let driveFolderId = '';
 
       if (driveStreamer.isDriveFolderUrl(rawUrl)) {
-        const folderId = driveStreamer.extractDriveFolderId(rawUrl);
-        if (!folderId) return sendJson(400, { error: 'Could not extract Google Drive folder ID from link' });
+        driveFolderId = driveStreamer.extractDriveFolderId(rawUrl);
+        if (!driveFolderId) return sendJson(400, { error: 'Could not extract Google Drive folder ID from link' });
         try {
-          const folderRes = await driveStreamer.listDriveFolderContents(folderId, db);
+          const folderRes = await driveStreamer.listDriveFolderContents(driveFolderId, db);
           parsedTracks = folderRes.items || [];
           detectedName = folderRes.folderName || 'Google Drive Playlist';
         } catch (err) {
@@ -1713,33 +1775,67 @@ const server = http.createServer(async (req, res) => {
           genre: body.genre || 'Tamil',
           description: body.description || `Imported ${parsedTracks.length} tracks from ${detectedName}`,
           coverUrl: body.coverUrl || '',
+          sourceUrl: rawUrl,
+          driveFolderId,
+          autoSync: true,
           isActive: true
         });
         targetCollectionId = targetCollection.id;
       }
 
-      // Insert all tracks into the collection
-      const insertedItems = [];
-      for (const track of parsedTracks) {
-        const it = await db.addCollectionItem(targetCollectionId, {
-          title: track.title,
-          artist: track.artist || '',
-          originalUrl: track.originalUrl,
-          streamUrl: track.streamUrl,
-          coverUrl: track.coverUrl || '',
-          durationSeconds: track.durationSeconds || 0
-        });
-        if (it) insertedItems.push(it);
-      }
+      // Sync tracks cleanly without inserting duplicates
+      const syncResult = await db.syncCollectionTracks(targetCollectionId, parsedTracks, {
+        sourceUrl: rawUrl,
+        driveFolderId: driveFolderId || targetCollection.driveFolderId || ''
+      });
 
-      broadcastRealtime('collections_updated', { action: 'import_tracks', collectionId: targetCollectionId, count: insertedItems.length });
+      const insertedItems = syncResult?.addedItems || [];
+      broadcastRealtime('collections_updated', {
+        action: 'import_tracks',
+        collectionId: targetCollectionId,
+        count: insertedItems.length
+      });
       return sendJson(200, {
         success: true,
-        collection: targetCollection,
+        collection: syncResult?.collection || targetCollection,
         collectionId: targetCollectionId,
         count: insertedItems.length,
+        skipped: syncResult?.skipped || 0,
+        totalTracks: syncResult?.totalTracks || insertedItems.length,
         items: insertedItems
       });
+    }
+
+    // Sync Google Drive folder for an existing collection: POST /api/collections/:id/sync
+    const colSyncMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/sync$/);
+    if (colSyncMatch && req.method === 'POST') {
+      if (!requireAuth()) return;
+      const body = await readBody();
+      try {
+        const result = await syncCollectionFromDrive(colSyncMatch[1], {
+          folderUrl: (body.url || '').trim(),
+          removeMissing: Boolean(body.removeMissing)
+        });
+        if (!result) return sendJson(404, { error: 'Collection not found' });
+        const hostUrl = getBaseUrl();
+        if (result.collection) {
+          result.collection.coverUrl = sanitizeMediaUrl(result.collection.coverUrl);
+          result.collection.m3uUrl = `${hostUrl}/api/collections/${result.collection.id}/playlist.m3u`;
+          result.collection.shortM3uUrl = `${hostUrl}/api/m3u/${result.collection.slug}.m3u`;
+        }
+        return sendJson(200, {
+          success: true,
+          added: result.added,
+          skipped: result.skipped,
+          removed: result.removed,
+          totalTracks: result.totalTracks,
+          driveFolderId: result.driveFolderId,
+          sourceUrl: result.sourceUrl,
+          collection: result.collection
+        });
+      } catch (err) {
+        return sendJson(400, { error: err.message });
+      }
     }
 
     // Collection item reorder: /api/collections/:id/items/reorder
@@ -1818,6 +1914,7 @@ const server = http.createServer(async (req, res) => {
       const col = await db.getCollectionByIdOrSlug(colMatch[1], true);
       if (!col) return sendJson(404, { error: 'Collection not found' });
       const hostUrl = getBaseUrl();
+      col.coverUrl = sanitizeMediaUrl(col.coverUrl);
       col.m3uUrl = `${hostUrl}/api/collections/${col.id}/playlist.m3u`;
       col.shortM3uUrl = `${hostUrl}/api/m3u/${col.slug}.m3u`;
       return sendJson(200, col);

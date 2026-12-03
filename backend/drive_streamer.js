@@ -428,11 +428,22 @@ async function listDriveFolderContents(folderId, db) {
       } catch (_) {}
 
       const query = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
-      const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,mimeType,size)&pageSize=1000&orderBy=name${keyParam}`;
-      const res = await getJson(listUrl, authHeaders);
+      const allFiles = [];
+      let pageToken = '';
+      do {
+        const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+        const listUrl = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=nextPageToken,files(id,name,mimeType,size)&pageSize=1000&orderBy=name${pageParam}${keyParam}`;
+        const res = await getJson(listUrl, authHeaders);
+        if (res && Array.isArray(res.files)) {
+          allFiles.push(...res.files);
+          pageToken = res.nextPageToken || '';
+        } else {
+          pageToken = '';
+        }
+      } while (pageToken);
 
-      if (res && Array.isArray(res.files)) {
-        const audioFiles = res.files.filter(f => {
+      if (allFiles.length > 0 || !pageToken) {
+        const audioFiles = allFiles.filter(f => {
           const isAudioMime = f.mimeType && f.mimeType.startsWith('audio/');
           const isAudioExt = /\.(mp3|m4a|aac|wav|flac|ogg|opus|wma)$/i.test(f.name);
           return isAudioMime || isAudioExt;
@@ -574,12 +585,30 @@ async function parseM3uUrl(urlStr) {
   return { playlistName, items, total: items.length };
 }
 
+async function getFileParentFolderId(fileId, db) {
+  if (!fileId || !db) return '';
+  try {
+    const accessToken = await getValidAccessToken(db);
+    const conf = await db.getGDriveConfig();
+    const apiKey = conf.apiKey || process.env.GOOGLE_API_KEY || '';
+    if (!accessToken && !apiKey) return '';
+    const authHeaders = accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {};
+    const keyParam = (!accessToken && apiKey) ? `&key=${encodeURIComponent(apiKey)}` : '';
+    const meta = await getJson(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=parents${keyParam}`, authHeaders);
+    if (meta && Array.isArray(meta.parents) && meta.parents.length > 0) {
+      return meta.parents[0];
+    }
+  } catch (_) {}
+  return '';
+}
+
 module.exports = {
   extractDriveFileId,
   isDriveFolderUrl,
   extractDriveFolderId,
   cleanTrackName,
   listDriveFolderContents,
+  getFileParentFolderId,
   parseM3uUrl,
   generateOAuthUrl,
   exchangeCodeForTokens,

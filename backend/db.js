@@ -239,6 +239,10 @@ async function createTables() {
       description TEXT,
       cover_url TEXT,
       genre VARCHAR(64) DEFAULT 'Tamil',
+      source_url TEXT,
+      drive_folder_id VARCHAR(128) DEFAULT '',
+      auto_sync BOOLEAN DEFAULT TRUE,
+      last_synced_at TIMESTAMP NULL,
       is_active BOOLEAN DEFAULT TRUE,
       sort_order INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -314,6 +318,18 @@ async function createTables() {
   } catch (_) {}
   try {
     await pool.query("ALTER TABLE analytics_events ADD COLUMN os_version VARCHAR(32) DEFAULT ''");
+  } catch (_) {}
+  try {
+    await pool.query("ALTER TABLE collections ADD COLUMN source_url TEXT");
+  } catch (_) {}
+  try {
+    await pool.query("ALTER TABLE collections ADD COLUMN drive_folder_id VARCHAR(128) DEFAULT ''");
+  } catch (_) {}
+  try {
+    await pool.query("ALTER TABLE collections ADD COLUMN auto_sync BOOLEAN DEFAULT TRUE");
+  } catch (_) {}
+  try {
+    await pool.query("ALTER TABLE collections ADD COLUMN last_synced_at TIMESTAMP NULL");
   } catch (_) {}
 }
 
@@ -1855,6 +1871,25 @@ function formatCollectionItem(r) {
   };
 }
 
+function formatCollectionRow(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    slug: r.slug,
+    description: r.description || '',
+    coverUrl: r.cover_url || '',
+    genre: r.genre || 'Tamil',
+    sourceUrl: r.source_url || '',
+    driveFolderId: r.drive_folder_id || '',
+    autoSync: r.auto_sync === undefined ? true : Boolean(r.auto_sync),
+    lastSyncedAt: r.last_synced_at || null,
+    isActive: Boolean(r.is_active),
+    sortOrder: r.sort_order || 0,
+    itemCount: r.item_count !== undefined ? (parseInt(r.item_count, 10) || 0) : undefined,
+    createdAt: r.created_at
+  };
+}
+
 async function getAllCollections(includeItems = false) {
   let collections = [];
   if (pool) {
@@ -1866,18 +1901,7 @@ async function getAllCollections(includeItems = false) {
         GROUP BY c.id 
         ORDER BY c.sort_order ASC, c.created_at ASC
       `);
-      collections = rows.map(r => ({
-        id: r.id,
-        name: r.name,
-        slug: r.slug,
-        description: r.description || '',
-        coverUrl: r.cover_url || '',
-        genre: r.genre || 'Tamil',
-        isActive: Boolean(r.is_active),
-        sortOrder: r.sort_order || 0,
-        itemCount: parseInt(r.item_count, 10) || 0,
-        createdAt: r.created_at
-      }));
+      collections = rows.map(formatCollectionRow);
 
       if (includeItems && collections.length > 0) {
         for (const col of collections) {
@@ -1905,18 +1929,8 @@ async function getCollectionByIdOrSlug(idOrSlug, includeItems = true) {
     );
     if (!rows || rows.length === 0) return null;
     const r = rows[0];
-    const col = {
-      id: r.id,
-      name: r.name,
-      slug: r.slug,
-      description: r.description || '',
-      coverUrl: r.cover_url || '',
-      genre: r.genre || 'Tamil',
-      isActive: Boolean(r.is_active),
-      sortOrder: r.sort_order || 0,
-      createdAt: r.created_at,
-      items: []
-    };
+    const col = formatCollectionRow(r);
+    col.items = [];
     if (includeItems) {
       const [items] = await pool.query(
         'SELECT * FROM collection_items WHERE collection_id = ? ORDER BY sort_order ASC, created_at ASC',
@@ -1954,7 +1968,7 @@ async function addCollection(data) {
   const sortOrder = data.sortOrder !== undefined ? parseInt(data.sortOrder, 10) : ((maxOrder[0].m || 0) + 1);
 
   await pool.query(
-    'INSERT INTO collections (id, name, slug, description, cover_url, genre, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO collections (id, name, slug, description, cover_url, genre, source_url, drive_folder_id, auto_sync, last_synced_at, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [
       id,
       name,
@@ -1962,6 +1976,10 @@ async function addCollection(data) {
       data.description || '',
       data.coverUrl || '',
       data.genre || 'Tamil',
+      data.sourceUrl || '',
+      data.driveFolderId || '',
+      data.autoSync !== false ? 1 : 0,
+      data.lastSyncedAt || null,
       data.isActive !== false ? 1 : 0,
       sortOrder
     ]
@@ -1981,6 +1999,10 @@ async function updateCollection(id, data) {
   if (data.description !== undefined) { fields.push('description = ?'); params.push(data.description); }
   if (data.coverUrl !== undefined) { fields.push('cover_url = ?'); params.push(data.coverUrl); }
   if (data.genre !== undefined) { fields.push('genre = ?'); params.push(data.genre); }
+  if (data.sourceUrl !== undefined) { fields.push('source_url = ?'); params.push(data.sourceUrl); }
+  if (data.driveFolderId !== undefined) { fields.push('drive_folder_id = ?'); params.push(data.driveFolderId); }
+  if (data.autoSync !== undefined) { fields.push('auto_sync = ?'); params.push(data.autoSync ? 1 : 0); }
+  if (data.lastSyncedAt !== undefined) { fields.push('last_synced_at = ?'); params.push(data.lastSyncedAt); }
   if (data.isActive !== undefined) { fields.push('is_active = ?'); params.push(data.isActive ? 1 : 0); }
   if (data.sortOrder !== undefined) { fields.push('sort_order = ?'); params.push(parseInt(data.sortOrder, 10)); }
 
@@ -2086,6 +2108,94 @@ async function deleteCollectionItem(collectionId, itemId) {
   if (!pool) return false;
   const [res] = await pool.query('DELETE FROM collection_items WHERE id = ? AND collection_id = ?', [itemId, collectionId]);
   return res.affectedRows > 0;
+}
+
+async function syncCollectionTracks(collectionId, remoteTracks, options = {}) {
+  if (!pool) return null;
+  const { removeMissing = false, sourceUrl, driveFolderId } = options;
+
+  const [existingRows] = await pool.query(
+    'SELECT id, gdrive_file_id, stream_url, original_url, sort_order FROM collection_items WHERE collection_id = ?',
+    [collectionId]
+  );
+
+  const existingDriveIds = new Set();
+  const existingUrls = new Set();
+  let nextSortOrder = 0;
+
+  for (const r of existingRows) {
+    if (r.gdrive_file_id) existingDriveIds.add(r.gdrive_file_id);
+    if (r.stream_url) existingUrls.add(r.stream_url);
+    if (r.original_url) existingUrls.add(r.original_url);
+    if ((r.sort_order || 0) >= nextSortOrder) {
+      nextSortOrder = (r.sort_order || 0) + 1;
+    }
+  }
+
+  const remoteDriveIds = new Set();
+  const addedItems = [];
+  let skipped = 0;
+
+  for (const track of (remoteTracks || [])) {
+    const rawUrl = (track.url || track.streamUrl || track.originalUrl || '').trim();
+    if (!rawUrl) continue;
+    const gdriveFileId = (track.gdriveFileId || extractDriveFileId(rawUrl) || '').trim();
+    const streamUrl = gdriveFileId ? `/api/drive/stream?id=${gdriveFileId}` : rawUrl;
+    if (gdriveFileId) remoteDriveIds.add(gdriveFileId);
+
+    const isDup =
+      (gdriveFileId && existingDriveIds.has(gdriveFileId)) ||
+      existingUrls.has(streamUrl) ||
+      existingUrls.has(rawUrl);
+
+    if (isDup) {
+      skipped++;
+      continue;
+    }
+
+    const inserted = await addCollectionItem(collectionId, {
+      ...track,
+      originalUrl: rawUrl,
+      streamUrl,
+      sortOrder: nextSortOrder++
+    });
+    if (inserted) {
+      addedItems.push(inserted);
+      if (gdriveFileId) existingDriveIds.add(gdriveFileId);
+      existingUrls.add(streamUrl);
+      existingUrls.add(rawUrl);
+    }
+  }
+
+  let removed = 0;
+  if (removeMissing && remoteDriveIds.size > 0) {
+    for (const r of existingRows) {
+      if (r.gdrive_file_id && !remoteDriveIds.has(r.gdrive_file_id)) {
+        const [delRes] = await pool.query(
+          'DELETE FROM collection_items WHERE id = ? AND collection_id = ?',
+          [r.id, collectionId]
+        );
+        if (delRes.affectedRows > 0) removed++;
+      }
+    }
+  }
+
+  const updateFields = ['last_synced_at = CURRENT_TIMESTAMP'];
+  const updateParams = [];
+  if (sourceUrl !== undefined) { updateFields.push('source_url = ?'); updateParams.push(sourceUrl); }
+  if (driveFolderId !== undefined) { updateFields.push('drive_folder_id = ?'); updateParams.push(driveFolderId); }
+  updateParams.push(collectionId);
+  await pool.query(`UPDATE collections SET ${updateFields.join(', ')} WHERE id = ?`, updateParams);
+
+  const updatedCol = await getCollectionByIdOrSlug(collectionId, true);
+  return {
+    added: addedItems.length,
+    skipped,
+    removed,
+    addedItems,
+    totalTracks: updatedCol ? updatedCol.items.length : (existingRows.length + addedItems.length - removed),
+    collection: updatedCol
+  };
 }
 
 async function reorderCollectionItems(collectionId, orderedIds) {
@@ -2358,6 +2468,7 @@ module.exports = {
   updateCollectionItem,
   deleteCollectionItem,
   reorderCollectionItems,
+  syncCollectionTracks,
   generateCollectionM3U,
   // Google Drive Auth
   getGDriveConfig,

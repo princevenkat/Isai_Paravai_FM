@@ -2445,9 +2445,20 @@
             <span style="font-size: 11px; color: var(--text-muted);">Preview will show here</span>
           </div>
         </div>
-        <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
-          <input type="checkbox" id="form-col-active" checked style="width: 18px; height: 18px; accent-color: var(--magenta);">
-          <label for="form-col-active" style="margin: 0; cursor: pointer;">Active & Visible</label>
+        <div class="form-group">
+          <label>Google Drive Folder Link (Optional — for Syncing New Songs)</label>
+          <input type="text" id="form-col-source-url" class="form-control" placeholder="https://drive.google.com/drive/folders/...">
+          <small style="color: var(--text-muted); font-size: 11px;">Automatically saved when importing a folder. New files added to this folder can be synced any time.</small>
+        </div>
+        <div class="form-row" style="align-items: center;">
+          <div class="form-group" style="display: flex; align-items: center; gap: 8px; margin-bottom: 0;">
+            <input type="checkbox" id="form-col-active" checked style="width: 18px; height: 18px; accent-color: var(--magenta);">
+            <label for="form-col-active" style="margin: 0; cursor: pointer;">Active & Visible</label>
+          </div>
+          <div class="form-group" style="display: flex; align-items: center; gap: 8px; margin-bottom: 0;">
+            <input type="checkbox" id="form-col-auto-sync" checked style="width: 18px; height: 18px; accent-color: #60A5FA;">
+            <label for="form-col-auto-sync" style="margin: 0; cursor: pointer;">Auto-Sync New Drive Files (15m cache)</label>
+          </div>
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
           <button type="button" class="btn btn-secondary" onclick="closeCollectionModal()">Cancel</button>
@@ -2471,21 +2482,28 @@
         <button class="action-btn" onclick="closeCollectionTracksModal()">✕</button>
       </div>
 
-      <!-- Quick Folder / M3U Import Section -->
+      <!-- Quick Folder / M3U Import & Sync Section -->
       <div style="background: rgba(66, 133, 244, 0.12); border: 1px solid rgba(66, 133, 244, 0.35); border-radius: 14px; padding: 16px 18px; margin-bottom: 20px;">
-        <h4 style="font-size: 14px; font-weight: 700; color: #60A5FA; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
-          <span>📂 Import All Songs from Google Drive Folder / M3U</span>
-          <span class="badge" style="background: rgba(66, 133, 244, 0.25); color: #93C5FD;">Auto-Playlist</span>
+        <h4 style="font-size: 14px; font-weight: 700; color: #60A5FA; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <span>📂 Sync / Import Google Drive Folder</span>
+          <span id="tracks-modal-sync-status" class="badge" style="background: rgba(66, 133, 244, 0.25); color: #93C5FD;">Auto-Sync Ready</span>
         </h4>
         <p style="font-size: 12px; color: #D8CBEB; margin-bottom: 10px;">
-          Paste a Google Drive folder link (e.g. <code>https://drive.google.com/drive/folders/18m8Hgezqu4rgTG...</code>) to instantly import all MP3 songs into this collection at once!
+          Link a Google Drive folder (e.g. <code>https://drive.google.com/drive/folders/...</code>) and click <strong>Sync Drive</strong> whenever you upload new songs — duplicates are automatically skipped!
         </p>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <input type="text" id="folder-import-url" class="form-control" style="flex: 1; min-width: 280px;" placeholder="https://drive.google.com/drive/folders/...">
-          <button type="button" id="btn-folder-import" class="btn btn-primary" onclick="handleImportFolderTracks()">
-            ⚡ Import All Songs from Folder
+          <input type="text" id="folder-import-url" class="form-control" style="flex: 1; min-width: 240px;" placeholder="https://drive.google.com/drive/folders/...">
+          <button type="button" id="btn-folder-sync" class="btn btn-primary" style="background: linear-gradient(135deg, #2563EB, #7C3AED);" onclick="syncCollectionDrive(currentEditingCollectionId, true)">
+            🔄 Sync New Songs
+          </button>
+          <button type="button" id="btn-folder-import" class="btn btn-secondary" onclick="handleImportFolderTracks()">
+            ⚡ Import URL
           </button>
         </div>
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); margin-top: 8px; cursor: pointer;">
+          <input type="checkbox" id="sync-remove-missing" style="accent-color: #EF4444;">
+          Also remove playlist tracks that were deleted/trashed in Google Drive
+        </label>
       </div>
 
       <!-- Add Track Section -->
@@ -4771,6 +4789,7 @@
           <td>
             <div style="font-weight: 700; color: #fff;">${escapeHtml(c.name)}</div>
             <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(c.description || '')}</div>
+            ${c.driveFolderId ? `<div style="font-size: 10px; color: #93C5FD; margin-top: 2px;">☁️ Drive Linked ${c.autoSync ? '• Auto-Sync' : ''}${c.lastSyncedAt ? ` • Synced ${new Date(c.lastSyncedAt).toLocaleDateString()}` : ''}</div>` : ''}
           </td>
           <td><span class="badge" style="background: rgba(230,0,126,0.15); color: var(--magenta);">${escapeHtml(c.genre || 'Tamil')}</span></td>
           <td><strong style="color: var(--gold);">${c.itemCount || (c.items ? c.items.length : 0)} tracks</strong></td>
@@ -4786,7 +4805,8 @@
           </td>
           <td>
             <div style="display: flex; gap: 4px;">
-              <button class="action-btn" style="color: var(--gold);" onclick="openCollectionTracksModal('${c.id}')">🎵 Manage Tracks</button>
+              <button class="action-btn" style="color: #60A5FA;" title="Sync new audio files from Google Drive folder" onclick="syncCollectionDrive('${c.id}', false, this)">🔄 Sync</button>
+              <button class="action-btn" style="color: var(--gold);" onclick="openCollectionTracksModal('${c.id}')">🎵 Tracks</button>
               <button class="action-btn" onclick="openEditCollectionModal('${c.id}')">✏️</button>
               <button class="action-btn" style="color: var(--error-red);" onclick="deleteCollection('${c.id}', '${escapeHtml(c.name)}')">🗑️</button>
             </div>
@@ -4845,6 +4865,8 @@
       document.getElementById('collection-form').reset();
       document.getElementById('form-col-is-edit').value = '0';
       document.getElementById('form-col-id').value = '';
+      document.getElementById('form-col-source-url').value = '';
+      document.getElementById('form-col-auto-sync').checked = true;
       document.getElementById('preview-form-col-img').style.display = 'none';
       document.getElementById('collection-modal').classList.add('active');
     }
@@ -4861,7 +4883,9 @@
       document.getElementById('form-col-order').value = col.sortOrder || 0;
       document.getElementById('form-col-desc').value = col.description || '';
       document.getElementById('form-col-cover-url').value = col.coverUrl || '';
+      document.getElementById('form-col-source-url').value = col.sourceUrl || (col.driveFolderId ? `https://drive.google.com/drive/folders/${col.driveFolderId}` : '');
       document.getElementById('form-col-active').checked = col.isActive !== false;
+      document.getElementById('form-col-auto-sync').checked = col.autoSync !== false;
       updateImagePreview('form-col-cover-url', 'preview-form-col-img');
       document.getElementById('collection-modal').classList.add('active');
     }
@@ -4874,14 +4898,19 @@
       e.preventDefault();
       const isEdit = document.getElementById('form-col-is-edit').value === '1';
       const id = document.getElementById('form-col-id').value;
+      const sourceUrl = document.getElementById('form-col-source-url').value.trim();
+      const folderMatch = sourceUrl.match(/\/folders\/([a-zA-Z0-9_-]+)/);
       const payload = {
         name: document.getElementById('form-col-name').value.trim(),
         slug: document.getElementById('form-col-slug').value.trim(),
         genre: document.getElementById('form-col-genre').value.trim() || 'Tamil',
         description: document.getElementById('form-col-desc').value.trim(),
         coverUrl: document.getElementById('form-col-cover-url').value.trim(),
+        sourceUrl,
+        driveFolderId: folderMatch ? folderMatch[1] : undefined,
         sortOrder: parseInt(document.getElementById('form-col-order').value, 10) || 0,
-        isActive: document.getElementById('form-col-active').checked
+        isActive: document.getElementById('form-col-active').checked,
+        autoSync: document.getElementById('form-col-auto-sync').checked
       };
 
       const method = isEdit ? 'PUT' : 'POST';
@@ -4927,10 +4956,60 @@
       document.getElementById('tracks-modal-title').innerText = `Manage Tracks: ${col.name}`;
       const m3uUrl = col.shortM3uUrl || col.m3uUrl;
       document.getElementById('tracks-modal-m3u-display').innerText = m3uUrl;
+      document.getElementById('folder-import-url').value = col.sourceUrl || (col.driveFolderId ? `https://drive.google.com/drive/folders/${col.driveFolderId}` : '');
+      document.getElementById('sync-remove-missing').checked = false;
+      const statusBadge = document.getElementById('tracks-modal-sync-status');
+      if (statusBadge) {
+        statusBadge.innerText = col.driveFolderId
+          ? (col.lastSyncedAt ? `Synced ${new Date(col.lastSyncedAt).toLocaleString()}` : 'Drive Folder Linked')
+          : 'Not Linked Yet';
+      }
       document.getElementById('add-track-form').reset();
       document.getElementById('collection-tracks-modal').classList.add('active');
 
       await refreshCollectionTracks(id);
+    }
+
+    async function syncCollectionDrive(colId, fromModal = false, btnEl = null) {
+      if (!colId) return;
+      const btn = fromModal ? document.getElementById('btn-folder-sync') : btnEl;
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '⏳ Syncing...';
+      }
+      const folderInput = document.getElementById('folder-import-url');
+      const url = fromModal && folderInput ? folderInput.value.trim() : '';
+      const removeMissing = fromModal && document.getElementById('sync-remove-missing')?.checked;
+
+      try {
+        const res = await authFetch(`/api/collections/${colId}/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, removeMissing })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          const msg = `✅ Synced! +${data.added} new, ${data.skipped} unchanged${data.removed ? `, -${data.removed} removed` : ''} (${data.totalTracks} total)`;
+          showToast(msg);
+          if (fromModal) {
+            const statusBadge = document.getElementById('tracks-modal-sync-status');
+            if (statusBadge) statusBadge.innerText = 'Synced just now';
+            if (folderInput && data.sourceUrl) folderInput.value = data.sourceUrl;
+            await refreshCollectionTracks(colId);
+          }
+          await loadCollections();
+        } else {
+          alert(`Drive sync failed: ${data.error || 'Server error'}`);
+        }
+      } catch (err) {
+        alert(`Drive sync error: ${err.message}`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml || '🔄 Sync';
+        }
+      }
     }
 
     function closeCollectionTracksModal() {
@@ -5064,8 +5143,7 @@
         });
         const data = await res.json();
         if (res.ok) {
-          input.value = '';
-          showToast(`🎉 Successfully imported ${data.count} songs into this collection!`);
+          showToast(`🎉 Synced ${data.count} new songs (${data.skipped || 0} already in collection)!`);
           await refreshCollectionTracks(currentEditingCollectionId);
           await loadCollections();
         } else {
