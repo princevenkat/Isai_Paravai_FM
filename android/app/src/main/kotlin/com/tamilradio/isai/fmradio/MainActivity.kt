@@ -1,19 +1,24 @@
 package com.tamilradio.isai.fmradio
 
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import androidx.core.view.WindowCompat
-import com.ryanheise.audioservice.AudioServiceActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : AudioServiceActivity() {
+class MainActivity : AudioServiceFragmentActivity() {
     private val channelName = "com.tamilradio.isai.fmradio/device_info"
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

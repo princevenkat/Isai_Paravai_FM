@@ -96,10 +96,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             ),
 
             // Main Brand Centerpiece
-            Center(
-              child: SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
-                child: FadeTransition(
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: FadeTransition(
                   opacity: _fadeAnimation,
                   child: ScaleTransition(
                     scale: _scaleAnimation,
@@ -195,6 +196,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   ),
                 ),
               ),
+              ),
             ),
 
             // Footer Version
@@ -202,13 +204,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               bottom: 30,
               left: 0,
               right: 0,
-              child: Center(
-                child: Text(
-                  'v1.0.0 • Pure Tamil Streaming',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textMuted.withAlpha(160),
-                    letterSpacing: 1.0,
+              child: SafeArea(
+                top: false,
+                child: Center(
+                  child: Text(
+                    'v1.0.0 • Pure Tamil Streaming',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted.withAlpha(160),
+                      letterSpacing: 1.0,
+                    ),
                   ),
                 ),
               ),
