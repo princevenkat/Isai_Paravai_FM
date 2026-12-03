@@ -2,12 +2,75 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const db = require('./db');
 const driveStreamer = require('./drive_streamer');
+
+let sharp = null;
+try {
+  sharp = require('sharp');
+} catch (_) {
+  sharp = null;
+}
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const UPLOADS_DIR = path.join(PUBLIC_DIR, 'uploads');
+const MEDIA_RESPONSE_CACHE = new Map();
+const MAX_MEDIA_CACHE_ENTRIES = 120;
+
+async function optimizeImageBuffer(inputBuffer, { width = 400, quality = 80, preservePngAlpha = false } = {}) {
+  const safeQuality = Math.min(100, Math.max(20, parseInt(quality, 10) || 80));
+  const safeWidth = Math.min(1200, Math.max(40, parseInt(width, 10) || 400));
+
+  if (!sharp) {
+    return {
+      buffer: inputBuffer,
+      contentType: preservePngAlpha ? 'image/png' : 'image/jpeg',
+      width: 0,
+      height: 0
+    };
+  }
+
+  const pipeline = sharp(inputBuffer).rotate();
+  const meta = await pipeline.metadata();
+  const hasAlpha = Boolean(meta.hasAlpha) && preservePngAlpha;
+
+  let transformed = pipeline.resize({
+    width: safeWidth,
+    withoutEnlargement: true
+  });
+
+  if (hasAlpha) {
+    transformed = transformed.png({ compressionLevel: 9, palette: true, quality: safeQuality });
+  } else {
+    transformed = transformed.jpeg({ quality: safeQuality, mozjpeg: true });
+  }
+
+  const { data, info } = await transformed.toBuffer({ resolveWithObject: true });
+  return {
+    buffer: data,
+    contentType: hasAlpha ? 'image/png' : 'image/jpeg',
+    width: info.width || 0,
+    height: info.height || 0
+  };
+}
+
+function getCachedMediaVariant(key) {
+  if (!MEDIA_RESPONSE_CACHE.has(key)) return null;
+  const val = MEDIA_RESPONSE_CACHE.get(key);
+  MEDIA_RESPONSE_CACHE.delete(key);
+  MEDIA_RESPONSE_CACHE.set(key, val);
+  return val;
+}
+
+function setCachedMediaVariant(key, val) {
+  if (MEDIA_RESPONSE_CACHE.size >= MAX_MEDIA_CACHE_ENTRIES) {
+    const oldestKey = MEDIA_RESPONSE_CACHE.keys().next().value;
+    if (oldestKey) MEDIA_RESPONSE_CACHE.delete(oldestKey);
+  }
+  MEDIA_RESPONSE_CACHE.set(key, val);
+}
 try {
   if (!fs.existsSync(UPLOADS_DIR)) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -946,7 +1009,11 @@ const server = http.createServer(async (req, res) => {
     // ==========================================
     if (pathname === '/api/categories' && req.method === 'GET') {
       const categories = await db.getAllCategories();
-      return sendJson(200, { total: categories.length, categories });
+      const sanitizedCategories = categories.map(c => ({
+        ...c,
+        imageUrl: sanitizeMediaUrl(c.imageUrl)
+      }));
+      return sendJson(200, { total: sanitizedCategories.length, categories: sanitizedCategories });
     }
 
     if (pathname === '/api/categories/reorder' && req.method === 'POST') {
@@ -966,7 +1033,10 @@ const server = http.createServer(async (req, res) => {
     if (catMatch && req.method === 'GET') {
       const cat = await db.getCategoryById(catMatch[1]);
       if (!cat) return sendJson(404, { error: 'Category not found' });
-      return sendJson(200, cat);
+      return sendJson(200, {
+        ...cat,
+        imageUrl: sanitizeMediaUrl(cat.imageUrl)
+      });
     }
 
     if (pathname === '/api/categories' && req.method === 'POST') {
@@ -1067,6 +1137,86 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    async function serveStoredMedia(filename, rawBuffer, baseContentType, baseEtag) {
+      const reqWidth = query.w ? parseInt(query.w, 10) : 0;
+      const reqQuality = query.q ? parseInt(query.q, 10) : 80;
+      const cacheKey = `${filename}|${reqWidth || 'orig'}|${reqQuality}`;
+
+      let out = getCachedMediaVariant(cacheKey);
+      if (!out) {
+        let finalBuf = rawBuffer;
+        let finalType = baseContentType || 'image/jpeg';
+        if (sharp && (reqWidth > 0 || query.q)) {
+          try {
+            const transformed = await optimizeImageBuffer(rawBuffer, {
+              width: reqWidth > 0 ? reqWidth : 400,
+              quality: reqQuality,
+              preservePngAlpha: finalType === 'image/png'
+            });
+            finalBuf = transformed.buffer;
+            finalType = transformed.contentType;
+          } catch (_) {}
+        }
+        const etag = `"${crypto.createHash('md5').update(finalBuf).digest('hex')}"`;
+        out = { buffer: finalBuf, contentType: finalType, etag };
+        setCachedMediaVariant(cacheKey, out);
+      }
+
+      if (req.headers['if-none-match'] === out.etag) {
+        res.writeHead(304, {
+          'ETag': out.etag,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Access-Control-Allow-Origin': '*'
+        });
+        return res.end();
+      }
+
+      res.writeHead(200, {
+        'Content-Type': out.contentType,
+        'Content-Length': out.buffer.length,
+        'ETag': out.etag,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(req.method === 'HEAD' ? undefined : out.buffer);
+    }
+
+    const mediaAssetMatch = pathname.match(/^\/api\/media\/([^/]+)$/);
+    if (mediaAssetMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+      const assetName = decodeURIComponent(mediaAssetMatch[1]);
+      if (assetName !== 'blob') {
+        const asset = await db.getMediaAsset(assetName);
+        if (asset && asset.data) {
+          return serveStoredMedia(asset.filename, asset.data, asset.content_type, asset.etag);
+        }
+        const diskPath = path.join(UPLOADS_DIR, path.basename(assetName));
+        if (diskPath.startsWith(UPLOADS_DIR) && fs.existsSync(diskPath)) {
+          const buf = fs.readFileSync(diskPath);
+          const mime = MIME_TYPES[path.extname(diskPath).toLowerCase()] || 'image/jpeg';
+          return serveStoredMedia(assetName, buf, mime, '');
+        }
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('Image not found');
+      }
+    }
+
+    const uploadAssetMatch = pathname.match(/^\/uploads\/([^/]+)$/);
+    if (uploadAssetMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+      const uploadName = decodeURIComponent(uploadAssetMatch[1]);
+      const diskPath = path.join(UPLOADS_DIR, path.basename(uploadName));
+      if (diskPath.startsWith(UPLOADS_DIR) && fs.existsSync(diskPath)) {
+        const buf = fs.readFileSync(diskPath);
+        const mime = MIME_TYPES[path.extname(diskPath).toLowerCase()] || 'image/jpeg';
+        return serveStoredMedia(uploadName, buf, mime, '');
+      }
+      const asset = await db.getMediaAsset(uploadName);
+      if (asset && asset.data) {
+        return serveStoredMedia(asset.filename, asset.data, asset.content_type, asset.etag);
+      }
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Upload not found');
+    }
+
     if (pathname === '/api/upload' && req.method === 'POST') {
       if (!requireAuth()) return;
       const body = await readBody();
@@ -1079,28 +1229,25 @@ const server = http.createServer(async (req, res) => {
         base64Data = base64Data.split(';base64,')[1];
       }
 
-      const ext = path.extname(body.filename) || '.png';
-      const cleanBase = path.basename(body.filename, ext).replace(/[^a-zA-Z0-9_\-]/g, '_');
-      const safeFilename = `${Date.now()}_${cleanBase}${ext}`;
-      const buffer = Buffer.from(base64Data, 'base64');
+      const rawExt = (path.extname(body.filename) || '.png').toLowerCase();
+      const cleanBase = path.basename(body.filename, path.extname(body.filename)).replace(/[^a-zA-Z0-9_\-]/g, '_');
+      const rawBuffer = Buffer.from(base64Data, 'base64');
 
-      // 1. Vercel Blob Storage Integration
-      // When BLOB_READ_WRITE_TOKEN is set (in Vercel Dashboard > Storage > Blob),
-      // files are uploaded directly to Vercel's global CDN.
+      // 1. Vercel Blob Storage Integration (only when BLOB_READ_WRITE_TOKEN is explicitly configured)
       if (process.env.BLOB_READ_WRITE_TOKEN) {
+        const safeFilename = `${Date.now()}_${cleanBase}${rawExt}`;
         try {
           const { put } = require('@vercel/blob');
-          const contentType = MIME_TYPES[ext.toLowerCase()] || 'image/png';
+          const contentType = MIME_TYPES[rawExt] || 'image/png';
           let blob;
           try {
-            blob = await put(`uploads/${safeFilename}`, buffer, {
+            blob = await put(`uploads/${safeFilename}`, rawBuffer, {
               access: 'public',
               contentType,
               addRandomSuffix: false
             });
           } catch (pubErr) {
-            // Support stores created with Private access mode
-            blob = await put(`uploads/${safeFilename}`, buffer, {
+            blob = await put(`uploads/${safeFilename}`, rawBuffer, {
               access: 'private',
               contentType,
               addRandomSuffix: false
@@ -1108,12 +1255,8 @@ const server = http.createServer(async (req, res) => {
           }
 
           let fileUrl = blob.url || blob.downloadUrl;
-
-          // If store is Private, convert to public proxy URL so <img> and mobile app load it directly
           if (fileUrl && fileUrl.includes('.private.blob.vercel-storage.com')) {
-            const host = req.headers.host || `localhost:${PORT}`;
-            const protocol = req.headers['x-forwarded-proto'] || 'https';
-            fileUrl = `${protocol}://${host}/api/media/blob?url=${encodeURIComponent(fileUrl)}`;
+            fileUrl = `${getBaseUrl()}/api/media/blob?url=${encodeURIComponent(fileUrl)}`;
           }
 
           return sendJson(200, {
@@ -1129,36 +1272,51 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      // 2. Serverless Detection (Vercel / AWS Lambda)
-      // On Vercel, the filesystem (/var/task) is strictly read-only.
-      // If BLOB_READ_WRITE_TOKEN is missing, return a clear, actionable guide.
-      const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION);
-      if (isServerless) {
-        return sendJson(400, {
-          error: 'Vercel Blob Storage is not enabled. In Vercel Dashboard, go to Storage -> Create Store -> Blob, link it to your project, then redeploy. Alternatively, paste an image URL directly into the field.'
-        });
-      }
-
-      // 3. Local Filesystem Storage (Development fallback)
+      // 2. Persistent MySQL Media Storage + Automatic Resize/Compression (?w=400&q=80)
       try {
-        const filePath = path.join(UPLOADS_DIR, safeFilename);
-        fs.writeFileSync(filePath, buffer);
+        const preserveAlpha = rawExt === '.png' || rawExt === '.webp';
+        const optimized = await optimizeImageBuffer(rawBuffer, {
+          width: 400,
+          quality: 80,
+          preservePngAlpha: preserveAlpha
+        });
+        const outExt = optimized.contentType === 'image/png' ? '.png' : '.jpg';
+        const safeFilename = `${Date.now()}_${cleanBase}${outExt}`;
+        const etag = `"${crypto.createHash('md5').update(optimized.buffer).digest('hex')}"`;
 
-        const relativeUrl = `/uploads/${safeFilename}`;
-        const host = req.headers.host || `localhost:${PORT}`;
-        const protocol = req.headers['x-forwarded-proto'] || 'http';
-        const fullUrl = `${protocol}://${host}${relativeUrl}`;
+        const saved = await db.saveMediaAsset({
+          filename: safeFilename,
+          contentType: optimized.contentType,
+          data: optimized.buffer,
+          width: optimized.width,
+          height: optimized.height,
+          etag
+        });
+
+        try {
+          fs.writeFileSync(path.join(UPLOADS_DIR, safeFilename), optimized.buffer);
+        } catch (_) {}
+
+        if (!saved) {
+          const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NOW_REGION);
+          if (isServerless && !fs.existsSync(path.join(UPLOADS_DIR, safeFilename))) {
+            return sendJson(500, { error: 'Database unavailable for media upload' });
+          }
+        }
+
+        const relativeUrl = `/api/media/${safeFilename}?w=400&q=80`;
+        const fullUrl = `${getBaseUrl()}${relativeUrl}`;
 
         return sendJson(200, {
           success: true,
           filename: safeFilename,
-          url: relativeUrl,
+          url: fullUrl,
           fullUrl: fullUrl,
-          storage: 'local'
+          storage: saved ? 'mysql-media' : 'local'
         });
-      } catch (fsErr) {
+      } catch (uploadErr) {
         return sendJson(500, {
-          error: `Storage write failed: ${fsErr.message}. If deploying to cloud, enable Vercel Blob Storage.`
+          error: `Media upload failed: ${uploadErr.message}`
         });
       }
     }

@@ -279,6 +279,20 @@ async function createTables() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `;
 
+  const mediaAssetsTable = `
+    CREATE TABLE IF NOT EXISTS media_assets (
+      filename VARCHAR(255) PRIMARY KEY,
+      content_type VARCHAR(100) NOT NULL DEFAULT 'image/jpeg',
+      size_bytes INT NOT NULL DEFAULT 0,
+      width INT DEFAULT 0,
+      height INT DEFAULT 0,
+      data MEDIUMBLOB NOT NULL,
+      etag VARCHAR(64) DEFAULT '',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
   await pool.query(brandingTable);
   await pool.query(themeTable);
   await pool.query(stationsTable);
@@ -289,6 +303,7 @@ async function createTables() {
   await pool.query(collectionsTable);
   await pool.query(collectionItemsTable);
   await pool.query(gdriveAuthTable);
+  await pool.query(mediaAssetsTable);
 
   // Safe migrations for existing tables
   try {
@@ -2257,6 +2272,48 @@ async function disconnectGDrive() {
   return true;
 }
 
+// ==========================================
+// PERSISTENT MEDIA ASSETS (MySQL BLOB CACHE)
+// ==========================================
+async function saveMediaAsset({ filename, contentType, data, width = 0, height = 0, etag = '' }) {
+  if (!pool || !filename || !data) return false;
+  await pool.query(`
+    INSERT INTO media_assets (filename, content_type, size_bytes, width, height, data, etag)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON DUPLICATE KEY UPDATE
+      content_type = VALUES(content_type),
+      size_bytes = VALUES(size_bytes),
+      width = VALUES(width),
+      height = VALUES(height),
+      data = VALUES(data),
+      etag = VALUES(etag)
+  `, [filename, contentType || 'image/jpeg', data.length, width || 0, height || 0, data, etag || '']);
+  return true;
+}
+
+async function getMediaAsset(filename) {
+  if (!pool || !filename) return null;
+  const cleanName = String(filename).trim();
+  if (!cleanName) return null;
+
+  const [rows] = await pool.query(
+    'SELECT filename, content_type, size_bytes, width, height, data, etag FROM media_assets WHERE filename = ? LIMIT 1',
+    [cleanName]
+  );
+  if (rows.length > 0) return rows[0];
+
+  // Fallback: match by original filename suffix if prefixed with migration timestamp
+  const suffixMatch = cleanName.match(/^\d+_(.+)$/);
+  if (suffixMatch) {
+    const [altRows] = await pool.query(
+      'SELECT filename, content_type, size_bytes, width, height, data, etag FROM media_assets WHERE filename = ? OR filename LIKE ? LIMIT 1',
+      [suffixMatch[1], `%_${suffixMatch[1]}`]
+    );
+    if (altRows.length > 0) return altRows[0];
+  }
+  return null;
+}
+
 module.exports = {
   dbConfig,
   initDatabase,
@@ -2309,5 +2366,8 @@ module.exports = {
   saveGDriveTokens,
   updateGDriveAccessToken,
   disconnectGDrive,
+  // Media Assets
+  saveMediaAsset,
+  getMediaAsset,
   getPool: () => pool
 };
