@@ -2938,18 +2938,48 @@
       setTimeout(() => t.style.display = 'none', 3000);
     }
 
-    function switchTab(name) {
+    const ACTIVE_TAB_STORAGE_KEY = 'admin_active_tab';
+
+    function getValidTabName(candidate) {
+      if (!candidate) return '';
+      const clean = String(candidate).replace(/^#/, '').replace(/^tab-/, '').trim();
+      return document.getElementById('tab-' + clean) ? clean : '';
+    }
+
+    function switchTab(name, options = {}) {
+      const validName = getValidTabName(name) || 'analytics';
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-      const activeBtn = document.querySelector(`.tab-btn[onclick*="'${name}'"]`) || (typeof event !== 'undefined' && event?.currentTarget ? event.currentTarget : null);
-      if (activeBtn) activeBtn.classList.add('active');
-      const targetContent = document.getElementById('tab-' + name);
-      if (targetContent) targetContent.classList.add('active');
-      if (name === 'analytics') {
-        loadSummary();
-      } else if (name === 'home-sections') {
-        loadHomeSections();
+      const activeBtn = document.querySelector(`.tab-btn[onclick*="'${validName}'"]`);
+      if (activeBtn) {
+        activeBtn.classList.add('active');
+        try { activeBtn.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' }); } catch (_) {}
       }
+      const targetContent = document.getElementById('tab-' + validName);
+      if (targetContent) targetContent.classList.add('active');
+
+      try {
+        localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, validName);
+        if (window.location.hash !== '#' + validName) {
+          history.replaceState(null, '', '#' + validName);
+        }
+      } catch (_) {}
+
+      if (!options.skipDataLoad) {
+        if (validName === 'analytics') {
+          loadSummary();
+        } else if (validName === 'home-sections') {
+          loadHomeSections();
+        }
+      }
+    }
+
+    function restoreActiveTab(skipDataLoad = true) {
+      const hashTab = getValidTabName(window.location.hash);
+      let savedTab = '';
+      try { savedTab = getValidTabName(localStorage.getItem(ACTIVE_TAB_STORAGE_KEY)); } catch (_) {}
+      const targetTab = hashTab || savedTab || 'analytics';
+      switchTab(targetTab, { skipDataLoad });
     }
 
     async function loadAll() {
@@ -5213,6 +5243,12 @@
       if (!t) return '';
       return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
+
+    restoreActiveTab(true);
+    window.addEventListener('hashchange', () => {
+      const hashTab = getValidTabName(window.location.hash);
+      if (hashTab) switchTab(hashTab);
+    });
 
     setInterval(loadSummary, 8000);
     checkAuthStatus().then(() => {
