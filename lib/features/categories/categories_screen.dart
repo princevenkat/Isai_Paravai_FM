@@ -365,9 +365,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                       CachedNetworkImage(
                         imageUrl: cat.imageUrl,
                         memCacheWidth: 420,
-                        memCacheHeight: 260,
                         maxWidthDiskCache: 600,
-                        maxHeightDiskCache: 400,
                         fit: BoxFit.cover,
                         placeholder: (_, __) => Container(
                           decoration: BoxDecoration(

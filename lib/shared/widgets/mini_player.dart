@@ -65,10 +65,8 @@ class MiniPlayer extends ConsumerWidget {
                     child: CachedNetworkImage(
                       imageUrl: station.logoUrl,
                       memCacheWidth: 140,
-                      memCacheHeight: 140,
                       maxWidthDiskCache: 300,
-                      maxHeightDiskCache: 300,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                       placeholder: (context, url) => Icon(
                         Icons.radio,
                         color: AppColors.primaryPurple,

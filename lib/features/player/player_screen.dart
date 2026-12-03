@@ -67,8 +67,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       caseSensitive: false,
     ).firstMatch(track.title);
     if (fromMatch != null) {
-      final rawExtracted =
-          (fromMatch.group(1) ?? fromMatch.group(2) ?? '').trim();
+      final rawExtracted = (fromMatch.group(1) ?? fromMatch.group(2) ?? '')
+          .trim();
       final cleaned = rawExtracted
           .replaceAll('"', '')
           .replaceAll("'", '')
@@ -84,12 +84,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final rawAlbum = (movieFromTitle != null && movieFromTitle.isNotEmpty)
         ? movieFromTitle
         : (track.album ?? '').trim();
-    final isGenericPlaylist = rawAlbum.toLowerCase().contains('my_playlist') ||
+    final isGenericPlaylist =
+        rawAlbum.toLowerCase().contains('my_playlist') ||
         (stationName != null &&
             stationName.isNotEmpty &&
             rawAlbum.toLowerCase() == stationName.toLowerCase());
 
-    final album = (!isGenericPlaylist &&
+    final album =
+        (!isGenericPlaylist &&
             rawAlbum.isNotEmpty &&
             rawAlbum.toLowerCase() != track.title.toLowerCase())
         ? rawAlbum
@@ -122,7 +124,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         .replaceAll(RegExp(r'^[•\-\.\s]+|[•\-\.\s]+$'), '')
         .trim();
 
-    final artist = (rawArtist.isNotEmpty &&
+    final artist =
+        (rawArtist.isNotEmpty &&
             rawArtist.toLowerCase() != track.title.toLowerCase() &&
             rawArtist.toLowerCase() != album.toLowerCase() &&
             (stationName == null ||
@@ -250,7 +253,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               if (playerService.hasPlaylist)
                                 IconButton(
                                   icon: Badge(
-                                    label: Text('${playerService.playlistTracks.length}'),
+                                    label: Text(
+                                      '${playerService.playlistTracks.length}',
+                                    ),
                                     backgroundColor: AppColors.neonHighlight,
                                     textColor: Colors.black,
                                     textStyle: const TextStyle(
@@ -263,8 +268,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                     ),
                                   ),
                                   tooltip: 'Playlist Queue',
-                                  onPressed: () =>
-                                      _showPlaylistSheet(context, playerService),
+                                  onPressed: () => _showPlaylistSheet(
+                                    context,
+                                    playerService,
+                                  ),
                                 ),
                               IconButton(
                                 icon: Icon(
@@ -280,9 +287,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   color: Colors.white,
                                 ),
                                 onPressed: () {
-                                  final box = context.findRenderObject() as RenderBox?;
+                                  final box =
+                                      context.findRenderObject() as RenderBox?;
                                   final origin = box != null
-                                      ? box.localToGlobal(Offset.zero) & box.size
+                                      ? box.localToGlobal(Offset.zero) &
+                                            box.size
                                       : null;
                                   final link = station.websiteUrl.isNotEmpty
                                       ? station.websiteUrl
@@ -310,7 +319,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     final availableHeight = constraints.maxHeight;
                     // Modern Spotify/Apple Music rounded square artwork sizing
                     final artworkSize = math
-                        .min(availableHeight * 0.40, constraints.maxWidth * 0.84)
+                        .min(
+                          availableHeight * 0.40,
+                          constraints.maxWidth * 0.84,
+                        )
                         .clamp(200.0, 320.0);
 
                     final currentItem = playerService.currentMediaItem;
@@ -318,12 +330,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     final currentTrackIdx = playerService.currentTrackIndex;
                     final hasPlaylist = playerService.hasPlaylist;
 
-                    final displayArtworkUrl = (currentItem?.artUri != null &&
+                    final displayArtworkUrl =
+                        (currentItem?.artUri != null &&
                             currentItem!.artUri.toString().isNotEmpty)
                         ? currentItem.artUri.toString()
                         : station.logoUrl;
 
-                    final displayTitle = (currentItem != null &&
+                    final displayTitle =
+                        (currentItem != null &&
                             currentItem.title.isNotEmpty &&
                             currentItem.title != station.name)
                         ? currentItem.title
@@ -332,23 +346,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     final displaySubtitle = hasPlaylist && currentItem != null
                         ? _formatTrackSubtitle(currentItem, station.name)
                         : (currentItem != null &&
-                                (currentItem.artist ?? '').isNotEmpty &&
-                                !currentItem.artist!
-                                    .toLowerCase()
-                                    .contains('my_playlist'))
-                            ? currentItem.artist!.replaceAll(
-                                RegExp(r'^[•\-\.\s]+|[•\-\.\s]+$'),
-                                '',
-                              )
-                            : (station.tamilName.isNotEmpty
-                                ? station.tamilName
-                                : (station.location.isNotEmpty &&
+                              (currentItem.artist ?? '').isNotEmpty &&
+                              !currentItem.artist!.toLowerCase().contains(
+                                'my_playlist',
+                              ))
+                        ? currentItem.artist!.replaceAll(
+                            RegExp(r'^[•\-\.\s]+|[•\-\.\s]+$'),
+                            '',
+                          )
+                        : (station.tamilName.isNotEmpty
+                              ? station.tamilName
+                              : (station.location.isNotEmpty &&
                                         station.location != station.name
                                     ? station.location
                                     : ''));
 
                     final handler = playerService.audioHandler;
-                    final player = handler is RadioAudioHandler ? handler.player : null;
+                    final player = handler is RadioAudioHandler
+                        ? handler.player
+                        : null;
 
                     if (hasPlaylist && currentTrackIdx >= 0) {
                       _autoScrollToCurrentTrack(currentTrackIdx);
@@ -392,6 +408,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                 width: artworkSize,
                                 height: artworkSize,
                                 decoration: BoxDecoration(
+                                  color: AppColors.secondaryBackground,
                                   borderRadius: BorderRadius.circular(24),
                                   boxShadow: [
                                     BoxShadow(
@@ -404,9 +421,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                     ),
                                     if (state.isPlaying)
                                       BoxShadow(
-                                        color: AppColors.neonHighlight.withAlpha(
-                                          70,
-                                        ),
+                                        color: AppColors.neonHighlight
+                                            .withAlpha(70),
                                         blurRadius: 40,
                                         spreadRadius: 3,
                                         offset: const Offset(0, 4),
@@ -418,10 +434,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   child: CachedNetworkImage(
                                     imageUrl: displayArtworkUrl,
                                     memCacheWidth: 800,
-                                    memCacheHeight: 800,
                                     maxWidthDiskCache: 900,
-                                    maxHeightDiskCache: 900,
-                                    fit: BoxFit.cover,
+                                    fit: BoxFit.contain,
                                     placeholder: (_, __) => Container(
                                       color: AppColors.secondaryBackground,
                                       child: Icon(
@@ -442,589 +456,686 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                 ),
                               ),
 
-                      const SizedBox(height: 20),
+                              const SizedBox(height: 20),
 
-                      // Track Title & Favorite Button (Spotify Style matching Image 2)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 26),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    displayTitle,
-                                    style: const TextStyle(
-                                      fontSize: 21,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                              // Track Title & Favorite Button (Spotify Style matching Image 2)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 26,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            displayTitle,
+                                            style: const TextStyle(
+                                              fontSize: 21,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          if (displaySubtitle.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              displaySubtitle,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                color: AppColors.textSecondary,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    IconButton(
+                                      icon: Icon(
+                                        isFav
+                                            ? Icons.favorite
+                                            : Icons.favorite_border,
+                                        color: isFav
+                                            ? AppColors.accentPurple
+                                            : Colors.white,
+                                        size: 28,
+                                      ),
+                                      onPressed: () {
+                                        ref
+                                            .read(favoriteIdsProvider.notifier)
+                                            .toggle(station.id);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              // "Next Up" preview banner when playing playlist (Image 2 style)
+                              if (hasPlaylist &&
+                                  currentTrackIdx <
+                                      playlistTracks.length - 1) ...[
+                                const SizedBox(height: 8),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 28,
                                   ),
-                                  if (displaySubtitle.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      displaySubtitle,
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'Next: ${playlistTracks[currentTrackIdx + 1].title}',
                                       style: TextStyle(
-                                        fontSize: 14,
-                                        color: AppColors.textSecondary,
-                                        fontWeight: FontWeight.w500,
+                                        fontSize: 12,
+                                        color: AppColors.neonHighlight
+                                            .withAlpha(210),
+                                        fontWeight: FontWeight.w600,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              icon: Icon(
-                                isFav ? Icons.favorite : Icons.favorite_border,
-                                color: isFav
-                                    ? AppColors.accentPurple
-                                    : Colors.white,
-                                size: 28,
-                              ),
-                              onPressed: () {
-                                ref
-                                    .read(favoriteIdsProvider.notifier)
-                                    .toggle(station.id);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
+                                  ),
+                                ),
+                              ],
 
-                      // "Next Up" preview banner when playing playlist (Image 2 style)
-                      if (hasPlaylist &&
-                          currentTrackIdx < playlistTracks.length - 1) ...[
-                        const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 28),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Next: ${playlistTracks[currentTrackIdx + 1].title}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.neonHighlight.withAlpha(210),
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ],
+                              const SizedBox(height: 12),
 
-                      const SizedBox(height: 12),
+                              // Status message / Connection / Error banner
+                              _buildStatusBanner(context, ref, state),
 
-                      // Status message / Connection / Error banner
-                      _buildStatusBanner(context, ref, state),
+                              const SizedBox(height: 16),
 
-                      const SizedBox(height: 16),
-
-                      // Sleep timer remaining display (if active)
-                      if (state.sleepTimerRemaining != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.cardBackground,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: AppColors.neonHighlight,
-                              ),
-                            ),
-                            child: Text(
-                              '${AppStrings.sleepTimer}: ${_formatDuration(state.sleepTimerRemaining!)}',
-                              style: TextStyle(
-                                color: AppColors.neonHighlight,
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-
-                      // Dynamic Progress Bar (Spotify Style) or Live Radio Volume Slider
-                      StreamBuilder<Duration>(
-                        stream: player?.positionStream,
-                        builder: (context, posSnapshot) {
-                          final position = posSnapshot.data ?? Duration.zero;
-                          final duration = player?.duration ?? Duration.zero;
-                          final hasDuration = duration > Duration.zero;
-
-                          if (hasDuration) {
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: Column(
-                                children: [
-                                  SliderTheme(
-                                    data: SliderTheme.of(context).copyWith(
-                                      trackHeight: 3.5,
-                                      thumbShape: const RoundSliderThumbShape(
-                                        enabledThumbRadius: 6,
-                                      ),
-                                      overlayShape: const RoundSliderOverlayShape(
-                                        overlayRadius: 14,
-                                      ),
-                                      activeTrackColor: Colors.white,
-                                      inactiveTrackColor: Colors.white.withAlpha(50),
-                                      thumbColor: Colors.white,
-                                      overlayColor: Colors.white.withAlpha(30),
+                              // Sleep timer remaining display (if active)
+                              if (state.sleepTimerRemaining != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 4,
                                     ),
-                                    child: Slider(
-                                      value: position.inMilliseconds.toDouble().clamp(
-                                            0.0,
-                                            duration.inMilliseconds.toDouble(),
-                                          ),
-                                      min: 0.0,
-                                      max: duration.inMilliseconds.toDouble(),
-                                      onChanged: (val) {
-                                        player?.seek(
-                                          Duration(milliseconds: val.toInt()),
-                                        );
-                                      },
+                                    decoration: BoxDecoration(
+                                      color: AppColors.cardBackground,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: AppColors.neonHighlight,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${AppStrings.sleepTimer}: ${_formatDuration(state.sleepTimerRemaining!)}',
+                                      style: TextStyle(
+                                        color: AppColors.neonHighlight,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
-                                  Padding(
+                                ),
+
+                              // Dynamic Progress Bar (Spotify Style) or Live Radio Volume Slider
+                              StreamBuilder<Duration>(
+                                stream: player?.positionStream,
+                                builder: (context, posSnapshot) {
+                                  final position =
+                                      posSnapshot.data ?? Duration.zero;
+                                  final duration =
+                                      player?.duration ?? Duration.zero;
+                                  final hasDuration = duration > Duration.zero;
+
+                                  if (hasDuration) {
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          SliderTheme(
+                                            data: SliderTheme.of(context).copyWith(
+                                              trackHeight: 3.5,
+                                              thumbShape:
+                                                  const RoundSliderThumbShape(
+                                                    enabledThumbRadius: 6,
+                                                  ),
+                                              overlayShape:
+                                                  const RoundSliderOverlayShape(
+                                                    overlayRadius: 14,
+                                                  ),
+                                              activeTrackColor: Colors.white,
+                                              inactiveTrackColor: Colors.white
+                                                  .withAlpha(50),
+                                              thumbColor: Colors.white,
+                                              overlayColor: Colors.white
+                                                  .withAlpha(30),
+                                            ),
+                                            child: Slider(
+                                              value: position.inMilliseconds
+                                                  .toDouble()
+                                                  .clamp(
+                                                    0.0,
+                                                    duration.inMilliseconds
+                                                        .toDouble(),
+                                                  ),
+                                              min: 0.0,
+                                              max: duration.inMilliseconds
+                                                  .toDouble(),
+                                              onChanged: (val) {
+                                                player?.seek(
+                                                  Duration(
+                                                    milliseconds: val.toInt(),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 16,
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Text(
+                                                  _formatDuration(position),
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '-${_formatDuration(duration - position)}',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }
+
+                                  // Standard Volume Slider for live radio streams
+                                  return Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
+                                      horizontal: 28,
                                     ),
                                     child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(
-                                          _formatDuration(position),
-                                          style: TextStyle(
-                                            fontSize: 12,
+                                        IconButton(
+                                          icon: Icon(
+                                            state.isMuted
+                                                ? Icons.volume_off_rounded
+                                                : Icons.volume_down_rounded,
                                             color: AppColors.textSecondary,
+                                            size: 20,
+                                          ),
+                                          onPressed: () =>
+                                              playerService.toggleMute(),
+                                        ),
+                                        Expanded(
+                                          child: Slider(
+                                            value: state.isMuted
+                                                ? 0.0
+                                                : state.volume,
+                                            min: 0.0,
+                                            max: 1.0,
+                                            onChanged: (val) {
+                                              playerService.setVolume(val);
+                                            },
                                           ),
                                         ),
-                                        Text(
-                                          '-${_formatDuration(duration - position)}',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textSecondary,
+                                        Icon(
+                                          Icons.volume_up_rounded,
+                                          color: AppColors.textSecondary,
+                                          size: 20,
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              // Main Controls (Queue, Prev, Large Play/Pause, Next, Equalizer)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceEvenly,
+                                  children: [
+                                    // Playlist Queue or Badges
+                                    if (hasPlaylist)
+                                      IconButton(
+                                        icon: Icon(
+                                          Icons.queue_music_rounded,
+                                          color: AppColors.neonHighlight,
+                                          size: 26,
+                                        ),
+                                        tooltip: 'Playlist Queue',
+                                        onPressed: () => _showPlaylistSheet(
+                                          context,
+                                          playerService,
+                                        ),
+                                      )
+                                    else
+                                      LiveBadge(status: station.status),
+
+                                    // Previous Track / Station
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.skip_previous_rounded,
+                                        color: Colors.white,
+                                        size: 38,
+                                      ),
+                                      onPressed: () {
+                                        if (hasPlaylist) {
+                                          playerService.skipPrevious();
+                                        } else {
+                                          playerService.previousStation();
+                                        }
+                                      },
+                                    ),
+
+                                    // Play/Pause Glowing Button
+                                    Container(
+                                      width: 68,
+                                      height: 68,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: AppColors.primaryGradient,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: AppColors.primaryPurple
+                                                .withAlpha(160),
+                                            blurRadius: 18,
+                                            spreadRadius: 3,
+                                          ),
+                                          if (state.isPlaying)
+                                            BoxShadow(
+                                              color: AppColors.neonHighlight
+                                                  .withAlpha(100),
+                                              blurRadius: 26,
+                                              spreadRadius: 5,
+                                            ),
+                                        ],
+                                      ),
+                                      child: state.isLoading
+                                          ? const Padding(
+                                              padding: EdgeInsets.all(16.0),
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 3,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                      Color
+                                                    >(Colors.white),
+                                              ),
+                                            )
+                                          : IconButton(
+                                              icon: Icon(
+                                                state.isPlaying
+                                                    ? Icons.pause_rounded
+                                                    : Icons.play_arrow_rounded,
+                                                color: Colors.white,
+                                                size: 40,
+                                              ),
+                                              onPressed: () => playerService
+                                                  .togglePlayPause(),
+                                            ),
+                                    ),
+
+                                    // Next Station
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.skip_next_rounded,
+                                        color: Colors.white,
+                                        size: 38,
+                                      ),
+                                      onPressed: () {
+                                        if (hasPlaylist) {
+                                          playerService.skipNext();
+                                        } else {
+                                          playerService.nextStation();
+                                        }
+                                      },
+                                    ),
+
+                                    // Custom Audio Equalizer
+                                    IconButton(
+                                      icon: Icon(
+                                        Icons.equalizer_rounded,
+                                        color:
+                                            ref
+                                                .watch(equalizerProvider)
+                                                .isEnabled
+                                            ? AppColors.neonHighlight
+                                            : Colors.white,
+                                        size: 28,
+                                      ),
+                                      tooltip: 'Equalizer',
+                                      onPressed: () =>
+                                          _showEqualizerDialog(context),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              // Interactive In-Screen Playlist Items (User can view, select, and play any song!)
+                              if (hasPlaylist) ...[
+                                const SizedBox(height: 22),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                  ),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: AppColors.cardBackground.withAlpha(
+                                        200,
+                                      ),
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: AppColors.cardBorder,
+                                      ),
+                                    ),
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.queue_music_rounded,
+                                                    color:
+                                                        AppColors.neonHighlight,
+                                                    size: 20,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Flexible(
+                                                    child: Text(
+                                                      'Playlist Tracks (${playlistTracks.length})',
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        fontSize: 14.5,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primaryPurple
+                                                    .withAlpha(90),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Text(
+                                                'Track ${currentTrackIdx + 1} of ${playlistTracks.length}',
+                                                style: TextStyle(
+                                                  color:
+                                                      AppColors.neonHighlight,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        SizedBox(
+                                          height: (playlistTracks.length * 54.0)
+                                              .clamp(140.0, 300.0),
+                                          child: RawScrollbar(
+                                            controller:
+                                                _playlistScrollController,
+                                            thumbVisibility: true,
+                                            trackVisibility: true,
+                                            interactive: true,
+                                            thickness: 4.5,
+                                            radius: const Radius.circular(8),
+                                            thumbColor: AppColors.neonHighlight
+                                                .withAlpha(200),
+                                            trackColor: Colors.white.withAlpha(
+                                              12,
+                                            ),
+                                            trackBorderColor:
+                                                Colors.transparent,
+                                            child: ListView.separated(
+                                              controller:
+                                                  _playlistScrollController,
+                                              physics:
+                                                  const BouncingScrollPhysics(),
+                                              padding: const EdgeInsets.only(
+                                                right: 8,
+                                              ),
+                                              itemCount: playlistTracks.length,
+                                              separatorBuilder: (_, __) =>
+                                                  Divider(
+                                                    color: Colors.white
+                                                        .withAlpha(15),
+                                                    height: 1,
+                                                  ),
+                                              itemBuilder: (context, idx) {
+                                                final track =
+                                                    playlistTracks[idx];
+                                                final isCurrent =
+                                                    idx == currentTrackIdx;
+                                                return InkWell(
+                                                  onTap: () {
+                                                    playerService.skipToTrack(
+                                                      idx,
+                                                    );
+                                                  },
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                  child: Container(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          vertical: 8,
+                                                          horizontal: 8,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      color: isCurrent
+                                                          ? AppColors
+                                                                .primaryPurple
+                                                                .withAlpha(80)
+                                                          : Colors.transparent,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            10,
+                                                          ),
+                                                    ),
+                                                    child: Row(
+                                                      children: [
+                                                        SizedBox(
+                                                          width: 28,
+                                                          child: Center(
+                                                            child:
+                                                                isCurrent &&
+                                                                    state
+                                                                        .isPlaying
+                                                                ? const FittedBox(
+                                                                    fit: BoxFit
+                                                                        .scaleDown,
+                                                                    child: AudioWaveVisualizer(
+                                                                      isPlaying:
+                                                                          true,
+                                                                      height:
+                                                                          14,
+                                                                      barCount:
+                                                                          3,
+                                                                    ),
+                                                                  )
+                                                                : Text(
+                                                                    '${idx + 1}',
+                                                                    style: TextStyle(
+                                                                      color:
+                                                                          isCurrent
+                                                                          ? AppColors.neonHighlight
+                                                                          : AppColors.textSecondary,
+                                                                      fontWeight:
+                                                                          isCurrent
+                                                                          ? FontWeight.bold
+                                                                          : FontWeight.w500,
+                                                                      fontSize:
+                                                                          13,
+                                                                    ),
+                                                                    textAlign:
+                                                                        TextAlign
+                                                                            .center,
+                                                                  ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 8,
+                                                        ),
+                                                        Expanded(
+                                                          child: Column(
+                                                            crossAxisAlignment:
+                                                                CrossAxisAlignment
+                                                                    .start,
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              Text(
+                                                                track.title,
+                                                                style: TextStyle(
+                                                                  color:
+                                                                      isCurrent
+                                                                      ? AppColors
+                                                                            .neonHighlight
+                                                                      : Colors
+                                                                            .white,
+                                                                  fontWeight:
+                                                                      isCurrent
+                                                                      ? FontWeight
+                                                                            .bold
+                                                                      : FontWeight
+                                                                            .w600,
+                                                                  fontSize:
+                                                                      13.5,
+                                                                ),
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                              ),
+                                                              Builder(
+                                                                builder: (context) {
+                                                                  final trackSub =
+                                                                      _formatTrackSubtitle(
+                                                                        track,
+                                                                        station
+                                                                            .name,
+                                                                      );
+                                                                  if (trackSub
+                                                                      .isEmpty)
+                                                                    return const SizedBox.shrink();
+                                                                  return Padding(
+                                                                    padding:
+                                                                        const EdgeInsets.only(
+                                                                          top:
+                                                                              2,
+                                                                        ),
+                                                                    child: Text(
+                                                                      trackSub,
+                                                                      style: TextStyle(
+                                                                        color: AppColors
+                                                                            .textSecondary,
+                                                                        fontSize:
+                                                                            11.5,
+                                                                      ),
+                                                                      maxLines:
+                                                                          1,
+                                                                      overflow:
+                                                                          TextOverflow
+                                                                              .ellipsis,
+                                                                    ),
+                                                                  );
+                                                                },
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 6,
+                                                        ),
+                                                        Icon(
+                                                          isCurrent
+                                                              ? (state.isPlaying
+                                                                    ? Icons
+                                                                          .pause_circle_filled_rounded
+                                                                    : Icons
+                                                                          .play_circle_filled_rounded)
+                                                              : Icons
+                                                                    .play_arrow_rounded,
+                                                          color: isCurrent
+                                                              ? AppColors
+                                                                    .neonHighlight
+                                                              : AppColors
+                                                                    .textSecondary
+                                                                    .withAlpha(
+                                                                      160,
+                                                                    ),
+                                                          size: 22,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            ),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ],
-                              ),
-                            );
-                          }
-
-                          // Standard Volume Slider for live radio streams
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 28,
-                            ),
-                            child: Row(
-                              children: [
-                                IconButton(
-                                  icon: Icon(
-                                    state.isMuted
-                                        ? Icons.volume_off_rounded
-                                        : Icons.volume_down_rounded,
-                                    color: AppColors.textSecondary,
-                                    size: 20,
-                                  ),
-                                  onPressed: () => playerService.toggleMute(),
-                                ),
-                                Expanded(
-                                  child: Slider(
-                                    value: state.isMuted ? 0.0 : state.volume,
-                                    min: 0.0,
-                                    max: 1.0,
-                                    onChanged: (val) {
-                                      playerService.setVolume(val);
-                                    },
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.volume_up_rounded,
-                                  color: AppColors.textSecondary,
-                                  size: 20,
                                 ),
                               ],
-                            ),
-                          );
-                        },
-                      ),
 
-                      const SizedBox(height: 8),
-
-                      // Main Controls (Queue, Prev, Large Play/Pause, Next, Equalizer)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            // Playlist Queue or Badges
-                            if (hasPlaylist)
-                              IconButton(
-                                icon: Icon(
-                                  Icons.queue_music_rounded,
-                                  color: AppColors.neonHighlight,
-                                  size: 26,
-                                ),
-                                tooltip: 'Playlist Queue',
-                                onPressed: () =>
-                                    _showPlaylistSheet(context, playerService),
-                              )
-                            else
-                              LiveBadge(status: station.status),
-
-                            // Previous Track / Station
-                            IconButton(
-                              icon: const Icon(
-                                Icons.skip_previous_rounded,
-                                color: Colors.white,
-                                size: 38,
-                              ),
-                              onPressed: () {
-                                if (hasPlaylist) {
-                                  playerService.skipPrevious();
-                                } else {
-                                  playerService.previousStation();
-                                }
-                              },
-                            ),
-
-                            // Play/Pause Glowing Button
-                            Container(
-                              width: 68,
-                              height: 68,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: AppColors.primaryGradient,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.primaryPurple.withAlpha(
-                                      160,
-                                    ),
-                                    blurRadius: 18,
-                                    spreadRadius: 3,
-                                  ),
-                                  if (state.isPlaying)
-                                    BoxShadow(
-                                      color: AppColors.neonHighlight.withAlpha(
-                                        100,
-                                      ),
-                                      blurRadius: 26,
-                                      spreadRadius: 5,
-                                    ),
-                                ],
-                              ),
-                              child: state.isLoading
-                                  ? const Padding(
-                                      padding: EdgeInsets.all(16.0),
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 3,
-                                        valueColor:
-                                            AlwaysStoppedAnimation<Color>(
-                                              Colors.white,
-                                            ),
-                                      ),
-                                    )
-                                  : IconButton(
-                                      icon: Icon(
-                                        state.isPlaying
-                                            ? Icons.pause_rounded
-                                            : Icons.play_arrow_rounded,
-                                        color: Colors.white,
-                                        size: 40,
-                                      ),
-                                      onPressed: () =>
-                                          playerService.togglePlayPause(),
-                                    ),
-                            ),
-
-                            // Next Station
-                            IconButton(
-                              icon: const Icon(
-                                Icons.skip_next_rounded,
-                                color: Colors.white,
-                                size: 38,
-                              ),
-                              onPressed: () {
-                                if (hasPlaylist) {
-                                  playerService.skipNext();
-                                } else {
-                                  playerService.nextStation();
-                                }
-                              },
-                            ),
-
-                            // Custom Audio Equalizer
-                            IconButton(
-                              icon: Icon(
-                                Icons.equalizer_rounded,
-                                color: ref.watch(equalizerProvider).isEnabled
-                                    ? AppColors.neonHighlight
-                                    : Colors.white,
-                                size: 28,
-                              ),
-                              tooltip: 'Equalizer',
-                              onPressed: () => _showEqualizerDialog(context),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Interactive In-Screen Playlist Items (User can view, select, and play any song!)
-                      if (hasPlaylist) ...[
-                        const SizedBox(height: 22),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.cardBackground.withAlpha(200),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: AppColors.cardBorder),
-                            ),
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.queue_music_rounded,
-                                            color: AppColors.neonHighlight,
-                                            size: 20,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Flexible(
-                                            child: Text(
-                                              'Playlist Tracks (${playlistTracks.length})',
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 14.5,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primaryPurple
-                                            .withAlpha(90),
-                                        borderRadius:
-                                            BorderRadius.circular(12),
-                                      ),
-                                      child: Text(
-                                        'Track ${currentTrackIdx + 1} of ${playlistTracks.length}',
-                                        style: TextStyle(
-                                          color: AppColors.neonHighlight,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                SizedBox(
-                                  height: (playlistTracks.length * 54.0)
-                                      .clamp(140.0, 300.0),
-                                  child: RawScrollbar(
-                                    controller: _playlistScrollController,
-                                    thumbVisibility: true,
-                                    trackVisibility: true,
-                                    interactive: true,
-                                    thickness: 4.5,
-                                    radius: const Radius.circular(8),
-                                    thumbColor: AppColors.neonHighlight
-                                        .withAlpha(200),
-                                    trackColor: Colors.white.withAlpha(12),
-                                    trackBorderColor: Colors.transparent,
-                                    child: ListView.separated(
-                                      controller: _playlistScrollController,
-                                      physics: const BouncingScrollPhysics(),
-                                      padding: const EdgeInsets.only(right: 8),
-                                      itemCount: playlistTracks.length,
-                                      separatorBuilder: (_, __) => Divider(
-                                        color: Colors.white.withAlpha(15),
-                                        height: 1,
-                                      ),
-                                      itemBuilder: (context, idx) {
-                                        final track = playlistTracks[idx];
-                                        final isCurrent =
-                                            idx == currentTrackIdx;
-                                        return InkWell(
-                                          onTap: () {
-                                            playerService.skipToTrack(idx);
-                                          },
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 8,
-                                              horizontal: 8,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: isCurrent
-                                                  ? AppColors.primaryPurple
-                                                      .withAlpha(80)
-                                                  : Colors.transparent,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                SizedBox(
-                                                  width: 28,
-                                                  child: Center(
-                                                    child: isCurrent &&
-                                                            state.isPlaying
-                                                        ? const FittedBox(
-                                                            fit: BoxFit
-                                                                .scaleDown,
-                                                            child:
-                                                                AudioWaveVisualizer(
-                                                              isPlaying: true,
-                                                              height: 14,
-                                                              barCount: 3,
-                                                            ),
-                                                          )
-                                                        : Text(
-                                                            '${idx + 1}',
-                                                            style: TextStyle(
-                                                              color: isCurrent
-                                                                  ? AppColors
-                                                                      .neonHighlight
-                                                                  : AppColors
-                                                                      .textSecondary,
-                                                              fontWeight:
-                                                                  isCurrent
-                                                                      ? FontWeight
-                                                                          .bold
-                                                                      : FontWeight
-                                                                          .w500,
-                                                              fontSize: 13,
-                                                            ),
-                                                            textAlign: TextAlign
-                                                                .center,
-                                                          ),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Expanded(
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      Text(
-                                                        track.title,
-                                                        style: TextStyle(
-                                                          color: isCurrent
-                                                              ? AppColors
-                                                                  .neonHighlight
-                                                              : Colors.white,
-                                                          fontWeight: isCurrent
-                                                              ? FontWeight.bold
-                                                              : FontWeight.w600,
-                                                          fontSize: 13.5,
-                                                        ),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                      ),
-                                                      Builder(
-                                                        builder: (context) {
-                                                          final trackSub = _formatTrackSubtitle(track, station.name);
-                                                          if (trackSub.isEmpty) return const SizedBox.shrink();
-                                                          return Padding(
-                                                            padding: const EdgeInsets.only(top: 2),
-                                                            child: Text(
-                                                              trackSub,
-                                                              style: TextStyle(
-                                                                color: AppColors.textSecondary,
-                                                                fontSize: 11.5,
-                                                              ),
-                                                              maxLines: 1,
-                                                              overflow: TextOverflow.ellipsis,
-                                                            ),
-                                                          );
-                                                        },
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Icon(
-                                                  isCurrent
-                                                      ? (state.isPlaying
-                                                          ? Icons
-                                                              .pause_circle_filled_rounded
-                                                          : Icons
-                                                              .play_circle_filled_rounded)
-                                                      : Icons
-                                                          .play_arrow_rounded,
-                                                  color: isCurrent
-                                                      ? AppColors.neonHighlight
-                                                      : AppColors
-                                                          .textSecondary
-                                                          .withAlpha(160),
-                                                  size: 22,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              const SizedBox(height: 24),
+                            ],
                           ),
                         ),
-                      ],
-
-                      const SizedBox(height: 24),
-                    ],
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
-            );
-          },
+            ],
+          ),
         ),
-      ),
-    ],
-  ),
-),
       ),
     );
   }
@@ -1102,10 +1213,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               state.status == PlayerStatus.buffering
                   ? 'Buffering...'
                   : 'Connecting...',
-              style: TextStyle(
-                color: AppColors.neonHighlight,
-                fontSize: 11,
-              ),
+              style: TextStyle(color: AppColors.neonHighlight, fontSize: 11),
             ),
           ],
         ),
@@ -1307,10 +1415,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     child: ListView.separated(
                       controller: scrollController,
                       itemCount: tracks.length,
-                      separatorBuilder: (_, __) => Divider(
-                        color: Colors.white.withAlpha(10),
-                        height: 1,
-                      ),
+                      separatorBuilder: (_, __) =>
+                          Divider(color: Colors.white.withAlpha(10), height: 1),
                       itemBuilder: (context, idx) {
                         final track = tracks[idx];
                         final isCurrent = idx == currentIdx;
@@ -1356,9 +1462,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: _formatTrackSubtitle(track, currentStation?.name).isNotEmpty
+                          subtitle:
+                              _formatTrackSubtitle(
+                                track,
+                                currentStation?.name,
+                              ).isNotEmpty
                               ? Text(
-                                  _formatTrackSubtitle(track, currentStation?.name),
+                                  _formatTrackSubtitle(
+                                    track,
+                                    currentStation?.name,
+                                  ),
                                   style: TextStyle(
                                     color: AppColors.textSecondary,
                                     fontSize: 12,
@@ -1370,8 +1483,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           trailing: Icon(
                             isCurrent
                                 ? (playerService.state.isPlaying
-                                    ? Icons.pause_circle_filled_rounded
-                                    : Icons.play_circle_filled_rounded)
+                                      ? Icons.pause_circle_filled_rounded
+                                      : Icons.play_circle_filled_rounded)
                                 : Icons.play_arrow_rounded,
                             color: isCurrent
                                 ? AppColors.neonHighlight
