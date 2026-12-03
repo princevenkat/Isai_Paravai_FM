@@ -13,6 +13,10 @@ import 'shared/providers/radio_providers.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Bound in-memory decoded bitmap cache to avoid RAM spikes from high-res station art
+  PaintingBinding.instance.imageCache.maximumSize = 100;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 50 << 20;
+
   // Enable modern Android 15+ Edge-to-Edge display
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
@@ -34,6 +38,8 @@ Future<void> main() async {
       androidNotificationOngoing: false,
       androidStopForegroundOnPause: true,
       androidNotificationIcon: 'mipmap/ic_launcher',
+      artDownscaleWidth: 256,
+      artDownscaleHeight: 256,
     ),
   );
 

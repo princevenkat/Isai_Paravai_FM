@@ -417,6 +417,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   borderRadius: BorderRadius.circular(24),
                                   child: CachedNetworkImage(
                                     imageUrl: displayArtworkUrl,
+                                    memCacheWidth: 800,
+                                    memCacheHeight: 800,
+                                    maxWidthDiskCache: 900,
+                                    maxHeightDiskCache: 900,
                                     fit: BoxFit.cover,
                                     placeholder: (_, __) => Container(
                                       color: AppColors.secondaryBackground,

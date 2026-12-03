@@ -132,18 +132,28 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                               child: logo.isNotEmpty
                                   ? CachedNetworkImage(
                                       imageUrl: logo,
+                                      memCacheWidth: 360,
+                                      memCacheHeight: 360,
+                                      maxWidthDiskCache: 512,
+                                      maxHeightDiskCache: 512,
                                       fit: BoxFit.cover,
                                       placeholder: (_, __) => Image.asset(
                                         'assets/images/app_logo_full.png',
+                                        cacheWidth: 360,
+                                        cacheHeight: 360,
                                         fit: BoxFit.cover,
                                       ),
                                       errorWidget: (_, __, ___) => Image.asset(
                                         'assets/images/app_logo_full.png',
+                                        cacheWidth: 360,
+                                        cacheHeight: 360,
                                         fit: BoxFit.cover,
                                       ),
                                     )
                                   : Image.asset(
                                       'assets/images/app_logo_full.png',
+                                      cacheWidth: 360,
+                                      cacheHeight: 360,
                                       fit: BoxFit.cover,
                                     ),
                             ),

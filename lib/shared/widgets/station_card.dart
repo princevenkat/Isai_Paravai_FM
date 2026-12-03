@@ -252,6 +252,8 @@ class StationCard extends ConsumerWidget {
           imageUrl: station.logoUrl,
           memCacheWidth: cacheDim,
           memCacheHeight: cacheDim,
+          maxWidthDiskCache: 400,
+          maxHeightDiskCache: 400,
           fit: BoxFit.cover,
           placeholder: (context, url) => Container(
             color: AppColors.secondaryBackground,
