@@ -514,6 +514,58 @@
       text-transform: uppercase;
       letter-spacing: 0.5px;
       border-bottom: 1px solid var(--card-border);
+      white-space: nowrap;
+    }
+
+    th.sortable-th {
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.15s, background 0.15s;
+    }
+
+    th.sortable-th:hover {
+      color: #fff;
+      background: rgba(75, 8, 122, 0.25);
+    }
+
+    th.sortable-th.sort-active {
+      color: var(--gold);
+    }
+
+    .sort-ind {
+      display: inline-block;
+      margin-left: 4px;
+      font-size: 10px;
+      opacity: 0.55;
+    }
+
+    th.sortable-th.sort-active .sort-ind {
+      opacity: 1;
+      color: var(--gold);
+    }
+
+    .table-toolbar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .table-toolbar-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      flex: 1;
+    }
+
+    .table-count-badge {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      white-space: nowrap;
     }
 
     td {
@@ -2012,8 +2064,8 @@
           </div>
         </div>
 
-        <!-- Filter Pills -->
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px;">
+        <!-- Filter Pills + Search & Sort -->
+        <div class="table-toolbar">
           <div class="filter-pills">
             <button class="filter-pill active" id="btn-hs-all" onclick="filterHomeSections('all')">All Sections</button>
             <button class="filter-pill" id="btn-hs-special" onclick="filterHomeSections('special')">✨ Built-in Widgets</button>
@@ -2021,19 +2073,31 @@
             <button class="filter-pill" id="btn-hs-visible" onclick="filterHomeSections('visible')">👁️ Visible Only</button>
             <button class="filter-pill" id="btn-hs-hidden" onclick="filterHomeSections('hidden')">🙈 Hidden Only</button>
           </div>
-          <span id="hs-summary-count" style="font-size: 12px; color: var(--text-muted);">0 sections</span>
+          <div class="table-toolbar-controls" style="justify-content: flex-end;">
+            <input type="text" id="hs-search" class="form-control" style="max-width: 210px;" placeholder="🔍 Search sections..." oninput="renderHomeSectionsTable()">
+            <select id="hs-sort" class="form-control" style="max-width: 175px;" onchange="handleHomeSectionsSortChange(this.value)">
+              <option value="default">↕️ Custom Order</option>
+              <option value="order:asc">🔢 Order Low→High</option>
+              <option value="order:desc">🔢 Order High→Low</option>
+              <option value="title:asc">🔤 Title A→Z</option>
+              <option value="title:desc">🔤 Title Z→A</option>
+              <option value="type:asc">📂 Type A→Z</option>
+              <option value="visible:desc">👁️ Visible First</option>
+            </select>
+            <span id="hs-summary-count" class="table-count-badge">0 sections</span>
+          </div>
         </div>
 
         <div class="table-container">
-          <table>
+          <table id="home-sections-table">
             <thead>
               <tr>
                 <th style="width: 38px; text-align: center;" title="Drag & drop rows to reorder">↕</th>
                 <th style="width: 78px; text-align: center;">Move</th>
-                <th style="width: 68px;">Order</th>
-                <th>Section Title & Description</th>
-                <th>Type</th>
-                <th style="width: 150px;">Show / Hide on Home</th>
+                <th class="sortable-th" data-sort="order" style="width: 82px;" onclick="toggleTableSort('homeSections', 'order')">Order <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="title" onclick="toggleTableSort('homeSections', 'title')">Section Title & Description <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="type" onclick="toggleTableSort('homeSections', 'type')">Type <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="visible" style="width: 160px;" onclick="toggleTableSort('homeSections', 'visible')">Show / Hide on Home <span class="sort-ind">⇅</span></th>
               </tr>
             </thead>
             <tbody id="home-sections-table-body">
@@ -2057,32 +2121,47 @@
           <button class="btn btn-primary" onclick="openAddStationModal()">➕ Add Station</button>
         </div>
 
-        <div style="display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;">
-          <input type="text" id="station-search" class="form-control" style="max-width: 300px;" placeholder="Search stations..." oninput="filterStations()">
-          <select id="category-filter" class="form-control" style="max-width: 200px;" onchange="filterStations()">
-            <option value="all">All Genres</option>
-            <option value="chennai_fm">Chennai FM</option>
-            <option value="tamil_hits">Tamil Hits</option>
-            <option value="composer_specials">Composer Specials</option>
-            <option value="srilanka_tamil">Sri Lanka Tamil</option>
-            <option value="worldwide_tamil">Worldwide Tamil</option>
-            <option value="melodies_retro">Melodies & Retro</option>
-            <option value="devotional">Devotional</option>
-          </select>
+        <div class="table-toolbar">
+          <div class="table-toolbar-controls">
+            <input type="text" id="station-search" class="form-control" style="max-width: 260px;" placeholder="🔍 Search stations..." oninput="filterStations(true)">
+            <select id="category-filter" class="form-control" style="max-width: 200px;" onchange="filterStations(true)">
+              <option value="all">All Categories</option>
+            </select>
+            <select id="station-status-filter" class="form-control" style="max-width: 170px;" onchange="filterStations(true)">
+              <option value="all">All Status</option>
+              <option value="featured">⭐ Featured Only</option>
+              <option value="non_featured">☆ Non-Featured</option>
+              <option value="live">🟢 LIVE Only</option>
+              <option value="offline">🔴 OFFLINE Only</option>
+            </select>
+            <select id="station-sort" class="form-control" style="max-width: 190px;" onchange="handleStationsSortChange(this.value)">
+              <option value="default">↕️ Custom Order</option>
+              <option value="name:asc">🔤 Name A→Z</option>
+              <option value="name:desc">🔤 Name Z→A</option>
+              <option value="category:asc">📂 Category A→Z</option>
+              <option value="location:asc">📍 Location A→Z</option>
+              <option value="bitrate:desc">🎚️ Highest Bitrate</option>
+              <option value="views:desc">👁️ Most Views</option>
+              <option value="listen:desc">⏱️ Most Listen Time</option>
+              <option value="featured:desc">⭐ Featured First</option>
+            </select>
+            <button type="button" class="btn btn-secondary" style="padding: 8px 12px; font-size: 12px;" onclick="resetStationFilters()">↺ Reset</button>
+          </div>
+          <span id="stations-count-badge" class="table-count-badge">0 stations</span>
         </div>
 
         <div class="table-container">
-          <table>
+          <table id="stations-table">
             <thead>
               <tr>
                 <th style="width: 38px; text-align: center;" title="Drag & drop rows to reorder">↕</th>
-                <th>Station</th>
-                <th>Category</th>
-                <th>Location</th>
-                <th>Bitrate</th>
-                <th>Status & ⭐ Featured</th>
-                <th>Views</th>
-                <th>Listen Time</th>
+                <th class="sortable-th" data-sort="name" onclick="toggleTableSort('stations', 'name')">Station <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="category" onclick="toggleTableSort('stations', 'category')">Category <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="location" onclick="toggleTableSort('stations', 'location')">Location <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="bitrate" onclick="toggleTableSort('stations', 'bitrate')">Bitrate <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="featured" onclick="toggleTableSort('stations', 'featured')">Status & ⭐ Featured <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="views" onclick="toggleTableSort('stations', 'views')">Views <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="listen" onclick="toggleTableSort('stations', 'listen')">Listen Time <span class="sort-ind">⇅</span></th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -2107,18 +2186,40 @@
           <button class="btn btn-primary" onclick="openAddCategoryModal()">➕ Add Category</button>
         </div>
 
+        <div class="table-toolbar">
+          <div class="table-toolbar-controls">
+            <input type="text" id="category-search" class="form-control" style="max-width: 260px;" placeholder="🔍 Search categories..." oninput="filterCategories()">
+            <select id="category-vis-filter" class="form-control" style="max-width: 170px;" onchange="filterCategories()">
+              <option value="all">All Visibility</option>
+              <option value="visible">👁️ Visible Only</option>
+              <option value="hidden">🙈 Hidden Only</option>
+            </select>
+            <select id="category-sort" class="form-control" style="max-width: 185px;" onchange="handleCategoriesSortChange(this.value)">
+              <option value="default">↕️ Custom Order</option>
+              <option value="nameEn:asc">🔤 English A→Z</option>
+              <option value="nameEn:desc">🔤 English Z→A</option>
+              <option value="nameTa:asc">🔤 Tamil A→Z</option>
+              <option value="id:asc">🏷️ ID A→Z</option>
+              <option value="order:asc">🔢 Order Low→High</option>
+              <option value="visible:desc">👁️ Visible First</option>
+            </select>
+            <button type="button" class="btn btn-secondary" style="padding: 8px 12px; font-size: 12px;" onclick="resetCategoryFilters()">↺ Reset</button>
+          </div>
+          <span id="categories-count-badge" class="table-count-badge">0 categories</span>
+        </div>
+
         <div class="table-container">
-          <table>
+          <table id="categories-table">
             <thead>
               <tr>
                 <th style="width: 38px; text-align: center;" title="Drag & drop rows to reorder">↕</th>
                 <th>Preview</th>
-                <th>Category ID (Slug)</th>
-                <th>English Name</th>
-                <th>Tamil Name</th>
-                <th>Icon Name</th>
-                <th>Order</th>
-                <th>Visible</th>
+                <th class="sortable-th" data-sort="id" onclick="toggleTableSort('categories', 'id')">Category ID (Slug) <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="nameEn" onclick="toggleTableSort('categories', 'nameEn')">English Name <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="nameTa" onclick="toggleTableSort('categories', 'nameTa')">Tamil Name <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="icon" onclick="toggleTableSort('categories', 'icon')">Icon Name <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="order" onclick="toggleTableSort('categories', 'order')">Order <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="visible" onclick="toggleTableSort('categories', 'visible')">Visible <span class="sort-ind">⇅</span></th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -2144,7 +2245,6 @@
             </div>
           </div>
           <div style="display: flex; gap: 10px; align-items: center;">
-            <input type="text" id="collection-search" class="form-control" placeholder="Search collections..." style="width: 200px;" oninput="filterCollections()">
             <button class="btn btn-primary" onclick="openAddCollectionModal()">➕ New Collection</button>
           </div>
         </div>
@@ -2172,17 +2272,41 @@
           </div>
         </div>
 
+        <div class="table-toolbar" style="margin-top: 4px;">
+          <div class="table-toolbar-controls">
+            <input type="text" id="collection-search" class="form-control" placeholder="🔍 Search collections..." style="max-width: 240px;" oninput="filterCollections()">
+            <select id="collection-status-filter" class="form-control" style="max-width: 185px;" onchange="filterCollections()">
+              <option value="all">All Collections</option>
+              <option value="active">🟢 Active Only</option>
+              <option value="inactive">⏸️ Inactive Only</option>
+              <option value="drive_linked">☁️ Drive Linked</option>
+              <option value="unlinked">📁 Manual / Unlinked</option>
+            </select>
+            <select id="collection-sort" class="form-control" style="max-width: 185px;" onchange="handleCollectionsSortChange(this.value)">
+              <option value="default">↕️ Custom Order</option>
+              <option value="name:asc">🔤 Name A→Z</option>
+              <option value="name:desc">🔤 Name Z→A</option>
+              <option value="genre:asc">🏷️ Genre A→Z</option>
+              <option value="tracks:desc">🎵 Most Tracks</option>
+              <option value="tracks:asc">🎵 Fewest Tracks</option>
+              <option value="status:desc">🟢 Active First</option>
+            </select>
+            <button type="button" class="btn btn-secondary" style="padding: 8px 12px; font-size: 12px;" onclick="resetCollectionFilters()">↺ Reset</button>
+          </div>
+          <span id="collections-count-badge" class="table-count-badge">0 collections</span>
+        </div>
+
         <div class="table-container">
-          <table>
+          <table id="collections-table">
             <thead>
               <tr>
                 <th style="width: 38px; text-align: center;" title="Drag & drop rows to reorder">↕</th>
                 <th>Cover</th>
-                <th>Collection Name</th>
-                <th>Genre</th>
-                <th>Tracks</th>
+                <th class="sortable-th" data-sort="name" onclick="toggleTableSort('collections', 'name')">Collection Name <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="genre" onclick="toggleTableSort('collections', 'genre')">Genre <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="tracks" onclick="toggleTableSort('collections', 'tracks')">Tracks <span class="sort-ind">⇅</span></th>
                 <th>Unique M3U Playlist URL</th>
-                <th>Status</th>
+                <th class="sortable-th" data-sort="status" onclick="toggleTableSort('collections', 'status')">Status <span class="sort-ind">⇅</span></th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -2543,17 +2667,35 @@
 
       <!-- Tracks List Table -->
       <div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
           <h4 style="font-size: 14px; font-weight: 700;">Tracks in Collection (<span id="tracks-count">0</span>)</h4>
           <span class="reorder-hint">↕ Drag rows to reorder tracks</span>
         </div>
+        <div class="table-toolbar" style="margin-bottom: 10px;">
+          <div class="table-toolbar-controls">
+            <input type="text" id="track-search" class="form-control" style="max-width: 240px;" placeholder="🔍 Search track or artist..." oninput="filterCollectionTracks()">
+            <select id="track-source-filter" class="form-control" style="max-width: 165px;" onchange="filterCollectionTracks()">
+              <option value="all">All Sources</option>
+              <option value="gdrive">☁️ Google Drive</option>
+              <option value="direct">🌐 Direct Stream</option>
+            </select>
+            <select id="track-sort" class="form-control" style="max-width: 175px;" onchange="handleTracksSortChange(this.value)">
+              <option value="default">↕️ Track Order</option>
+              <option value="title:asc">🔤 Title A→Z</option>
+              <option value="title:desc">🔤 Title Z→A</option>
+              <option value="artist:asc">🎤 Artist A→Z</option>
+              <option value="source:asc">☁️ Source Type</option>
+            </select>
+          </div>
+          <span id="tracks-filtered-badge" class="table-count-badge"></span>
+        </div>
         <div class="table-container" style="max-height: 360px; overflow-y: auto;">
-          <table>
+          <table id="collection-items-table">
             <thead>
               <tr>
                 <th style="width: 38px; text-align: center;">↕</th>
-                <th>Track Title & Artist</th>
-                <th>Source Type</th>
+                <th class="sortable-th" data-sort="title" onclick="toggleTableSort('tracks', 'title')">Track Title & Artist <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="source" onclick="toggleTableSort('tracks', 'source')">Source Type <span class="sort-ind">⇅</span></th>
                 <th>Play Audio</th>
                 <th>Remove</th>
               </tr>
@@ -2663,10 +2805,145 @@
     let allStations = [];
     let allCategories = [];
     let allCollections = [];
+    let currentCollectionItems = [];
     let currentTheme = {};
     let currentEditingCollectionId = null;
     let adminToken = localStorage.getItem('admin_token') || '';
     let adminUser = JSON.parse(localStorage.getItem('admin_user') || 'null');
+
+    const tableSortState = {
+      stations: { key: '', dir: 'asc' },
+      categories: { key: '', dir: 'asc' },
+      homeSections: { key: '', dir: 'asc' },
+      collections: { key: '', dir: 'asc' },
+      tracks: { key: '', dir: 'asc' }
+    };
+
+    const TABLE_DOM_CONFIG = {
+      stations: { tableId: 'stations-table', selectId: 'station-sort', onRefresh: () => filterStations(false) },
+      categories: { tableId: 'categories-table', selectId: 'category-sort', onRefresh: () => filterCategories() },
+      homeSections: { tableId: 'home-sections-table', selectId: 'hs-sort', onRefresh: () => renderHomeSectionsTable() },
+      collections: { tableId: 'collections-table', selectId: 'collection-sort', onRefresh: () => filterCollections() },
+      tracks: { tableId: 'collection-items-table', selectId: 'track-sort', onRefresh: () => filterCollectionTracks() }
+    };
+
+    function applyTableSort(list, state, accessors) {
+      if (!state || !state.key || !accessors[state.key]) return [...list];
+      const getter = accessors[state.key];
+      const factor = state.dir === 'desc' ? -1 : 1;
+      return [...list].sort((a, b) => {
+        const va = getter(a);
+        const vb = getter(b);
+        if (typeof va === 'number' && typeof vb === 'number') {
+          return (va - vb) * factor;
+        }
+        if (typeof va === 'boolean' && typeof vb === 'boolean') {
+          return ((va ? 1 : 0) - (vb ? 1 : 0)) * factor;
+        }
+        return String(va || '').localeCompare(String(vb || ''), undefined, { sensitivity: 'base', numeric: true }) * factor;
+      });
+    }
+
+    function syncTableSortUI(tableKey) {
+      const cfg = TABLE_DOM_CONFIG[tableKey];
+      const state = tableSortState[tableKey];
+      if (!cfg || !state) return;
+
+      const selectEl = document.getElementById(cfg.selectId);
+      if (selectEl) {
+        const val = state.key ? `${state.key}:${state.dir}` : 'default';
+        if ([...selectEl.options].some(o => o.value === val)) {
+          selectEl.value = val;
+        } else {
+          selectEl.value = 'default';
+        }
+      }
+
+      const tableEl = document.getElementById(cfg.tableId);
+      if (tableEl) {
+        tableEl.querySelectorAll('th.sortable-th').forEach(th => {
+          const colKey = th.getAttribute('data-sort');
+          const ind = th.querySelector('.sort-ind');
+          const isActive = Boolean(state.key && colKey === state.key);
+          th.classList.toggle('sort-active', isActive);
+          if (ind) ind.innerText = isActive ? (state.dir === 'asc' ? '▲' : '▼') : '⇅';
+        });
+      }
+    }
+
+    function toggleTableSort(tableKey, colKey) {
+      const state = tableSortState[tableKey];
+      const cfg = TABLE_DOM_CONFIG[tableKey];
+      if (!state || !cfg) return;
+      if (state.key === colKey) {
+        if (state.dir === 'asc') {
+          state.dir = 'desc';
+        } else {
+          state.key = '';
+          state.dir = 'asc';
+        }
+      } else {
+        state.key = colKey;
+        state.dir = (colKey === 'views' || colKey === 'listen' || colKey === 'bitrate' || colKey === 'featured' || colKey === 'tracks' || colKey === 'visible' || colKey === 'status') ? 'desc' : 'asc';
+      }
+      syncTableSortUI(tableKey);
+      if (tableKey === 'stations') saveStationFilterPrefs();
+      cfg.onRefresh();
+    }
+
+    function setTableSortFromSelect(tableKey, value) {
+      const state = tableSortState[tableKey];
+      const cfg = TABLE_DOM_CONFIG[tableKey];
+      if (!state || !cfg) return;
+      if (!value || value === 'default') {
+        state.key = '';
+        state.dir = 'asc';
+      } else {
+        const [k, d] = value.split(':');
+        state.key = k || '';
+        state.dir = d === 'desc' ? 'desc' : 'asc';
+      }
+      syncTableSortUI(tableKey);
+      if (tableKey === 'stations') saveStationFilterPrefs();
+      cfg.onRefresh();
+    }
+
+    function saveStationFilterPrefs() {
+      try {
+        localStorage.setItem('admin_station_filters', JSON.stringify({
+          search: document.getElementById('station-search')?.value || '',
+          category: document.getElementById('category-filter')?.value || 'all',
+          status: document.getElementById('station-status-filter')?.value || 'all',
+          sortKey: tableSortState.stations.key || '',
+          sortDir: tableSortState.stations.dir || 'asc'
+        }));
+      } catch (_) {}
+    }
+
+    function restoreStationFilterPrefs() {
+      try {
+        const raw = localStorage.getItem('admin_station_filters');
+        if (!raw) return;
+        const prefs = JSON.parse(raw);
+        if (prefs.search !== undefined && document.getElementById('station-search')) {
+          document.getElementById('station-search').value = prefs.search;
+        }
+        if (prefs.status && document.getElementById('station-status-filter')) {
+          document.getElementById('station-status-filter').value = prefs.status;
+        }
+        if (prefs.category) {
+          const sel = document.getElementById('category-filter');
+          if (sel && [...sel.options].some(o => o.value === prefs.category)) {
+            sel.value = prefs.category;
+          }
+        }
+        if (prefs.sortKey !== undefined) {
+          tableSortState.stations.key = prefs.sortKey || '';
+          tableSortState.stations.dir = prefs.sortDir === 'desc' ? 'desc' : 'asc';
+          syncTableSortUI('stations');
+        }
+      } catch (_) {}
+    }
 
     // Central Auth Fetch Helper (attaches token & handles 401)
     async function authFetch(url, options = {}) {
@@ -3902,7 +4179,7 @@
         const res = await fetch('/api/stations');
         const data = await res.json();
         allStations = data.stations || [];
-        renderStationsTable(allStations);
+        filterStations(false);
         const ucSelect = document.getElementById('uc-station-filter');
         if (ucSelect) {
           const cur = ucSelect.value || 'all';
@@ -3916,30 +4193,72 @@
       }
     }
 
-    function filterStations() {
-      const q = (document.getElementById('station-search').value || '').toLowerCase().trim();
-      const cat = document.getElementById('category-filter').value;
-      const filtered = allStations.filter(s => {
+    function handleStationsSortChange(val) {
+      setTableSortFromSelect('stations', val);
+    }
+
+    function resetStationFilters() {
+      if (document.getElementById('station-search')) document.getElementById('station-search').value = '';
+      if (document.getElementById('category-filter')) document.getElementById('category-filter').value = 'all';
+      if (document.getElementById('station-status-filter')) document.getElementById('station-status-filter').value = 'all';
+      tableSortState.stations = { key: '', dir: 'asc' };
+      syncTableSortUI('stations');
+      filterStations(true);
+    }
+
+    function filterStations(persist = false) {
+      if (persist) saveStationFilterPrefs();
+      const q = (document.getElementById('station-search')?.value || '').toLowerCase().trim();
+      const cat = document.getElementById('category-filter')?.value || 'all';
+      const statusFilter = document.getElementById('station-status-filter')?.value || 'all';
+
+      let filtered = allStations.filter(s => {
         const matchesCat = (cat === 'all' || s.category === cat);
         const matchesQ = !q || (
           (s.name && s.name.toLowerCase().includes(q)) ||
           (s.tamilName && s.tamilName.toLowerCase().includes(q)) ||
-          (s.location && s.location.toLowerCase().includes(q))
+          (s.location && s.location.toLowerCase().includes(q)) ||
+          (s.category && s.category.toLowerCase().includes(q))
         );
-        return matchesCat && matchesQ;
+        let matchesStatus = true;
+        if (statusFilter === 'featured') matchesStatus = Boolean(s.isFeatured);
+        else if (statusFilter === 'non_featured') matchesStatus = !s.isFeatured;
+        else if (statusFilter === 'live') matchesStatus = s.status === 'verifiedLive';
+        else if (statusFilter === 'offline') matchesStatus = s.status !== 'verifiedLive';
+
+        return matchesCat && matchesQ && matchesStatus;
       });
-      renderStationsTable(filtered);
+
+      filtered = applyTableSort(filtered, tableSortState.stations, {
+        name: s => s.name || '',
+        category: s => s.category || '',
+        location: s => s.location || 'Tamil Nadu',
+        bitrate: s => Number(s.bitrate || 128),
+        featured: s => (s.isFeatured ? 10 : 0) + (s.status === 'verifiedLive' ? 1 : 0),
+        views: s => Number(s.views || 0),
+        listen: s => Number(s.totalListenSeconds || 0)
+      });
+
+      const badge = document.getElementById('stations-count-badge');
+      if (badge) {
+        badge.innerText = filtered.length === allStations.length
+          ? `${allStations.length} stations`
+          : `Showing ${filtered.length} of ${allStations.length}`;
+      }
+
+      const canReorder = !q && cat === 'all' && statusFilter === 'all' && !tableSortState.stations.key;
+      renderStationsTable(filtered, canReorder);
     }
 
-    function renderStationsTable(list) {
+    function renderStationsTable(list, canReorder = true) {
       const tbody = document.getElementById('stations-table-body');
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px;">No stations found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px;">No stations match the active filter.</td></tr>';
         return;
       }
       tbody.innerHTML = list.map(st => `
-        <tr class="draggable-row" data-id="${st.id}">
-          <td class="drag-handle" title="Drag to reorder station">⠿</td>
+        <tr class="${canReorder ? 'draggable-row' : ''}" data-id="${st.id}">
+          <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder station' : 'Reset filters & sort to drag reorder'}">⠿</td>
           <td>
             <div style="display: flex; align-items: center; gap: 10px;">
               <img src="${escapeHtml(st.logoUrl)}" class="station-thumb" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📻</text></svg>'">
@@ -3974,7 +4293,9 @@
         </tr>
       `).join('');
 
-      initTableDragAndDrop('stations-table-body', handleStationsReorder);
+      if (canReorder) {
+        initTableDragAndDrop('stations-table-body', handleStationsReorder);
+      }
     }
 
     async function toggleStationFeatured(id, newFeatured, e) {
@@ -3983,7 +4304,7 @@
       if (!st) return;
       const oldVal = st.isFeatured;
       st.isFeatured = newFeatured;
-      renderStationsTable(allStations);
+      filterStations(false);
 
       try {
         const res = await authFetch(`/api/stations/${id}`, {
@@ -3995,7 +4316,7 @@
         showToast(newFeatured ? `⭐ "${st.name}" marked as Featured!` : `☆ "${st.name}" removed from Featured`);
       } catch (err) {
         st.isFeatured = oldVal;
-        renderStationsTable(allStations);
+        filterStations(false);
         alert('Failed to update featured status: ' + err.message);
       }
     }
@@ -4169,11 +4490,59 @@
         const res = await fetch('/api/categories');
         const data = await res.json();
         allCategories = data.categories || [];
-        renderCategoriesTable(allCategories);
         populateCategoryDropdowns(allCategories);
+        filterCategories();
       } catch (err) {
         console.error('Categories load error:', err);
       }
+    }
+
+    function handleCategoriesSortChange(val) {
+      setTableSortFromSelect('categories', val);
+    }
+
+    function resetCategoryFilters() {
+      if (document.getElementById('category-search')) document.getElementById('category-search').value = '';
+      if (document.getElementById('category-vis-filter')) document.getElementById('category-vis-filter').value = 'all';
+      tableSortState.categories = { key: '', dir: 'asc' };
+      syncTableSortUI('categories');
+      filterCategories();
+    }
+
+    function filterCategories() {
+      const q = (document.getElementById('category-search')?.value || '').toLowerCase().trim();
+      const visFilter = document.getElementById('category-vis-filter')?.value || 'all';
+
+      let filtered = allCategories.filter(c => {
+        const matchesQ = !q || (
+          (c.id && c.id.toLowerCase().includes(q)) ||
+          (c.nameEn && c.nameEn.toLowerCase().includes(q)) ||
+          (c.nameTa && c.nameTa.toLowerCase().includes(q)) ||
+          (c.iconName && c.iconName.toLowerCase().includes(q))
+        );
+        const isVis = c.isVisible !== false;
+        const matchesVis = visFilter === 'all' || (visFilter === 'visible' ? isVis : !isVis);
+        return matchesQ && matchesVis;
+      });
+
+      filtered = applyTableSort(filtered, tableSortState.categories, {
+        id: c => c.id || '',
+        nameEn: c => c.nameEn || '',
+        nameTa: c => c.nameTa || '',
+        icon: c => c.iconName || 'radio',
+        order: c => Number(c.displayOrder || 0),
+        visible: c => (c.isVisible !== false ? 1 : 0)
+      });
+
+      const badge = document.getElementById('categories-count-badge');
+      if (badge) {
+        badge.innerText = filtered.length === allCategories.length
+          ? `${allCategories.length} categories`
+          : `Showing ${filtered.length} of ${allCategories.length}`;
+      }
+
+      const canReorder = !q && visFilter === 'all' && !tableSortState.categories.key;
+      renderCategoriesTable(filtered, canReorder);
     }
 
     function populateCategoryDropdowns(cats) {
@@ -4191,27 +4560,31 @@
       }
 
       if (filterCatSelect) {
-        const currentFilter = filterCatSelect.value;
+        let savedCat = '';
+        try { savedCat = JSON.parse(localStorage.getItem('admin_station_filters') || '{}').category || ''; } catch (_) {}
+        const currentFilter = filterCatSelect.value && filterCatSelect.value !== 'all' ? filterCatSelect.value : savedCat;
         filterCatSelect.innerHTML = `<option value="all">All Categories</option>` +
           cats.map(c => `<option value="${c.id}">${escapeHtml(c.nameEn)}</option>`).join('');
-        if (currentFilter) {
+        if (currentFilter && [...filterCatSelect.options].some(o => o.value === currentFilter)) {
           filterCatSelect.value = currentFilter;
         }
+        filterStations(false);
       }
     }
 
-    function renderCategoriesTable(list) {
+    function renderCategoriesTable(list, canReorder = true) {
       const tbody = document.getElementById('categories-table-body');
       if (!tbody) return;
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px;">No categories found. Click Add Category to create one.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px;">No categories match the active filter.</td></tr>';
         return;
       }
       tbody.innerHTML = list.map((c, index) => {
         const isVis = c.isVisible !== false;
+        const origIdx = allCategories.findIndex(item => item.id === c.id);
         return `
-        <tr class="draggable-row ${isVis ? '' : 'row-hidden'}" data-id="${c.id}">
-          <td class="drag-handle" title="Drag to reorder category">⠿</td>
+        <tr class="${canReorder ? 'draggable-row' : ''} ${isVis ? '' : 'row-hidden'}" data-id="${c.id}">
+          <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder category' : 'Reset filters & sort to drag reorder'}">⠿</td>
           <td>
             ${c.imageUrl ? `<img src="${escapeHtml(c.imageUrl)}" style="width: 38px; height: 38px; border-radius: 8px; object-fit: cover;" onerror="this.style.display='none'">` : `<div style="width: 38px; height: 38px; border-radius: 8px; background: rgba(230,0,126,0.15); display: flex; align-items: center; justify-content: center; font-size: 16px;">📁</div>`}
           </td>
@@ -4219,7 +4592,7 @@
           <td><strong style="color: #fff;">${escapeHtml(c.nameEn)}</strong></td>
           <td style="color: var(--text-secondary); font-family: 'Noto Sans Tamil', sans-serif;">${escapeHtml(c.nameTa || '')}</td>
           <td><span class="badge" style="background: rgba(75,8,122,0.5); color: var(--gold);">${escapeHtml(c.iconName || 'radio')}</span></td>
-          <td><span class="badge" style="background: rgba(230,0,126,0.18); color: var(--magenta); font-weight: 700;">#${index + 1}</span></td>
+          <td><span class="badge" style="background: rgba(230,0,126,0.18); color: var(--magenta); font-weight: 700;">#${origIdx >= 0 ? origIdx + 1 : index + 1}</span></td>
           <td>
             <label class="toggle-switch" title="Show or Hide Category in Mobile App">
               <input type="checkbox" ${isVis ? 'checked' : ''} onchange="toggleCategoryVisibility('${c.id}', this.checked)">
@@ -4236,13 +4609,15 @@
       `;
       }).join('');
 
-      initTableDragAndDrop('categories-table-body', handleCategoriesReorder);
+      if (canReorder) {
+        initTableDragAndDrop('categories-table-body', handleCategoriesReorder);
+      }
     }
 
     async function toggleCategoryVisibility(id, isVisible) {
       const cat = allCategories.find(c => c.id === id);
       if (cat) cat.isVisible = isVisible;
-      renderCategoriesTable(allCategories);
+      filterCategories();
       try {
         const res = await authFetch(`/api/categories/${id}`, {
           method: 'PUT',
@@ -4360,7 +4735,7 @@
         if (idMap.has(c.id)) c.displayOrder = idMap.get(c.id);
       });
 
-      renderCategoriesTable(allCategories);
+      filterCategories();
       populateCategoryDropdowns(allCategories);
 
       try {
@@ -4479,11 +4854,16 @@
       renderHomeSectionsTable();
     }
 
+    function handleHomeSectionsSortChange(val) {
+      setTableSortFromSelect('homeSections', val);
+    }
+
     function renderHomeSectionsTable() {
       const tbody = document.getElementById('home-sections-table-body');
       const countEl = document.getElementById('hs-summary-count');
       if (!tbody) return;
 
+      const hsQuery = (document.getElementById('hs-search')?.value || '').toLowerCase().trim();
       let list = [...allHomeSections];
       if (currentHomeSectionFilter === 'special') {
         list = list.filter(s => s.sectionType === 'special');
@@ -4494,10 +4874,24 @@
       } else if (currentHomeSectionFilter === 'hidden') {
         list = list.filter(s => s.isVisible === false);
       }
+      if (hsQuery) {
+        list = list.filter(s =>
+          (s.title && s.title.toLowerCase().includes(hsQuery)) ||
+          (s.subtitle && s.subtitle.toLowerCase().includes(hsQuery)) ||
+          (s.id && s.id.toLowerCase().includes(hsQuery))
+        );
+      }
+
+      list = applyTableSort(list, tableSortState.homeSections, {
+        order: s => allHomeSections.findIndex(item => item.id === s.id),
+        title: s => s.title || '',
+        type: s => s.sectionType || '',
+        visible: s => (s.isVisible !== false ? 1 : 0)
+      });
 
       const visibleCount = allHomeSections.filter(s => s.isVisible !== false).length;
       if (countEl) {
-        countEl.innerText = `${visibleCount} visible • ${allHomeSections.length - visibleCount} hidden (${allHomeSections.length} total)`;
+        countEl.innerText = `${visibleCount} visible • ${allHomeSections.length - visibleCount} hidden (${list.length}/${allHomeSections.length})`;
       }
 
       if (!list || list.length === 0) {
@@ -4505,7 +4899,7 @@
         return;
       }
 
-      const isFiltered = currentHomeSectionFilter !== 'all';
+      const isFiltered = currentHomeSectionFilter !== 'all' || Boolean(hsQuery) || Boolean(tableSortState.homeSections.key);
 
       tbody.innerHTML = list.map((s) => {
         const globalIdx = allHomeSections.findIndex(item => item.id === s.id);
@@ -4785,34 +5179,70 @@
         const res = await fetch('/api/collections?items=1');
         const data = await res.json();
         allCollections = data.collections || [];
-        renderCollectionsTable(allCollections);
+        filterCollections();
       } catch (err) {
         console.error('Collections load error:', err);
       }
     }
 
+    function handleCollectionsSortChange(val) {
+      setTableSortFromSelect('collections', val);
+    }
+
+    function resetCollectionFilters() {
+      if (document.getElementById('collection-search')) document.getElementById('collection-search').value = '';
+      if (document.getElementById('collection-status-filter')) document.getElementById('collection-status-filter').value = 'all';
+      tableSortState.collections = { key: '', dir: 'asc' };
+      syncTableSortUI('collections');
+      filterCollections();
+    }
+
     function filterCollections() {
-      const q = (document.getElementById('collection-search').value || '').toLowerCase().trim();
-      const filtered = allCollections.filter(c => {
-        return !q || (
+      const q = (document.getElementById('collection-search')?.value || '').toLowerCase().trim();
+      const statusFilter = document.getElementById('collection-status-filter')?.value || 'all';
+
+      let filtered = allCollections.filter(c => {
+        const matchesQ = !q || (
           (c.name && c.name.toLowerCase().includes(q)) ||
           (c.slug && c.slug.toLowerCase().includes(q)) ||
           (c.genre && c.genre.toLowerCase().includes(q))
         );
+        let matchesStatus = true;
+        if (statusFilter === 'active') matchesStatus = Boolean(c.isActive);
+        else if (statusFilter === 'inactive') matchesStatus = !c.isActive;
+        else if (statusFilter === 'drive_linked') matchesStatus = Boolean(c.driveFolderId);
+        else if (statusFilter === 'unlinked') matchesStatus = !c.driveFolderId;
+        return matchesQ && matchesStatus;
       });
-      renderCollectionsTable(filtered);
+
+      filtered = applyTableSort(filtered, tableSortState.collections, {
+        name: c => c.name || '',
+        genre: c => c.genre || 'Tamil',
+        tracks: c => Number(c.itemCount ?? (c.items ? c.items.length : 0)),
+        status: c => (c.isActive ? 1 : 0)
+      });
+
+      const badge = document.getElementById('collections-count-badge');
+      if (badge) {
+        badge.innerText = filtered.length === allCollections.length
+          ? `${allCollections.length} collections`
+          : `Showing ${filtered.length} of ${allCollections.length}`;
+      }
+
+      const canReorder = !q && statusFilter === 'all' && !tableSortState.collections.key;
+      renderCollectionsTable(filtered, canReorder);
     }
 
-    function renderCollectionsTable(list) {
+    function renderCollectionsTable(list, canReorder = true) {
       const tbody = document.getElementById('collections-table-body');
       if (!tbody) return;
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 30px;">No collections found. Click "➕ New Collection" to create one.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 30px;">No collections match the active filter.</td></tr>';
         return;
       }
       tbody.innerHTML = list.map(c => `
-        <tr class="draggable-row" data-id="${c.id}">
-          <td class="drag-handle" title="Drag to reorder collection">⠿</td>
+        <tr class="${canReorder ? 'draggable-row' : ''}" data-id="${c.id}">
+          <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder collection' : 'Reset filters & sort to drag reorder'}">⠿</td>
           <td>
             <img src="${escapeHtml(c.coverUrl)}" class="station-thumb" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📁</text></svg>'">
           </td>
@@ -4844,14 +5274,16 @@
         </tr>
       `).join('');
 
-      initTableDragAndDrop('collections-table-body', handleCollectionsReorder);
+      if (canReorder) {
+        initTableDragAndDrop('collections-table-body', handleCollectionsReorder);
+      }
     }
 
     async function handleCollectionsReorder(newOrder) {
       const idMap = new Map();
       newOrder.forEach((id, idx) => idMap.set(id, idx));
       allCollections.sort((a, b) => (idMap.get(a.id) ?? 999) - (idMap.get(b.id) ?? 999));
-      renderCollectionsTable(allCollections);
+      filterCollections();
 
       try {
         const res = await authFetch('/api/collections/reorder', {
@@ -4995,6 +5427,10 @@
           : 'Not Linked Yet';
       }
       document.getElementById('add-track-form').reset();
+      if (document.getElementById('track-search')) document.getElementById('track-search').value = '';
+      if (document.getElementById('track-source-filter')) document.getElementById('track-source-filter').value = 'all';
+      tableSortState.tracks = { key: '', dir: 'asc' };
+      syncTableSortUI('tracks');
       document.getElementById('collection-tracks-modal').classList.add('active');
 
       await refreshCollectionTracks(id);
@@ -5048,6 +5484,76 @@
       loadCollections(); // refresh item count in main table
     }
 
+    function handleTracksSortChange(val) {
+      setTableSortFromSelect('tracks', val);
+    }
+
+    function filterCollectionTracks() {
+      const colId = currentEditingCollectionId;
+      const q = (document.getElementById('track-search')?.value || '').toLowerCase().trim();
+      const srcFilter = document.getElementById('track-source-filter')?.value || 'all';
+
+      let filtered = currentCollectionItems.filter(it => {
+        const matchesQ = !q || (
+          (it.title && it.title.toLowerCase().includes(q)) ||
+          (it.artist && it.artist.toLowerCase().includes(q))
+        );
+        const matchesSrc = srcFilter === 'all' || (srcFilter === 'gdrive' ? it.isGoogleDrive : !it.isGoogleDrive);
+        return matchesQ && matchesSrc;
+      });
+
+      filtered = applyTableSort(filtered, tableSortState.tracks, {
+        title: it => it.title || '',
+        artist: it => it.artist || '',
+        source: it => (it.isGoogleDrive ? 'Google Drive' : 'Direct Stream')
+      });
+
+      const badge = document.getElementById('tracks-filtered-badge');
+      if (badge) {
+        badge.innerText = filtered.length === currentCollectionItems.length
+          ? `${currentCollectionItems.length} tracks`
+          : `Showing ${filtered.length} of ${currentCollectionItems.length}`;
+      }
+
+      const canReorder = !q && srcFilter === 'all' && !tableSortState.tracks.key;
+      renderCollectionTracksTable(colId, filtered, canReorder);
+    }
+
+    function renderCollectionTracksTable(colId, items, canReorder = true) {
+      const tbody = document.getElementById('collection-items-tbody');
+      if (!tbody) return;
+
+      if (!items || items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No tracks match the filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = items.map(it => `
+        <tr class="${canReorder ? 'draggable-row' : ''}" data-id="${it.id}">
+          <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder track' : 'Clear search & sort to drag reorder'}">⠿</td>
+          <td>
+            <div style="font-weight: 700; color: #fff;">${escapeHtml(it.title)}</div>
+            <div style="font-size: 11px; color: var(--gold);">${escapeHtml(it.artist || '')}</div>
+          </td>
+          <td>
+            ${it.isGoogleDrive 
+              ? '<span class="badge badge-gdrive">📁 Google Drive Proxy</span>' 
+              : '<span class="badge badge-stream">🌐 Direct Stream</span>'}
+          </td>
+          <td>
+            <button class="action-btn" style="color: var(--live-green);" onclick="playStream('${escapeHtml(it.title)}', '${escapeHtml(it.streamUrl)}')">▶ Play</button>
+          </td>
+          <td>
+            <button class="action-btn" style="color: var(--error-red);" onclick="deleteCollectionItem('${colId}', '${it.id}')">🗑️</button>
+          </td>
+        </tr>
+      `).join('');
+
+      if (canReorder) {
+        initTableDragAndDrop('collection-items-tbody', (newOrder) => handleTrackItemsReorder(colId, newOrder));
+      }
+    }
+
     async function refreshCollectionTracks(colId) {
       const tbody = document.getElementById('collection-items-tbody');
       tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">Loading tracks...</td></tr>';
@@ -5055,36 +5561,9 @@
       try {
         const res = await fetch(`/api/collections/${colId}`);
         const col = await res.json();
-        const items = col.items || [];
-        document.getElementById('tracks-count').innerText = items.length;
-
-        if (items.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No tracks in this collection yet. Add one above!</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = items.map(it => `
-          <tr class="draggable-row" data-id="${it.id}">
-            <td class="drag-handle" title="Drag to reorder track">⠿</td>
-            <td>
-              <div style="font-weight: 700; color: #fff;">${escapeHtml(it.title)}</div>
-              <div style="font-size: 11px; color: var(--gold);">${escapeHtml(it.artist || '')}</div>
-            </td>
-            <td>
-              ${it.isGoogleDrive 
-                ? '<span class="badge badge-gdrive">📁 Google Drive Proxy</span>' 
-                : '<span class="badge badge-stream">🌐 Direct Stream</span>'}
-            </td>
-            <td>
-              <button class="action-btn" style="color: var(--live-green);" onclick="playStream('${escapeHtml(it.title)}', '${escapeHtml(it.streamUrl)}')">▶ Play</button>
-            </td>
-            <td>
-              <button class="action-btn" style="color: var(--error-red);" onclick="deleteCollectionItem('${colId}', '${it.id}')">🗑️</button>
-            </td>
-          </tr>
-        `).join('');
-
-        initTableDragAndDrop('collection-items-tbody', (newOrder) => handleTrackItemsReorder(colId, newOrder));
+        currentCollectionItems = col.items || [];
+        document.getElementById('tracks-count').innerText = currentCollectionItems.length;
+        filterCollectionTracks();
       } catch (err) {
         tbody.innerHTML = `<tr><td colspan="5" style="color: var(--error-red); text-align: center; padding: 20px;">Error: ${err.message}</td></tr>`;
       }
@@ -5245,6 +5724,7 @@
     }
 
     restoreActiveTab(true);
+    restoreStationFilterPrefs();
     window.addEventListener('hashchange', () => {
       const hashTab = getValidTabName(window.location.hash);
       if (hashTab) switchTab(hashTab);
