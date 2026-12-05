@@ -322,14 +322,20 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       String currentArtist = '';
       String currentAlbum = '';
       String currentCover = '';
+      String currentLyricsUrl = '';
 
       for (var line in lines) {
         line = line.trim();
         if (line.isEmpty) continue;
         if (line.startsWith('#EXTINF:')) {
-          // 1. Artwork logo
+          // 1. Artwork logo & optional synced lyrics URL
           final logoMatch = RegExp(r'tvg-logo="([^"]+)"', caseSensitive: false).firstMatch(line);
           if (logoMatch != null) currentCover = logoMatch.group(1) ?? '';
+
+          final lyricsMatch = RegExp(r'lyrics-url="([^"]+)"', caseSensitive: false).firstMatch(line);
+          if (lyricsMatch != null) {
+            currentLyricsUrl = _normalizePlayableUrl(lyricsMatch.group(1) ?? '');
+          }
 
           // 2. Album / Movie from attributes (album="..." or group-title="...")
           final albumMatch = RegExp(r'(?:album|group-title)="([^"]+)"', caseSensitive: false).firstMatch(line);
@@ -404,13 +410,18 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
                   ? parentMedia.artist
                   : null);
 
+          final mergedExtras = <String, dynamic>{
+            if (parentMedia.extras != null) ...parentMedia.extras!,
+            if (currentLyricsUrl.isNotEmpty) 'lyricsUrl': currentLyricsUrl,
+          };
+
           final trackTag = MediaItem(
             id: trackUrl,
             album: cleanAlbum,
             title: currentTitle.isNotEmpty ? currentTitle : 'Track ${sources.length + 1}',
             artist: cleanArtist,
             artUri: currentCover.isNotEmpty ? Uri.tryParse(currentCover) : parentMedia.artUri,
-            extras: parentMedia.extras,
+            extras: mergedExtras,
           );
 
           sources.add(AudioSource.uri(Uri.parse(trackUrl), tag: trackTag));
@@ -418,6 +429,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
           currentArtist = '';
           currentAlbum = '';
           currentCover = '';
+          currentLyricsUrl = '';
         }
       }
       return sources;

@@ -2678,6 +2678,8 @@
               <option value="all">All Sources</option>
               <option value="gdrive">☁️ Google Drive</option>
               <option value="direct">🌐 Direct Stream</option>
+              <option value="has_lyrics">🎤 With Lyrics</option>
+              <option value="no_lyrics">🔇 Without Lyrics</option>
             </select>
             <select id="track-sort" class="form-control" style="max-width: 175px;" onchange="handleTracksSortChange(this.value)">
               <option value="default">↕️ Track Order</option>
@@ -2695,8 +2697,8 @@
               <tr>
                 <th style="width: 38px; text-align: center;">↕</th>
                 <th class="sortable-th" data-sort="title" onclick="toggleTableSort('tracks', 'title')">Track Title & Artist <span class="sort-ind">⇅</span></th>
-                <th class="sortable-th" data-sort="source" onclick="toggleTableSort('tracks', 'source')">Source Type <span class="sort-ind">⇅</span></th>
-                <th>Play Audio</th>
+                <th class="sortable-th" data-sort="source" onclick="toggleTableSort('tracks', 'source')">Source & Lyrics <span class="sort-ind">⇅</span></th>
+                <th>Actions</th>
                 <th>Remove</th>
               </tr>
             </thead>
@@ -2706,6 +2708,35 @@
           </table>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Edit Track Lyrics Modal -->
+  <div class="modal-backdrop" id="track-lyrics-modal">
+    <div class="modal-content" style="max-width: 640px;">
+      <div class="panel-header">
+        <div>
+          <h3 id="lyrics-modal-title" style="font-size: 18px; font-weight: 800;">🎤 Track Lyrics (.LRC / Text)</h3>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Supports timestamped <code>[mm:ss.xx]</code> LRC format for karaoke sync, or plain lyrics text.</div>
+        </div>
+        <button class="action-btn" onclick="closeTrackLyricsModal()">✕</button>
+      </div>
+      <form id="track-lyrics-form" onsubmit="handleSaveTrackLyrics(event)">
+        <input type="hidden" id="lyrics-modal-col-id">
+        <input type="hidden" id="lyrics-modal-item-id">
+        <div class="form-group">
+          <label>Google Drive .LRC File URL or ID (Optional)</label>
+          <input type="text" id="lyrics-modal-file-url" class="form-control" placeholder="https://drive.google.com/file/d/... (auto-matched on folder sync)">
+        </div>
+        <div class="form-group">
+          <label>Paste Lyrics / .LRC Content (Overrides Drive file if filled)</label>
+          <textarea id="lyrics-modal-text" class="form-control" rows="10" style="font-family: monospace; font-size: 12px;" placeholder="[00:15.20] Ennavale adi ennavale..."></textarea>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeTrackLyricsModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">💾 Save Lyrics</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -5456,7 +5487,7 @@
         });
         const data = await res.json();
         if (res.ok) {
-          const msg = `✅ Synced! +${data.added} new, ${data.skipped} unchanged${data.removed ? `, -${data.removed} removed` : ''} (${data.totalTracks} total)`;
+          const msg = `✅ Synced! +${data.added} new, ${data.skipped} unchanged${data.lyricsUpdated ? `, 🎤 ${data.lyricsUpdated} lyrics matched` : ''}${data.removed ? `, -${data.removed} removed` : ''} (${data.totalTracks} total)`;
           showToast(msg);
           if (fromModal) {
             const statusBadge = document.getElementById('tracks-modal-sync-status');
@@ -5498,7 +5529,11 @@
           (it.title && it.title.toLowerCase().includes(q)) ||
           (it.artist && it.artist.toLowerCase().includes(q))
         );
-        const matchesSrc = srcFilter === 'all' || (srcFilter === 'gdrive' ? it.isGoogleDrive : !it.isGoogleDrive);
+        const matchesSrc = srcFilter === 'all'
+          || (srcFilter === 'gdrive' ? it.isGoogleDrive
+          : srcFilter === 'direct' ? !it.isGoogleDrive
+          : srcFilter === 'has_lyrics' ? Boolean(it.hasLyrics)
+          : !it.hasLyrics);
         return matchesQ && matchesSrc;
       });
 
@@ -5536,12 +5571,20 @@
             <div style="font-size: 11px; color: var(--gold);">${escapeHtml(it.artist || '')}</div>
           </td>
           <td>
-            ${it.isGoogleDrive 
-              ? '<span class="badge badge-gdrive">📁 Google Drive Proxy</span>' 
-              : '<span class="badge badge-stream">🌐 Direct Stream</span>'}
+            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+              ${it.isGoogleDrive 
+                ? '<span class="badge badge-gdrive">📁 Drive</span>' 
+                : '<span class="badge badge-stream">🌐 Stream</span>'}
+              ${it.hasLyrics
+                ? '<span class="badge" style="background: rgba(52,211,153,0.18); color: #34D399;">🎤 Lyrics</span>'
+                : ''}
+            </div>
           </td>
           <td>
-            <button class="action-btn" style="color: var(--live-green);" onclick="playStream('${escapeHtml(it.title)}', '${escapeHtml(it.streamUrl)}')">▶ Play</button>
+            <div style="display: flex; gap: 4px;">
+              <button class="action-btn" style="color: var(--live-green);" onclick="playStream('${escapeHtml(it.title)}', '${escapeHtml(it.streamUrl)}')">▶ Play</button>
+              <button class="action-btn" style="color: ${it.hasLyrics ? '#34D399' : '#93C5FD'};" onclick="openTrackLyricsModal('${colId}', '${it.id}')">🎤</button>
+            </div>
           </td>
           <td>
             <button class="action-btn" style="color: var(--error-red);" onclick="deleteCollectionItem('${colId}', '${it.id}')">🗑️</button>
@@ -5702,6 +5745,59 @@
         }
       } catch (err) {
         alert('Error: ' + err.message);
+      }
+    }
+
+    async function openTrackLyricsModal(colId, itemId) {
+      const item = currentCollectionItems.find(x => x.id === itemId);
+      if (!item) return;
+      document.getElementById('lyrics-modal-col-id').value = colId;
+      document.getElementById('lyrics-modal-item-id').value = itemId;
+      document.getElementById('lyrics-modal-title').innerText = `🎤 Lyrics: ${item.title}`;
+      document.getElementById('lyrics-modal-file-url').value = item.lyricsFileId
+        ? `https://drive.google.com/file/d/${item.lyricsFileId}/view`
+        : '';
+      document.getElementById('lyrics-modal-text').value = item.lyricsText || '';
+      document.getElementById('track-lyrics-modal').classList.add('active');
+
+      // If no custom text saved yet, preview the Drive .lrc content automatically
+      if (!item.lyricsText && item.lyricsFileId) {
+        try {
+          const res = await fetch(`/api/drive/lyrics?itemId=${encodeURIComponent(itemId)}`);
+          const data = await res.json();
+          if (data && data.raw && !document.getElementById('lyrics-modal-text').value) {
+            document.getElementById('lyrics-modal-text').placeholder = data.raw.slice(0, 600);
+          }
+        } catch (_) {}
+      }
+    }
+
+    function closeTrackLyricsModal() {
+      document.getElementById('track-lyrics-modal').classList.remove('active');
+    }
+
+    async function handleSaveTrackLyrics(e) {
+      e.preventDefault();
+      const colId = document.getElementById('lyrics-modal-col-id').value;
+      const itemId = document.getElementById('lyrics-modal-item-id').value;
+      const lyricsUrl = document.getElementById('lyrics-modal-file-url').value.trim();
+      const lyricsText = document.getElementById('lyrics-modal-text').value;
+      try {
+        const res = await authFetch(`/api/collections/${colId}/items/${itemId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lyricsUrl, lyricsText })
+        });
+        if (res.ok) {
+          closeTrackLyricsModal();
+          showToast('🎤 Track lyrics saved!');
+          await refreshCollectionTracks(colId);
+        } else {
+          const err = await res.json();
+          alert('Failed to save lyrics: ' + (err.error || 'Server error'));
+        }
+      } catch (err) {
+        alert('Lyrics save error: ' + err.message);
       }
     }
 

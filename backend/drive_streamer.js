@@ -377,12 +377,121 @@ function extractDriveFolderId(input) {
   return null;
 }
 
+function fetchTextWithRedirects(targetUrl, headers = {}, redirectCount = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirectCount > 6) return reject(new Error('Too many redirects'));
+    const parsedUrl = new URL(targetUrl);
+    const client = parsedUrl.protocol === 'https:' ? https : http;
+    const req = client.get(targetUrl, {
+      headers: {
+        'User-Agent': 'Isai-Paravai-Backend/1.0',
+        ...headers
+      }
+    }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        const nextUrl = res.headers.location.startsWith('http')
+          ? res.headers.location
+          : new URL(res.headers.location, targetUrl).toString();
+        return fetchTextWithRedirects(nextUrl, headers, redirectCount + 1).then(resolve).catch(reject);
+      }
+      const chunks = [];
+      res.on('data', chunk => chunks.push(chunk));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve({ text, contentType: res.headers['content-type'] || '' });
+        } else {
+          reject(new Error(`HTTP ${res.statusCode}: ${text.slice(0, 200)}`));
+        }
+      });
+    });
+    req.on('error', reject);
+  });
+}
+
+async function fetchDriveTextFile(fileId, db) {
+  let accessToken = null;
+  let apiKey = '';
+  if (db) {
+    try {
+      accessToken = await getValidAccessToken(db);
+      const conf = await db.getGDriveConfig();
+      apiKey = conf.apiKey || process.env.GOOGLE_API_KEY || '';
+    } catch (_) {}
+  }
+
+  if (accessToken || apiKey) {
+    const headers = accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {};
+    const keyParam = (!accessToken && apiKey) ? `&key=${encodeURIComponent(apiKey)}` : '';
+    try {
+      const { text } = await fetchTextWithRedirects(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media${keyParam}`,
+        headers
+      );
+      return text;
+    } catch (_) {}
+  }
+
+  const { text, contentType } = await fetchTextWithRedirects(
+    `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`
+  );
+  if (contentType.includes('text/html') && text.includes('<html')) {
+    throw new Error('Lyrics file is not accessible from Google Drive');
+  }
+  return text;
+}
+
+function parseLrcContent(rawText) {
+  const raw = String(rawText || '').replace(/^\uFEFF/, '');
+  const lines = [];
+  const plainLines = [];
+  const timeTagRegex = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
+  const metaTagRegex = /^\[(ar|ti|al|au|by|offset|length|re|ve):/i;
+
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    if (metaTagRegex.test(trimmed)) continue;
+
+    const tags = [...trimmed.matchAll(timeTagRegex)];
+    const lyricText = trimmed.replace(timeTagRegex, '').trim();
+    if (tags.length > 0) {
+      if (!lyricText) continue;
+      for (const m of tags) {
+        const min = parseInt(m[1], 10) || 0;
+        const sec = parseInt(m[2], 10) || 0;
+        let ms = 0;
+        if (m[3]) {
+          const frac = m[3];
+          ms = frac.length === 1 ? parseInt(frac, 10) * 100
+             : frac.length === 2 ? parseInt(frac, 10) * 10
+             : parseInt(frac.slice(0, 3), 10);
+        }
+        lines.push({
+          timeMs: (min * 60 + sec) * 1000 + ms,
+          text: lyricText
+        });
+      }
+    } else if (!trimmed.startsWith('[')) {
+      plainLines.push({ timeMs: null, text: trimmed });
+    }
+  }
+
+  if (lines.length > 0) {
+    lines.sort((a, b) => a.timeMs - b.timeMs);
+    return { isSynced: true, format: 'lrc', raw, lines };
+  }
+
+  return { isSynced: false, format: 'text', raw, lines: plainLines };
+}
+
 /**
  * Cleans audio filename into title and artist
  */
 function cleanTrackName(rawName) {
   if (!rawName) return { title: 'Unknown Track', artist: '', album: '' };
-  let clean = rawName.replace(/\.(mp3|m4a|aac|wav|flac|ogg|opus|wma|mp4)$/i, '').trim();
+  let clean = rawName.replace(/\.(mp3|m4a|aac|wav|flac|ogg|opus|wma|mp4|lrc|txt)$/i, '').trim();
   clean = clean.replace(/^[0-9]{1,3}[\s\-._]+/, '').trim();
   let artist = '';
   let album = '';
@@ -443,6 +552,19 @@ async function listDriveFolderContents(folderId, db) {
       } while (pageToken);
 
       if (allFiles.length > 0 || !pageToken) {
+        const lrcByStem = new Map();
+        const lrcByTitle = new Map();
+        for (const f of allFiles) {
+          if (/\.lrc$/i.test(f.name || '')) {
+            const stem = f.name.replace(/\.lrc$/i, '').trim().toLowerCase();
+            if (stem) lrcByStem.set(stem, f);
+            const cleanTitle = cleanTrackName(f.name).title.toLowerCase().trim();
+            if (cleanTitle && !lrcByTitle.has(cleanTitle)) {
+              lrcByTitle.set(cleanTitle, f);
+            }
+          }
+        }
+
         const audioFiles = allFiles.filter(f => {
           const isAudioMime = f.mimeType && f.mimeType.startsWith('audio/');
           const isAudioExt = /\.(mp3|m4a|aac|wav|flac|ogg|opus|wma)$/i.test(f.name);
@@ -451,6 +573,8 @@ async function listDriveFolderContents(folderId, db) {
 
         const items = audioFiles.map((f, idx) => {
           const { title, artist, album } = cleanTrackName(f.name);
+          const audioStem = (f.name || '').replace(/\.[^.]+$/, '').trim().toLowerCase();
+          const matchedLrc = lrcByStem.get(audioStem) || lrcByTitle.get(title.toLowerCase().trim()) || null;
           return {
             id: `itm_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 5)}`,
             title,
@@ -459,6 +583,7 @@ async function listDriveFolderContents(folderId, db) {
             originalUrl: `https://drive.google.com/file/d/${f.id}/view`,
             streamUrl: `/api/drive/stream?id=${f.id}`,
             gdriveFileId: f.id,
+            lyricsFileId: matchedLrc ? matchedLrc.id : '',
             sortOrder: idx,
             durationSeconds: 0
           };
@@ -616,5 +741,7 @@ module.exports = {
   getAccountEmail,
   testDriveConnection,
   getValidAccessToken,
-  streamDriveFile
+  streamDriveFile,
+  fetchDriveTextFile,
+  parseLrcContent
 };

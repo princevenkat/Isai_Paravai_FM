@@ -1637,6 +1637,81 @@ const server = http.createServer(async (req, res) => {
       return driveStreamer.streamDriveFile(fileId, req, res, db);
     }
 
+    if (pathname === '/api/drive/lyrics' && req.method === 'GET') {
+      const itemId = (query.itemId || '').trim();
+      const trackUrl = (query.trackUrl || '').trim();
+      let lyricsFileId = (query.id || driveStreamer.extractDriveFileId(query.url || '') || '').trim();
+      let item = null;
+
+      if (itemId) {
+        item = await db.getCollectionItemById(itemId);
+      } else if (trackUrl) {
+        item = await db.getCollectionItemByTrackRef(trackUrl);
+      }
+
+      if (item && !lyricsFileId && item.lyricsFileId) {
+        lyricsFileId = item.lyricsFileId;
+      }
+
+      let rawText = (item && item.lyricsText) ? String(item.lyricsText).trim() : '';
+      const cacheKey = item ? `item:${item.id}:${lyricsFileId}` : `file:${lyricsFileId}`;
+
+      if (!rawText && !lyricsFileId) {
+        return sendJson(200, {
+          hasLyrics: false,
+          isSynced: false,
+          format: 'none',
+          raw: '',
+          lines: [],
+          title: item?.title || '',
+          artist: item?.artist || ''
+        });
+      }
+
+      if (!rawText && lyricsFileId) {
+        const cached = getCachedMediaVariant(`lrc:${cacheKey}`);
+        if (cached && cached.raw) {
+          rawText = cached.raw;
+        } else {
+          try {
+            rawText = await driveStreamer.fetchDriveTextFile(lyricsFileId, db);
+            setCachedMediaVariant(`lrc:${cacheKey}`, { raw: rawText });
+          } catch (lrcErr) {
+            return sendJson(200, {
+              hasLyrics: false,
+              isSynced: false,
+              format: 'none',
+              raw: '',
+              lines: [],
+              error: lrcErr.message,
+              title: item?.title || '',
+              artist: item?.artist || ''
+            });
+          }
+        }
+      }
+
+      if (query.format === 'raw') {
+        res.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=300',
+          'Access-Control-Allow-Origin': '*'
+        });
+        return res.end(rawText);
+      }
+
+      const parsed = driveStreamer.parseLrcContent(rawText);
+      return sendJson(200, {
+        hasLyrics: parsed.lines.length > 0 || rawText.length > 0,
+        isSynced: parsed.isSynced,
+        format: parsed.format,
+        raw: parsed.raw,
+        lines: parsed.lines,
+        title: item?.title || '',
+        artist: item?.artist || ''
+      });
+    }
+
     // ==========================================
     // 10. COLLECTIONS & M3U PLAYLISTS
     // ==========================================
@@ -1828,6 +1903,7 @@ const server = http.createServer(async (req, res) => {
           added: result.added,
           skipped: result.skipped,
           removed: result.removed,
+          lyricsUpdated: result.lyricsUpdated || 0,
           totalTracks: result.totalTracks,
           driveFolderId: result.driveFolderId,
           sourceUrl: result.sourceUrl,
@@ -1861,19 +1937,26 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody();
       const rawUrl = (body.url || body.streamUrl || body.originalUrl || '').trim();
 
-      // If user pasted a folder link in single track box, automatically import all folder tracks!
+      // If user pasted a folder link in single track box, automatically sync all folder tracks!
       if (driveStreamer.isDriveFolderUrl(rawUrl)) {
         const folderId = driveStreamer.extractDriveFolderId(rawUrl);
         if (!folderId) return sendJson(400, { error: 'Invalid Google Drive folder URL' });
         try {
           const folderRes = await driveStreamer.listDriveFolderContents(folderId, db);
-          const inserted = [];
-          for (const track of (folderRes.items || [])) {
-            const it = await db.addCollectionItem(colId, track);
-            if (it) inserted.push(it);
-          }
+          const syncRes = await db.syncCollectionTracks(colId, folderRes.items || [], {
+            sourceUrl: rawUrl,
+            driveFolderId: folderId
+          });
+          const inserted = syncRes?.addedItems || [];
           broadcastRealtime('collections_updated', { action: 'import_tracks', collectionId: colId, count: inserted.length });
-          return sendJson(201, { success: true, count: inserted.length, items: inserted, message: `Imported ${inserted.length} tracks from Google Drive folder` });
+          return sendJson(201, {
+            success: true,
+            count: inserted.length,
+            skipped: syncRes?.skipped || 0,
+            lyricsUpdated: syncRes?.lyricsUpdated || 0,
+            items: inserted,
+            message: `Synced ${inserted.length} new tracks from Google Drive folder`
+          });
         } catch (err) {
           return sendJson(400, { error: err.message });
         }
@@ -1893,6 +1976,9 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody();
       const updated = await db.updateCollectionItem(colId, itemId, body);
       if (!updated) return sendJson(404, { error: 'Item not found' });
+      for (const k of MEDIA_RESPONSE_CACHE.keys()) {
+        if (k.startsWith(`lrc:item:${itemId}:`)) MEDIA_RESPONSE_CACHE.delete(k);
+      }
       broadcastRealtime('collections_updated', { action: 'item_update', collectionId: colId, item: updated });
       return sendJson(200, { success: true, item: updated });
     }
