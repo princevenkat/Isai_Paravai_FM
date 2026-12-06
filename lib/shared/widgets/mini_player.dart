@@ -22,7 +22,9 @@ class MiniPlayer extends ConsumerWidget {
     }
 
     final currentItem =
-        playerService.hasPlaylist ? playerService.currentMediaItem : null;
+        (playerService.hasPlaylist || playerService.hasPendingResume)
+            ? playerService.currentMediaItem
+            : null;
     final displayTitle = (currentItem != null && currentItem.title.isNotEmpty)
         ? currentItem.title
         : station.name;

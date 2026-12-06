@@ -6,6 +6,7 @@ class SettingsService {
   static const String _languageKey = 'app_user_language';
   static const String _notificationsKey = 'app_notifications_enabled';
   static const String _streamQualityKey = 'app_stream_quality';
+  static const String _lastPlaybackSessionKey = 'app_last_playback_session';
 
   final SharedPreferences _prefs;
 
@@ -42,5 +43,17 @@ class SettingsService {
 
   Future<void> setStreamQuality(String quality) async {
     await _prefs.setString(_streamQualityKey, quality);
+  }
+
+  String? getLastPlaybackSessionJson() {
+    return _prefs.getString(_lastPlaybackSessionKey);
+  }
+
+  Future<void> saveLastPlaybackSessionJson(String jsonStr) async {
+    await _prefs.setString(_lastPlaybackSessionKey, jsonStr);
+  }
+
+  Future<void> clearLastPlaybackSession() async {
+    await _prefs.remove(_lastPlaybackSessionKey);
   }
 }

@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import '../../data/models/radio_station.dart';
 import '../analytics/analytics_service.dart';
 import '../storage/favorites_service.dart';
+import '../storage/settings_service.dart';
 import 'radio_audio_handler.dart';
 
 enum PlayerStatus {
@@ -66,6 +68,7 @@ class RadioPlayerState {
 class RadioPlayerService extends ChangeNotifier {
   final BaseAudioHandler _audioHandler;
   final FavoritesService? _favoritesService;
+  final SettingsService? _settingsService;
   List<RadioStation> _stations = [];
 
   RadioPlayerState _state = const RadioPlayerState();
@@ -77,11 +80,21 @@ class RadioPlayerService extends ChangeNotifier {
   List<MediaItem> _playlistTracks = [];
   int _currentTrackIndex = 0;
 
+  // Session persistence & resume tracking
+  bool _needsResumeLoad = false;
+  int _pendingResumeIndex = 0;
+  int _pendingResumePositionMs = 0;
+  int _pendingResumeDurationMs = 0;
+  DateTime? _lastSessionSaveAt;
+  StreamSubscription<Duration>? _positionSub;
+
   RadioPlayerService({
     required BaseAudioHandler audioHandler,
     FavoritesService? favoritesService,
+    SettingsService? settingsService,
   })  : _audioHandler = audioHandler,
-        _favoritesService = favoritesService {
+        _favoritesService = favoritesService,
+        _settingsService = settingsService {
     _init();
   }
 
@@ -91,9 +104,22 @@ class RadioPlayerService extends ChangeNotifier {
   List<MediaItem> get playlistTracks => _playlistTracks;
   int get currentTrackIndex => _currentTrackIndex;
   bool get hasPlaylist => _playlistTracks.length > 1;
+  bool get hasPendingResume => _needsResumeLoad;
+  Duration get pendingResumePosition =>
+      Duration(milliseconds: _pendingResumePositionMs);
+  Duration get pendingResumeDuration =>
+      Duration(milliseconds: _pendingResumeDurationMs);
 
   void setStationList(List<RadioStation> stations) {
     _stations = stations;
+    final current = _state.currentStation;
+    if (current != null && stations.isNotEmpty) {
+      final idx = stations.indexWhere((s) => s.id == current.id);
+      if (idx != -1) {
+        _state = _state.copyWith(currentStation: stations[idx]);
+        notifyListeners();
+      }
+    }
   }
 
   void _init() {
@@ -108,7 +134,23 @@ class RadioPlayerService extends ChangeNotifier {
     _audioHandler.mediaItem.listen((item) {
       _currentMediaItem = item;
       notifyListeners();
+      if (!_needsResumeLoad && _state.currentStation != null) {
+        savePlaybackSession();
+      }
     });
+
+    if (handler is RadioAudioHandler) {
+      _positionSub = handler.player.positionStream.listen((pos) {
+        if (_needsResumeLoad || _state.currentStation == null) return;
+        if (!_state.isPlaying) return;
+        final now = DateTime.now();
+        if (_lastSessionSaveAt == null ||
+            now.difference(_lastSessionSaveAt!).inSeconds >= 5) {
+          _lastSessionSaveAt = now;
+          savePlaybackSession(explicitPosition: pos);
+        }
+      });
+    }
 
     // Listen to queue for full playlist tracklist
     _audioHandler.queue.listen((trackList) {
@@ -159,7 +201,16 @@ class RadioPlayerService extends ChangeNotifier {
     });
   }
 
-  Future<void> playStation(RadioStation station) async {
+  Future<void> playStation(
+    RadioStation station, {
+    int? initialIndex,
+    Duration? initialPosition,
+  }) async {
+    _needsResumeLoad = false;
+    _pendingResumeIndex = 0;
+    _pendingResumePositionMs = 0;
+    _pendingResumeDurationMs = 0;
+
     // Track station view event
     AnalyticsService.instance.trackStationView(station);
 
@@ -209,7 +260,17 @@ class RadioPlayerService extends ChangeNotifier {
         },
       );
 
-      await _audioHandler.playMediaItem(mediaItem);
+      final handler = _audioHandler;
+      if (handler is RadioAudioHandler) {
+        await handler.playMediaItem(
+          mediaItem,
+          initialIndex: initialIndex,
+          initialPosition: initialPosition,
+        );
+      } else {
+        await _audioHandler.playMediaItem(mediaItem);
+      }
+      savePlaybackSession(explicitPosition: initialPosition);
     } catch (e) {
       _state = _state.copyWith(
         status: PlayerStatus.error,
@@ -222,12 +283,24 @@ class RadioPlayerService extends ChangeNotifier {
   Future<void> play() async {
     if (_state.currentStation != null &&
         _state.currentStation!.status.isPlayable) {
+      if (_needsResumeLoad) {
+        final station = _state.currentStation!;
+        final resumeIdx = _pendingResumeIndex;
+        final resumePos = Duration(milliseconds: _pendingResumePositionMs);
+        await playStation(
+          station,
+          initialIndex: resumeIdx,
+          initialPosition: resumePos,
+        );
+        return;
+      }
       await _audioHandler.play();
     }
   }
 
   Future<void> pause() async {
     AnalyticsService.instance.stopListening();
+    await savePlaybackSession();
     _state = _state.copyWith(status: PlayerStatus.paused);
     notifyListeners();
     await _audioHandler.pause();
@@ -235,6 +308,7 @@ class RadioPlayerService extends ChangeNotifier {
 
   Future<void> stop() async {
     AnalyticsService.instance.stopListening();
+    await savePlaybackSession();
     _state = _state.copyWith(status: PlayerStatus.idle);
     notifyListeners();
     await _audioHandler.stop();
@@ -249,9 +323,15 @@ class RadioPlayerService extends ChangeNotifier {
     _sleepTimerCountdown = null;
     _sleepTimerStopper = null;
 
+    _needsResumeLoad = false;
+    _pendingResumeIndex = 0;
+    _pendingResumePositionMs = 0;
+    _pendingResumeDurationMs = 0;
     _currentMediaItem = null;
     _playlistTracks = [];
     _currentTrackIndex = 0;
+
+    await _settingsService?.clearLastPlaybackSession();
 
     _state = _state.copyWith(
       status: PlayerStatus.idle,
@@ -260,6 +340,104 @@ class RadioPlayerService extends ChangeNotifier {
     );
     notifyListeners();
     await _audioHandler.stop();
+  }
+
+  Future<void> savePlaybackSession({Duration? explicitPosition}) async {
+    final settings = _settingsService;
+    final station = _state.currentStation;
+    if (settings == null || station == null) return;
+
+    int positionMs = explicitPosition?.inMilliseconds ?? _pendingResumePositionMs;
+    int durationMs = _pendingResumeDurationMs;
+    int trackIndex = _needsResumeLoad ? _pendingResumeIndex : _currentTrackIndex;
+
+    final handler = _audioHandler;
+    if (!_needsResumeLoad && handler is RadioAudioHandler) {
+      positionMs = explicitPosition?.inMilliseconds ??
+          handler.player.position.inMilliseconds;
+      durationMs = handler.player.duration?.inMilliseconds ?? 0;
+      trackIndex = handler.player.currentIndex ?? _currentTrackIndex;
+    }
+
+    final item = _currentMediaItem;
+    final payload = <String, dynamic>{
+      'station': station.toJson(),
+      'trackIndex': trackIndex,
+      'trackId': item?.id ?? '',
+      'trackTitle': item?.title ?? '',
+      'trackArtist': item?.artist ?? '',
+      'trackAlbum': item?.album ?? '',
+      'trackArtUri': item?.artUri?.toString() ?? '',
+      'lyricsUrl': (item?.extras?['lyricsUrl'] ?? '').toString(),
+      'singers': (item?.extras?['singers'] ?? '').toString(),
+      'musicDirector': (item?.extras?['musicDirector'] ?? '').toString(),
+      'positionMs': positionMs < 0 ? 0 : positionMs,
+      'durationMs': durationMs < 0 ? 0 : durationMs,
+      'savedAt': DateTime.now().millisecondsSinceEpoch,
+    };
+
+    try {
+      await settings.saveLastPlaybackSessionJson(jsonEncode(payload));
+    } catch (_) {}
+  }
+
+  void restoreLastSession() {
+    final settings = _settingsService;
+    if (settings == null || _state.currentStation != null) return;
+    final raw = settings.getLastPlaybackSessionJson();
+    if (raw == null || raw.isEmpty) return;
+
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final stationJson = map['station'];
+      if (stationJson is! Map<String, dynamic>) return;
+      final station = RadioStation.fromJson(stationJson);
+      if (!station.status.isPlayable || station.streamUrl.isEmpty) return;
+
+      final trackIndex = (map['trackIndex'] as num?)?.toInt() ?? 0;
+      final positionMs = (map['positionMs'] as num?)?.toInt() ?? 0;
+      final durationMs = (map['durationMs'] as num?)?.toInt() ?? 0;
+      final trackId = (map['trackId'] ?? '').toString();
+      final trackTitle = (map['trackTitle'] ?? '').toString();
+      final trackArtist = (map['trackArtist'] ?? '').toString();
+      final trackAlbum = (map['trackAlbum'] ?? '').toString();
+      final trackArtUri = (map['trackArtUri'] ?? '').toString();
+      final lyricsUrl = (map['lyricsUrl'] ?? '').toString();
+      final singers = (map['singers'] ?? '').toString();
+      final musicDirector = (map['musicDirector'] ?? '').toString();
+
+      if (trackId.isNotEmpty) {
+        _currentMediaItem = MediaItem(
+          id: trackId,
+          title: trackTitle.isNotEmpty ? trackTitle : station.name,
+          artist: trackArtist.isNotEmpty ? trackArtist : null,
+          album: trackAlbum.isNotEmpty ? trackAlbum : null,
+          artUri: trackArtUri.isNotEmpty
+              ? Uri.tryParse(trackArtUri)
+              : Uri.tryParse(station.logoUrl),
+          extras: {
+            'stationId': station.id,
+            'category': station.category,
+            if (lyricsUrl.isNotEmpty) 'lyricsUrl': lyricsUrl,
+            if (singers.isNotEmpty) 'singers': singers,
+            if (trackAlbum.isNotEmpty) 'trackAlbum': trackAlbum,
+            if (musicDirector.isNotEmpty) 'musicDirector': musicDirector,
+          },
+        );
+      }
+
+      _currentTrackIndex = trackIndex < 0 ? 0 : trackIndex;
+      _pendingResumeIndex = _currentTrackIndex;
+      _pendingResumePositionMs = positionMs < 0 ? 0 : positionMs;
+      _pendingResumeDurationMs = durationMs < 0 ? 0 : durationMs;
+      _needsResumeLoad = true;
+
+      _state = _state.copyWith(
+        currentStation: station,
+        status: PlayerStatus.paused,
+      );
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> togglePlayPause() async {
@@ -393,6 +571,7 @@ class RadioPlayerService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _positionSub?.cancel();
     AnalyticsService.instance.stopListening();
     cancelSleepTimer();
     super.dispose();

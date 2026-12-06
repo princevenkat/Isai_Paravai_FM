@@ -101,10 +101,14 @@ final radioPlayerServiceProvider =
     ChangeNotifierProvider<RadioPlayerService>((ref) {
   final handler = ref.watch(audioHandlerProvider);
   final favService = ref.watch(favoritesServiceProvider);
-  return RadioPlayerService(
+  final settingsService = ref.watch(settingsServiceProvider);
+  final service = RadioPlayerService(
     audioHandler: handler,
     favoritesService: favService,
+    settingsService: settingsService,
   );
+  service.restoreLastSession();
+  return service;
 });
 
 // State for Favorites

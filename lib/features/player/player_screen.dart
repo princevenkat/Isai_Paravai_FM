@@ -1873,8 +1873,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       stream: player?.positionStream,
       initialData: player?.position ?? Duration.zero,
       builder: (context, posSnapshot) {
-        final position = posSnapshot.data ?? Duration.zero;
-        final duration = player?.duration ?? Duration.zero;
+        final rawPosition = posSnapshot.data ?? Duration.zero;
+        final rawDuration = player?.duration ?? Duration.zero;
+        final usePendingResume =
+            rawDuration <= Duration.zero &&
+            playerService.hasPendingResume &&
+            playerService.pendingResumeDuration > Duration.zero;
+        final position = usePendingResume
+            ? playerService.pendingResumePosition
+            : rawPosition;
+        final duration = usePendingResume
+            ? playerService.pendingResumeDuration
+            : rawDuration;
         final hasDuration = duration > Duration.zero;
 
         if (hasDuration) {
@@ -2079,7 +2089,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         stream: player?.positionStream,
         initialData: player?.position ?? Duration.zero,
         builder: (context, posSnap) {
-          final posMs = (posSnap.data ?? Duration.zero).inMilliseconds;
+          final streamPosMs = (posSnap.data ?? Duration.zero).inMilliseconds;
+          final posMs =
+              (streamPosMs == 0 && playerService.hasPendingResume)
+                  ? playerService.pendingResumePosition.inMilliseconds
+                  : streamPosMs;
           final lines = cachedLyrics.lines;
           final activeIdx = cachedLyrics.isSynced
               ? _findActiveLyricIndex(lines, posMs)

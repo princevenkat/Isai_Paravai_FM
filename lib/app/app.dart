@@ -18,6 +18,8 @@ class _TamilRadioAppState extends ConsumerState<TamilRadioApp> with WidgetsBindi
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Ensure RadioPlayerService is instantiated so last session restores on startup
+      ref.read(radioPlayerServiceProvider);
       _requestNotificationPermission();
     });
   }
@@ -39,10 +41,16 @@ class _TamilRadioAppState extends ConsumerState<TamilRadioApp> with WidgetsBindi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      try {
+        ref.read(radioPlayerServiceProvider).savePlaybackSession();
+      } catch (_) {}
+    } else if (state == AppLifecycleState.detached) {
       // App is being completely closed/killed
       try {
         final player = ref.read(radioPlayerServiceProvider);
+        player.savePlaybackSession();
         player.stop();
       } catch (_) {}
     }

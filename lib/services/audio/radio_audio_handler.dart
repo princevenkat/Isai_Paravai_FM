@@ -466,7 +466,11 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> playMediaItem(MediaItem mediaItem) async {
+  Future<void> playMediaItem(
+    MediaItem mediaItem, {
+    int? initialIndex,
+    Duration? initialPosition,
+  }) async {
     this.mediaItem.add(mediaItem);
     try {
       final streamUrl = _normalizePlayableUrl(mediaItem.id);
@@ -484,10 +488,24 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
             .map((s) => s.tag as MediaItem)
             .toList();
         queue.add(trackItems);
+
+        final safeIndex = (initialIndex != null &&
+                initialIndex >= 0 &&
+                initialIndex < trackItems.length)
+            ? initialIndex
+            : 0;
+        final safePosition = (initialPosition != null && initialPosition > Duration.zero)
+            ? initialPosition
+            : Duration.zero;
+
         if (trackItems.isNotEmpty) {
-          this.mediaItem.add(trackItems.first);
+          this.mediaItem.add(trackItems[safeIndex]);
         }
-        await _player.setAudioSource(playlist);
+        await _player.setAudioSource(
+          playlist,
+          initialIndex: safeIndex,
+          initialPosition: safePosition,
+        );
         await _player.play();
         _reapplyEqualizer();
         return;
