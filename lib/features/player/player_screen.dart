@@ -5,6 +5,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:share_plus/share_plus.dart';
@@ -2315,7 +2316,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             duration: const Duration(milliseconds: 240),
             curve: Curves.easeOut,
             textAlign: TextAlign.left,
-            style: TextStyle(
+            style: GoogleFonts.tiroTamil(
               fontSize: !isSynced ? 15 : (isActive ? 18 : 15),
               height: 1.34,
               letterSpacing: isActive ? -0.35 : -0.15,
