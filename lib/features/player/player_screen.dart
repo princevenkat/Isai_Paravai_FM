@@ -300,7 +300,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         meta.album,
       if (meta.musicDirector.isNotEmpty &&
           meta.musicDirector.toLowerCase() != meta.singers.toLowerCase())
-        'Music: ${meta.musicDirector}',
+        meta.musicDirector,
     ];
     return parts.join(' • ');
   }
@@ -734,23 +734,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                     );
                                               final secondaryParts = <String>[
                                                 if (meta.album.isNotEmpty)
-                                                  'Album: ${meta.album}',
+                                                  meta.album,
                                                 if (meta
-                                                    .musicDirector
-                                                    .isNotEmpty)
-                                                  'Music: ${meta.musicDirector}',
+                                                        .musicDirector
+                                                        .isNotEmpty &&
+                                                    meta.musicDirector
+                                                            .toLowerCase() !=
+                                                        meta.singers
+                                                            .toLowerCase())
+                                                  meta.musicDirector,
                                               ];
                                               return Padding(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                      horizontal: 28,
+                                                      horizontal: 24,
                                                     ),
                                                 child: Column(
                                                   children: [
-                                                    Text(
-                                                      displayTitle,
-                                                      textAlign:
-                                                          TextAlign.center,
+                                                    _MarqueeText(
+                                                      text: displayTitle,
                                                       style: TextStyle(
                                                         fontSize: 20,
                                                         fontWeight:
@@ -758,20 +760,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                         color: AppColors
                                                             .textPrimary,
                                                       ),
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
                                                     ),
                                                     if (meta
                                                         .singers
                                                         .isNotEmpty) ...[
                                                       const SizedBox(height: 5),
-                                                      Text(
-                                                        hasPlaylist
-                                                            ? 'Singers: ${meta.singers}'
-                                                            : meta.singers,
-                                                        textAlign:
-                                                            TextAlign.center,
+                                                      _MarqueeText(
+                                                        text: meta.singers,
                                                         style: TextStyle(
                                                           fontSize: 13.5,
                                                           color: AppColors
@@ -779,20 +774,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                           fontWeight:
                                                               FontWeight.w500,
                                                         ),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
                                                       ),
                                                     ],
                                                     if (secondaryParts
                                                         .isNotEmpty) ...[
                                                       const SizedBox(height: 3),
-                                                      Text(
-                                                        secondaryParts.join(
-                                                          '  •  ',
-                                                        ),
-                                                        textAlign:
-                                                            TextAlign.center,
+                                                      _MarqueeText(
+                                                        text: secondaryParts
+                                                            .join('  •  '),
                                                         style: TextStyle(
                                                           fontSize: 12,
                                                           color: AppColors
@@ -801,9 +790,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                           fontWeight:
                                                               FontWeight.w600,
                                                         ),
-                                                        maxLines: 2,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
                                                       ),
                                                     ],
                                                   ],
@@ -2237,5 +2223,137 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final m = d.inMinutes;
     final s = d.inSeconds % 60;
     return '$m:${s.toString().padLeft(2, '0')}';
+  }
+}
+
+class _MarqueeText extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+
+  const _MarqueeText({
+    required this.text,
+    required this.style,
+  });
+
+  @override
+  State<_MarqueeText> createState() => _MarqueeTextState();
+}
+
+class _MarqueeTextState extends State<_MarqueeText> {
+  final ScrollController _scrollCtrl = ScrollController();
+  int _loopGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleMarquee();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MarqueeText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text || oldWidget.style != widget.style) {
+      _scheduleMarquee();
+    }
+  }
+
+  @override
+  void dispose() {
+    _loopGeneration++;
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _scheduleMarquee() {
+    final gen = ++_loopGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || gen != _loopGeneration) return;
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.jumpTo(0.0);
+      }
+      _runMarqueeLoop(gen);
+    });
+  }
+
+  Future<void> _runMarqueeLoop(int gen) async {
+    while (mounted && gen == _loopGeneration) {
+      await Future.delayed(const Duration(milliseconds: 1400));
+      if (!mounted || gen != _loopGeneration || !_scrollCtrl.hasClients) return;
+      final maxExtent = _scrollCtrl.position.maxScrollExtent;
+      if (maxExtent <= 2.0) return;
+
+      final durationMs = ((maxExtent / 36.0) * 1000).round().clamp(1200, 14000);
+      try {
+        await _scrollCtrl.animateTo(
+          maxExtent,
+          duration: Duration(milliseconds: durationMs),
+          curve: Curves.linear,
+        );
+      } catch (_) {
+        return;
+      }
+
+      await Future.delayed(const Duration(milliseconds: 1200));
+      if (!mounted || gen != _loopGeneration || !_scrollCtrl.hasClients) return;
+
+      try {
+        await _scrollCtrl.animateTo(
+          0.0,
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutCubic,
+        );
+      } catch (_) {
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: widget.style),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+        )..layout(maxWidth: double.infinity);
+
+        final isOverflowing = painter.width > constraints.maxWidth - 2;
+        if (!isOverflowing) {
+          return Text(
+            widget.text,
+            textAlign: TextAlign.center,
+            style: widget.style,
+            maxLines: 1,
+          );
+        }
+
+        return ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [
+              Colors.transparent,
+              Colors.white,
+              Colors.white,
+              Colors.transparent,
+            ],
+            stops: [0.0, 0.04, 0.94, 1.0],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: SingleChildScrollView(
+            controller: _scrollCtrl,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(
+              widget.text,
+              style: widget.style,
+              maxLines: 1,
+            ),
+          ),
+        );
+      },
+    );
   }
 }

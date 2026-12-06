@@ -346,13 +346,12 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
             currentAlbum = rawAlbumAttr;
           }
 
-          // 3. Singers / Artist & Music Director from attributes
-          final artistMatch = RegExp(r'(?:^|\s)(?:artist|tvg-name)="([^"]+)"', caseSensitive: false).firstMatch(line);
-          if (artistMatch != null) {
-            final art = artistMatch.group(1)?.trim() ?? '';
-            if (art.isNotEmpty && !art.toLowerCase().contains('my_playlists')) {
-              currentArtist = art;
-            }
+          // 3. Singers / Artist & Music Director from attributes (prefer explicit artist="..." over tvg-name)
+          final explicitArtistMatch = RegExp(r'(?:^|\s)artist="([^"]+)"', caseSensitive: false).firstMatch(line);
+          final tvgArtistMatch = RegExp(r'tvg-name="([^"]+)"', caseSensitive: false).firstMatch(line);
+          final rawArtistAttr = (explicitArtistMatch?.group(1) ?? tvgArtistMatch?.group(1) ?? '').trim();
+          if (rawArtistAttr.isNotEmpty && !rawArtistAttr.toLowerCase().contains('my_playlists')) {
+            currentArtist = rawArtistAttr;
           }
 
           final musicDirMatch = RegExp(r'music-director="([^"]+)"', caseSensitive: false).firstMatch(line);
