@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/radio_station.dart';
 import '../providers/radio_providers.dart';
+import 'audio_wave_visualizer.dart';
 import 'live_badge.dart';
 
 class StationCard extends ConsumerWidget {
@@ -22,6 +23,7 @@ class StationCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final playerState = ref.watch(radioPlayerServiceProvider).state;
     final isCurrentStation = playerState.currentStation?.id == station.id;
+    final isActivelyPlaying = isCurrentStation && playerState.isPlaying;
     final isPlayingThis = isCurrentStation && (playerState.isPlaying || playerState.isLoading);
     final favoriteIds = ref.watch(favoriteIdsProvider);
     final isFav = favoriteIds.contains(station.id);
@@ -77,6 +79,13 @@ class StationCard extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            if (isActivelyPlaying) ...[
+                              const PlayingMusicIndicator(
+                                isPlaying: true,
+                                compact: true,
+                              ),
+                              const SizedBox(width: 6),
+                            ],
                             LiveBadge(status: station.status, compact: true),
                           ],
                         ),
@@ -168,6 +177,16 @@ class StationCard extends ConsumerWidget {
                       left: 6,
                       child: LiveBadge(status: station.status, compact: true),
                     ),
+                    if (isActivelyPlaying)
+                      const Positioned(
+                        top: 6,
+                        right: 6,
+                        child: PlayingMusicIndicator(
+                          isPlaying: true,
+                          compact: true,
+                          showPill: true,
+                        ),
+                      ),
                     Positioned(
                       bottom: 6,
                       right: 6,

@@ -448,15 +448,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 1),
-                                Text(
-                                  topSublabel,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (state.isPlaying) ...[
+                                      const PlayingMusicIndicator(
+                                        isPlaying: true,
+                                        compact: true,
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    Flexible(
+                                      child: Text(
+                                        topSublabel,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -1643,6 +1657,30 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     );
                   },
                 ),
+                Divider(
+                  color: AppColors.cardBorder.withAlpha(120),
+                  height: 12,
+                ),
+                ListTile(
+                  leading: Icon(
+                    Icons.stop_circle_outlined,
+                    color: AppColors.error,
+                  ),
+                  title: Text(
+                    'Stop & Close Player',
+                    style: TextStyle(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () async {
+                    Navigator.of(ctx).pop();
+                    await playerService.closePlayer();
+                    if (mounted) {
+                      _dismissPlayer();
+                    }
+                  },
+                ),
               ],
             ),
           ),
@@ -2082,6 +2120,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   ),
                 ),
               ),
+              if (state.isPlaying) ...[
+                const PlayingMusicIndicator(
+                  isPlaying: true,
+                  compact: true,
+                ),
+                const SizedBox(width: 4),
+              ],
               IconButton(
                 icon: Icon(
                   isFav ? Icons.favorite : Icons.favorite_border,

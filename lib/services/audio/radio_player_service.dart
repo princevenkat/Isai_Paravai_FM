@@ -240,6 +240,28 @@ class RadioPlayerService extends ChangeNotifier {
     await _audioHandler.stop();
   }
 
+  /// Completely stops audio playback, cancels timers, and clears the active
+  /// station/playlist queue so the mini player dismisses cleanly.
+  Future<void> closePlayer() async {
+    AnalyticsService.instance.stopListening();
+    _sleepTimerCountdown?.cancel();
+    _sleepTimerStopper?.cancel();
+    _sleepTimerCountdown = null;
+    _sleepTimerStopper = null;
+
+    _currentMediaItem = null;
+    _playlistTracks = [];
+    _currentTrackIndex = 0;
+
+    _state = _state.copyWith(
+      status: PlayerStatus.idle,
+      clearStation: true,
+      clearSleepTimer: true,
+    );
+    notifyListeners();
+    await _audioHandler.stop();
+  }
+
   Future<void> togglePlayPause() async {
     if (_state.isPlaying || _state.isLoading || _state.status == PlayerStatus.reconnecting) {
       await pause();

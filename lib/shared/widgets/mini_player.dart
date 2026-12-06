@@ -21,7 +21,20 @@ class MiniPlayer extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    return Container(
+    final currentItem =
+        playerService.hasPlaylist ? playerService.currentMediaItem : null;
+    final displayTitle = (currentItem != null && currentItem.title.isNotEmpty)
+        ? currentItem.title
+        : station.name;
+    final artworkUrl = currentItem?.artUri?.toString().isNotEmpty == true
+        ? currentItem!.artUri.toString()
+        : station.logoUrl;
+
+    return Dismissible(
+      key: ValueKey('mini_player_${station.id}'),
+      direction: DismissDirection.horizontal,
+      onDismissed: (_) => playerService.closePlayer(),
+      child: Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         gradient: AppColors.miniPlayerGradient,
@@ -58,27 +71,43 @@ class MiniPlayer extends ConsumerWidget {
                 // Station Thumbnail
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Container(
+                  child: SizedBox(
                     width: 46,
                     height: 46,
-                    color: AppColors.secondaryBackground,
-                    child: CachedNetworkImage(
-                      imageUrl: station.logoUrl,
-                      memCacheWidth: 140,
-                      memCacheHeight: 140,
-                      maxWidthDiskCache: 300,
-                      maxHeightDiskCache: 300,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Icon(
-                        Icons.radio,
-                        color: AppColors.primaryPurple,
-                        size: 24,
-                      ),
-                      errorWidget: (context, url, error) => Icon(
-                        Icons.radio,
-                        color: AppColors.primaryPurple,
-                        size: 24,
-                      ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Container(
+                          color: AppColors.secondaryBackground,
+                          child: CachedNetworkImage(
+                            imageUrl: artworkUrl,
+                            memCacheWidth: 140,
+                            memCacheHeight: 140,
+                            maxWidthDiskCache: 300,
+                            maxHeightDiskCache: 300,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Icon(
+                              Icons.radio,
+                              color: AppColors.primaryPurple,
+                              size: 24,
+                            ),
+                            errorWidget: (context, url, error) => Icon(
+                              Icons.radio,
+                              color: AppColors.primaryPurple,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                        if (state.isPlaying)
+                          Container(
+                            color: Colors.black.withAlpha(115),
+                            alignment: Alignment.center,
+                            child: const PlayingMusicIndicator(
+                              isPlaying: true,
+                              compact: true,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -91,7 +120,7 @@ class MiniPlayer extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        station.name,
+                        displayTitle,
                         style: TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 14,
@@ -104,16 +133,19 @@ class MiniPlayer extends ConsumerWidget {
                       Row(
                         children: [
                           if (state.isPlaying) ...[
-                            const AudioWaveVisualizer(
+                            const PlayingMusicIndicator(
                               isPlaying: true,
-                              height: 12,
-                              barCount: 4,
+                              compact: true,
                             ),
                             const SizedBox(width: 6),
                           ],
                           Expanded(
                             child: Text(
-                              _buildStatusText(state),
+                              _buildStatusText(
+                                state,
+                                hasPlaylist: playerService.hasPlaylist,
+                                stationName: station.name,
+                              ),
                               style: TextStyle(
                                 color: state.status == PlayerStatus.error
                                     ? AppColors.error
@@ -141,7 +173,9 @@ class MiniPlayer extends ConsumerWidget {
                     color: AppColors.textSecondary,
                     size: 22,
                   ),
-                  onPressed: () => playerService.previousStation(),
+                  onPressed: () => playerService.hasPlaylist
+                      ? playerService.skipPrevious()
+                      : playerService.previousStation(),
                 ),
                 const SizedBox(width: 4),
                 Container(
@@ -190,24 +224,44 @@ class MiniPlayer extends ConsumerWidget {
                     color: AppColors.textSecondary,
                     size: 22,
                   ),
-                  onPressed: () => playerService.nextStation(),
+                  onPressed: () => playerService.hasPlaylist
+                      ? playerService.skipNext()
+                      : playerService.nextStation(),
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Close player',
+                  icon: Icon(
+                    Icons.close_rounded,
+                    color: AppColors.textMuted,
+                    size: 20,
+                  ),
+                  onPressed: () => playerService.closePlayer(),
                 ),
               ],
             ),
           ),
         ),
       ),
+    ),
     );
   }
 
-  String _buildStatusText(RadioPlayerState state) {
+  String _buildStatusText(
+    RadioPlayerState state, {
+    required bool hasPlaylist,
+    required String stationName,
+  }) {
     switch (state.status) {
       case PlayerStatus.loading:
         return 'Connecting...';
       case PlayerStatus.buffering:
         return 'Buffering...';
       case PlayerStatus.playing:
-        return 'Playing • Live FM';
+        return hasPlaylist ? 'Playing • $stationName' : 'Playing • Live FM';
       case PlayerStatus.paused:
         return 'Paused';
       case PlayerStatus.reconnecting:
