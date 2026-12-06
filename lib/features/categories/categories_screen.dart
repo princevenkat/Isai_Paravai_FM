@@ -133,7 +133,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                                     categories,
                                     _activeCategory!,
                                   )
-                                : 'Categories • பிரிவுகள்',
+                                : 'Categories',
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -266,9 +266,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         iconName: 'radio',
       ),
     );
-    if (match.nameTa.isNotEmpty) {
-      return '${match.nameEn} • ${match.nameTa}';
-    }
     return match.nameEn;
   }
 

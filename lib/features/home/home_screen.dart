@@ -566,11 +566,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         itemBuilder: (context, index) {
           final cat = pills[index];
           final isAll = cat.id == 'all';
-          final label = isAll
-              ? cat.nameEn
-              : (cat.nameTa.isNotEmpty
-                    ? '${cat.nameEn} • ${cat.nameTa}'
-                    : cat.nameEn);
+          final label = cat.nameEn;
 
           return ActionChip(
             backgroundColor: isAll
