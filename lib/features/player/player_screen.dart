@@ -2128,6 +2128,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             cachedLyrics.isSynced &&
                             activeIdx >= 0 &&
                             idx < activeIdx,
+                        isPlaying: state.isPlaying,
+                        breakProgress:
+                            (lines[idx].isBreak &&
+                                idx == activeIdx &&
+                                lines[idx].timeMs != null)
+                            ? (((posMs - lines[idx].timeMs!) /
+                                      math.max(
+                                        1000,
+                                        ((idx + 1 < lines.length &&
+                                                    lines[idx + 1].timeMs !=
+                                                        null)
+                                                ? lines[idx + 1].timeMs!
+                                                : (player
+                                                          ?.duration
+                                                          ?.inMilliseconds ??
+                                                      (lines[idx].timeMs! +
+                                                          8000))) -
+                                            lines[idx].timeMs!,
+                                      ))
+                                  .clamp(0.0, 1.0))
+                            : (idx < activeIdx ? 1.0 : 0.0),
                         onTap: lines[idx].timeMs != null && player != null
                             ? () {
                                 _lastUserLyricsScrollAt = null;
@@ -2325,47 +2346,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     required bool isSynced,
     required bool isActive,
     required bool isPassed,
+    bool isPlaying = false,
+    double breakProgress = 0.0,
     required VoidCallback? onTap,
   }) {
     if (line.isBreak) {
-      final dotColor = isActive
-          ? Colors.white
-          : (isPassed ? Colors.white.withAlpha(45) : Colors.white.withAlpha(95));
       return GestureDetector(
         key: lineKey,
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            scale: isActive ? 1.15 : 0.95,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(3, (i) {
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 240),
-                  margin: const EdgeInsets.only(right: 8),
-                  width: isActive ? 8 : 6,
-                  height: isActive ? 8 : 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: dotColor,
-                    boxShadow: isActive
-                        ? [
-                            BoxShadow(
-                              color: Colors.white.withAlpha(110),
-                              blurRadius: 8,
-                            ),
-                          ]
-                        : null,
-                  ),
-                );
-              }),
-            ),
-          ),
+        child: _InstrumentalBreakDots(
+          isActive: isActive,
+          isPassed: isPassed,
+          isPlaying: isPlaying,
+          progress: breakProgress,
         ),
       );
     }
@@ -2547,6 +2541,141 @@ class _MarqueeTextState extends State<_MarqueeText> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Apple Music-style animated triple-dot indicator for instrumental breaks.
+/// Smoothly expands at break start, waves and fills dots 1->2->3 across the
+/// duration of the break, and pulses/collapses cleanly as the next lyric starts.
+class _InstrumentalBreakDots extends StatefulWidget {
+  final bool isActive;
+  final bool isPassed;
+  final bool isPlaying;
+  final double progress;
+
+  const _InstrumentalBreakDots({
+    required this.isActive,
+    required this.isPassed,
+    required this.isPlaying,
+    required this.progress,
+  });
+
+  @override
+  State<_InstrumentalBreakDots> createState() => _InstrumentalBreakDotsState();
+}
+
+class _InstrumentalBreakDotsState extends State<_InstrumentalBreakDots>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1700),
+    );
+    if (widget.isActive && widget.isPlaying) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _InstrumentalBreakDots oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final shouldAnimate = widget.isActive && widget.isPlaying;
+    if (shouldAnimate && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!shouldAnimate && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final endingSoon = widget.isActive && widget.progress >= 0.86;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.symmetric(vertical: widget.isActive ? 16 : 10),
+      child: AnimatedScale(
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutBack,
+        scale: widget.isActive ? (endingSoon ? 1.18 : 1.08) : 0.88,
+        alignment: Alignment.centerLeft,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 340),
+          curve: Curves.easeOut,
+          opacity: widget.isActive
+              ? 1.0
+              : (widget.isPassed ? 0.25 : 0.48),
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final t = _controller.value * 2 * math.pi;
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(3, (i) {
+                  // Sequential fill across start -> end of the instrumental break
+                  final segFill =
+                      ((widget.progress - i / 3.0) * 3.0).clamp(0.0, 1.0);
+                  final wave = widget.isActive && widget.isPlaying
+                      ? math.sin(t - i * 0.95)
+                      : 0.0;
+                  final dy = widget.isActive && widget.isPlaying
+                      ? -3.4 * wave
+                      : 0.0;
+                  final scale = widget.isActive
+                      ? 0.88 + (0.28 * segFill) + (0.14 * wave)
+                      : 0.9;
+
+                  final dotColor = widget.isActive
+                      ? Color.lerp(
+                          Colors.white.withAlpha(115),
+                          endingSoon ? AppColors.neonHighlight : Colors.white,
+                          segFill,
+                        )!
+                      : Colors.white;
+
+                  return Transform.translate(
+                    offset: Offset(0, dy),
+                    child: Transform.scale(
+                      scale: scale,
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 10),
+                        width: 8.5,
+                        height: 8.5,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: dotColor,
+                          boxShadow: widget.isActive && segFill > 0.15
+                              ? [
+                                  BoxShadow(
+                                    color: dotColor.withAlpha(
+                                      (120 * segFill).round(),
+                                    ),
+                                    blurRadius: 8 + (4 * segFill),
+                                    spreadRadius: 0.6 * segFill,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }
