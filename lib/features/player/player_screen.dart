@@ -261,13 +261,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               ? explicitAlbum
               : (track.album ?? '').trim());
     final cleanedAlbum = cleanMeta(rawAlbum);
+    final isSameAsHeader = stationName != null &&
+        stationName.isNotEmpty &&
+        (cleanedAlbum.toLowerCase() == stationName.toLowerCase() ||
+            cleanedAlbum.toLowerCase().contains(stationName.toLowerCase()) ||
+            stationName.toLowerCase().contains(cleanedAlbum.toLowerCase()));
     final album =
         (cleanedAlbum.isNotEmpty &&
             cleanedAlbum.toLowerCase() != track.title.toLowerCase() &&
-            (explicitAlbum.isNotEmpty ||
-                movieFromTitle.isNotEmpty ||
-                stationName == null ||
-                cleanedAlbum.toLowerCase() != stationName.toLowerCase()))
+            !isSameAsHeader)
         ? cleanedAlbum
         : '';
 
@@ -275,7 +277,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final rawArtist = explicitSingers.isNotEmpty
         ? explicitSingers
         : (track.artist ?? '');
-    final cleanedArtist = cleanMeta(rawArtist);
+    var cleanedArtist = cleanMeta(rawArtist);
+    final suffixPattern = ' - ${track.title}';
+    if (track.title.isNotEmpty &&
+        cleanedArtist.toLowerCase().endsWith(suffixPattern.toLowerCase())) {
+      cleanedArtist = cleanedArtist
+          .substring(0, cleanedArtist.length - suffixPattern.length)
+          .trim();
+    }
     final singers =
         (cleanedArtist.isNotEmpty &&
             cleanedArtist.toLowerCase() != track.title.toLowerCase() &&
