@@ -203,6 +203,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           icon: _getCategoryIcon(cat.iconName, cat.id),
           accentColor: isPlaylists ? AppColors.brightGold : null,
           stations: section.stations,
+          rows: (isPlaylists && section.stations.length >= 4) ? 2 : 1,
           onSeeAll: () => context.go('/categories?cat=${cat.id}'),
         ),
       );
@@ -1016,8 +1017,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required List<RadioStation> stations,
     required VoidCallback onSeeAll,
     Color? accentColor,
+    int rows = 1,
   }) {
     if (stations.isEmpty) return const SizedBox.shrink();
+
+    const double cardHeight = 236;
+    const double rowGap = 12;
+    final effectiveRows = (rows == 2 && stations.length >= 4) ? 2 : 1;
+    final columnCount =
+        effectiveRows == 2 ? (stations.length / 2).ceil() : stations.length;
+
+    Widget buildStationCard(RadioStation station) {
+      return SizedBox(
+        height: cardHeight,
+        child: StationCard(
+          station: station,
+          onTap: () {
+            final player = ref.read(radioPlayerServiceProvider);
+            if (player.state.currentStation?.id == station.id) {
+              player.togglePlayPause();
+            } else {
+              player.playStation(station);
+            }
+          },
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 22),
@@ -1110,7 +1135,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 232,
+            height: effectiveRows == 2
+                ? (cardHeight * 2 + rowGap)
+                : cardHeight,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               scrollDirection: Axis.horizontal,
@@ -1118,20 +1145,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               cacheExtent: 300,
               addAutomaticKeepAlives: false,
               addRepaintBoundaries: true,
-              itemCount: stations.length,
+              itemCount: columnCount,
               separatorBuilder: (context, index) => const SizedBox(width: 14),
               itemBuilder: (context, index) {
-                final station = stations[index];
-                return StationCard(
-                  station: station,
-                  onTap: () {
-                    final player = ref.read(radioPlayerServiceProvider);
-                    if (player.state.currentStation?.id == station.id) {
-                      player.togglePlayPause();
-                    } else {
-                      player.playStation(station);
-                    }
-                  },
+                if (effectiveRows == 1) {
+                  return buildStationCard(stations[index]);
+                }
+                final topStation = stations[index * 2];
+                final bottomIdx = index * 2 + 1;
+                final bottomStation =
+                    bottomIdx < stations.length ? stations[bottomIdx] : null;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    buildStationCard(topStation),
+                    const SizedBox(height: rowGap),
+                    if (bottomStation != null)
+                      buildStationCard(bottomStation)
+                    else
+                      const SizedBox(width: 154, height: cardHeight),
+                  ],
                 );
               },
             ),
