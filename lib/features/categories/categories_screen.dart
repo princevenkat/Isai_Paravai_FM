@@ -111,160 +111,160 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
         }
       },
       child: Scaffold(
-      body: Container(
-        decoration: BoxDecoration(gradient: AppColors.backgroundGradient),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
-                child: Row(
-                  children: [
-                    if (_activeCategory != null)
-                      IconButton(
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _activeCategory = null;
-                            _searchController.clear();
-                            _searchQuery = '';
-                          });
-                        },
-                      ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _activeCategory != null
-                                ? _getCategoryTitle(
-                                    categories,
-                                    _activeCategory!,
-                                  )
-                                : 'Categories',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+        body: Container(
+          decoration: BoxDecoration(gradient: AppColors.backgroundGradient),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                  child: Row(
+                    children: [
+                      if (_activeCategory != null)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white,
+                            size: 20,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _activeCategory != null
-                                ? '${stationCountMap[_activeCategory!] ?? 0} stations available'
-                                : 'Explore Tamil radio by genre, mood & artists',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Search inside categories
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
-                ),
-                child: TextField(
-                  controller: _searchController,
-                  style: const TextStyle(color: Colors.white),
-                  onChanged: (val) {
-                    setState(() {
-                      _searchQuery = val.trim().toLowerCase();
-                    });
-                  },
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: AppColors.cardBackground,
-                    hintText: _activeCategory != null
-                        ? 'Search stations in this category...'
-                        : 'Search categories or genres...',
-                    hintStyle: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 13,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: AppColors.neonHighlight,
-                    ),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(
-                              Icons.clear,
-                              color: AppColors.textSecondary,
-                            ),
-                            onPressed: () {
+                          onPressed: () {
+                            setState(() {
+                              _activeCategory = null;
                               _searchController.clear();
-                              setState(() {
-                                _searchQuery = '';
-                              });
-                            },
-                          )
-                        : null,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: AppColors.cardBorder),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: AppColors.cardBorder),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(
+                              _searchQuery = '';
+                            });
+                          },
+                        ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _activeCategory != null
+                                  ? _getCategoryTitle(
+                                      categories,
+                                      _activeCategory!,
+                                    )
+                                  : 'Categories',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _activeCategory != null
+                                  ? '${stationCountMap[_activeCategory!] ?? 0} stations available'
+                                  : 'Explore Tamil radio by genre, mood & artists',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Search inside categories
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    style: const TextStyle(color: Colors.white),
+                    onChanged: (val) {
+                      setState(() {
+                        _searchQuery = val.trim().toLowerCase();
+                      });
+                    },
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: AppColors.cardBackground,
+                      hintText: _activeCategory != null
+                          ? 'Search stations in this category...'
+                          : 'Search categories or genres...',
+                      hintStyle: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 13,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
                         color: AppColors.neonHighlight,
-                        width: 1.5,
+                      ),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(
+                                Icons.clear,
+                                color: AppColors.textSecondary,
+                              ),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                });
+                              },
+                            )
+                          : null,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: AppColors.cardBorder),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(color: AppColors.cardBorder),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: AppColors.neonHighlight,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
 
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
 
-              // Content Area: Grid of Categories OR Station List of Selected Category
-              Expanded(
-                child: RefreshIndicator(
-                  color: AppColors.brightGold,
-                  backgroundColor: AppColors.midnightPurple,
-                  onRefresh: () async {
-                    await Future.wait([
-                      ref.refresh(categoriesProvider.future),
-                      ref.refresh(allStationsProvider.future),
-                      ref.read(brandConfigProvider).fetchRemoteConfig(),
-                    ]);
-                  },
-                  child: _activeCategory != null
-                      ? _buildCategoryStationsList(
-                          allStations,
-                          _activeCategory!,
-                        )
-                      : _buildCategoriesGrid(categories, stationCountMap),
+                // Content Area: Grid of Categories OR Station List of Selected Category
+                Expanded(
+                  child: RefreshIndicator(
+                    color: AppColors.brightGold,
+                    backgroundColor: AppColors.midnightPurple,
+                    onRefresh: () async {
+                      await Future.wait([
+                        ref.refresh(categoriesProvider.future),
+                        ref.refresh(allStationsProvider.future),
+                        ref.read(brandConfigProvider).fetchRemoteConfig(),
+                      ]);
+                    },
+                    child: _activeCategory != null
+                        ? _buildCategoryStationsList(
+                            allStations,
+                            _activeCategory!,
+                          )
+                        : _buildCategoriesGrid(categories, stationCountMap),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -322,8 +322,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         childAspectRatio: 2.8,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
       ),
       itemCount: filteredCategories.length,
       itemBuilder: (context, index) {

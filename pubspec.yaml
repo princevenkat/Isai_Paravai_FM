@@ -1,8 +1,8 @@
 name: fmradio
-description: "Isai Paravai FM - Tamil Radio: Premium Tamil Internet Radio Streaming Application"
+description: "Tamil Radio: Premium Tamil Internet Radio Streaming Application"
 publish_to: 'none'
 
-version: 1.0.2+10
+version: 1.0.2+11
 
 environment:
   sdk: ^3.8.1

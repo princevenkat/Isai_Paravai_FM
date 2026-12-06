@@ -14,13 +14,13 @@ class AppFonts {
   // ===========================================================================
 
   /// Main UI font used across body text, cards, buttons, lists, and snackbars.
-  static const String primaryFont = 'Anton';
+  static const String primaryFont = 'Rubik';
 
   /// Font used for headlines and titles (change independently or keep [primaryFont]).
   static const String headingFont = primaryFont;
 
   /// Dedicated font used only on the Lyrics screen.
-  static const String lyricsFont = 'Tiro Tamil';
+  static const String lyricsFont = 'Rubik';
 
   // ===========================================================================
   // 2. FONT WEIGHTS
@@ -63,8 +63,9 @@ class AppFonts {
     List<Shadow>? shadows,
     bool applyGlobalOverride = true,
   }) {
-    final resolvedWeight =
-        applyGlobalOverride ? (globalWeightOverride ?? fontWeight) : fontWeight;
+    final resolvedWeight = applyGlobalOverride
+        ? (globalWeightOverride ?? fontWeight)
+        : fontWeight;
     return GoogleFonts.getFont(
       fontFamily,
       fontSize: fontSize,

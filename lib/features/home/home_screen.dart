@@ -38,14 +38,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   String _getGreeting() {
     final hour = DateTime.now().hour;
+    // if (hour >= 5 && hour < 12) {
+    //   return 'காலை வணக்கம் • Good Morning ☀️';
+    // } else if (hour >= 12 && hour < 17) {
+    //   return 'மதிய வணக்கம் • Good Afternoon 🌤️';
+    // } else if (hour >= 17 && hour < 21) {
+    //   return 'மாலை வணக்கம் • Good Evening 🌙';
+    // } else {
+    //   return 'இரவு வணக்கம் • Good Night ✨';
+    // }
     if (hour >= 5 && hour < 12) {
-      return 'காலை வணக்கம் • Good Morning ☀️';
+      return 'Good Morning ☀️';
     } else if (hour >= 12 && hour < 17) {
-      return 'மதிய வணக்கம் • Good Afternoon 🌤️';
+      return 'Good Afternoon 🌤️';
     } else if (hour >= 17 && hour < 21) {
-      return 'மாலை வணக்கம் • Good Evening 🌙';
+      return 'Good Evening 🌙';
     } else {
-      return 'இரவு வணக்கம் • Good Night ✨';
+      return 'Good Night ✨';
     }
   }
 
@@ -385,7 +394,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 21,
+                              fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
                               letterSpacing: -0.3,
@@ -470,6 +479,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
           ],
+
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -534,10 +545,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final brand = BrandConfigService.instance;
     final sortedCategories = List<StationCategory>.from(categories)
       ..sort((a, b) {
-        final normA = a.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
-        final normB = b.id.trim().toLowerCase().replaceAll(RegExp(r'[\s\-]+'), '_');
-        final orderA = brand.getSectionOrder(normA, fallback: 100 + a.displayOrder);
-        final orderB = brand.getSectionOrder(normB, fallback: 100 + b.displayOrder);
+        final normA = a.id.trim().toLowerCase().replaceAll(
+          RegExp(r'[\s\-]+'),
+          '_',
+        );
+        final normB = b.id.trim().toLowerCase().replaceAll(
+          RegExp(r'[\s\-]+'),
+          '_',
+        );
+        final orderA = brand.getSectionOrder(
+          normA,
+          fallback: 100 + a.displayOrder,
+        );
+        final orderB = brand.getSectionOrder(
+          normB,
+          fallback: 100 + b.displayOrder,
+        );
         return orderA.compareTo(orderB);
       });
 
@@ -1024,8 +1047,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     const double cardHeight = 236;
     const double rowGap = 12;
     final effectiveRows = (rows == 2 && stations.length >= 4) ? 2 : 1;
-    final columnCount =
-        effectiveRows == 2 ? (stations.length / 2).ceil() : stations.length;
+    final columnCount = effectiveRows == 2
+        ? (stations.length / 2).ceil()
+        : stations.length;
 
     Widget buildStationCard(RadioStation station) {
       return SizedBox(
@@ -1104,15 +1128,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ),
                               ],
                             ),
-                            Text(
-                              subtitle,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            // Text(
+                            //   subtitle,
+                            //   style: TextStyle(
+                            //     fontSize: 11,
+                            //     color: AppColors.textSecondary,
+                            //   ),
+                            //   maxLines: 1,
+                            //   overflow: TextOverflow.ellipsis,
+                            // ),
                           ],
                         ),
                       ),
@@ -1135,9 +1159,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: effectiveRows == 2
-                ? (cardHeight * 2 + rowGap)
-                : cardHeight,
+            height: effectiveRows == 2 ? (cardHeight * 2 + rowGap) : cardHeight,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               scrollDirection: Axis.horizontal,
@@ -1153,8 +1175,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 }
                 final topStation = stations[index * 2];
                 final bottomIdx = index * 2 + 1;
-                final bottomStation =
-                    bottomIdx < stations.length ? stations[bottomIdx] : null;
+                final bottomStation = bottomIdx < stations.length
+                    ? stations[bottomIdx]
+                    : null;
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
