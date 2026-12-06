@@ -54,8 +54,6 @@ class PlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
-  static const Color _appleCoral = Color(0xFFFB4356);
-
   bool _isDismissing = false;
   final ScrollController _lyricsScrollController = ScrollController();
   bool _showLyrics = false;
@@ -371,9 +369,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              Colors.black.withAlpha(145),
-                              const Color(0xFF120D18).withAlpha(175),
-                              const Color(0xFF0A080F).withAlpha(230),
+                              AppColors.mainBackground.withAlpha(185),
+                              AppColors.cardBackground.withAlpha(190),
+                              AppColors.mainBackground.withAlpha(240),
                             ],
                           ),
                         ),
@@ -417,10 +415,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               children: [
                                 Text(
                                   station.name,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                    color: AppColors.textPrimary,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -431,7 +429,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w500,
-                                    color: Colors.white.withAlpha(165),
+                                    color: AppColors.textSecondary,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -622,20 +620,48 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                               height: artworkSize,
                                               decoration: BoxDecoration(
                                                 borderRadius:
-                                                    BorderRadius.circular(10),
+                                                    BorderRadius.circular(16),
+                                                border: Border.all(
+                                                  color: state.isPlaying
+                                                      ? AppColors.primaryPurple
+                                                            .withAlpha(150)
+                                                      : AppColors.cardBorder
+                                                            .withAlpha(140),
+                                                  width: 1.2,
+                                                ),
                                                 boxShadow: [
                                                   BoxShadow(
-                                                    color: Colors.black
-                                                        .withAlpha(140),
-                                                    blurRadius: 34,
-                                                    spreadRadius: 2,
-                                                    offset: const Offset(0, 14),
+                                                    color: AppColors
+                                                        .primaryPurple
+                                                        .withAlpha(
+                                                          state.isPlaying
+                                                              ? 125
+                                                              : 55,
+                                                        ),
+                                                    blurRadius: state.isPlaying
+                                                        ? 34
+                                                        : 20,
+                                                    spreadRadius:
+                                                        state.isPlaying ? 4 : 1,
+                                                    offset: const Offset(0, 10),
                                                   ),
+                                                  if (state.isPlaying)
+                                                    BoxShadow(
+                                                      color: AppColors
+                                                          .neonHighlight
+                                                          .withAlpha(55),
+                                                      blurRadius: 36,
+                                                      spreadRadius: 2,
+                                                      offset: const Offset(
+                                                        0,
+                                                        4,
+                                                      ),
+                                                    ),
                                                 ],
                                               ),
                                               child: ClipRRect(
                                                 borderRadius:
-                                                    BorderRadius.circular(10),
+                                                    BorderRadius.circular(15),
                                                 child: CachedNetworkImage(
                                                   imageUrl: displayArtworkUrl,
                                                   memCacheWidth: 800,
@@ -686,10 +712,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                 Text(
                                                   displayTitle,
                                                   textAlign: TextAlign.center,
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 20,
                                                     fontWeight: FontWeight.w700,
-                                                    color: Colors.white,
+                                                    color:
+                                                        AppColors.textPrimary,
                                                   ),
                                                   maxLines: 1,
                                                   overflow:
@@ -703,10 +730,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                     textAlign: TextAlign.center,
                                                     style: TextStyle(
                                                       fontSize: 13.5,
-                                                      color: Colors.white
-                                                          .withAlpha(170),
+                                                      color: AppColors
+                                                          .textSecondary,
                                                       fontWeight:
-                                                          FontWeight.w400,
+                                                          FontWeight.w500,
                                                     ),
                                                     maxLines: 1,
                                                     overflow:
@@ -735,18 +762,24 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                       vertical: 4,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: Colors.white
-                                                      .withAlpha(18),
+                                                  color: AppColors
+                                                      .cardBackground
+                                                      .withAlpha(210),
                                                   borderRadius:
                                                       BorderRadius.circular(16),
+                                                  border: Border.all(
+                                                    color: AppColors
+                                                        .neonHighlight
+                                                        .withAlpha(150),
+                                                  ),
                                                 ),
                                                 child: Text(
                                                   '${AppStrings.sleepTimer}: ${_formatDuration(state.sleepTimerRemaining!)}',
                                                   style: TextStyle(
-                                                    color: Colors.white
-                                                        .withAlpha(220),
+                                                    color:
+                                                        AppColors.neonHighlight,
                                                     fontSize: 11.5,
-                                                    fontWeight: FontWeight.w600,
+                                                    fontWeight: FontWeight.bold,
                                                   ),
                                                 ),
                                               ),
@@ -828,9 +861,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                                 equalizerProvider,
                                                               )
                                                               .isEnabled
-                                                          ? _appleCoral
-                                                          : Colors.white
-                                                                .withAlpha(200),
+                                                          ? AppColors
+                                                                .neonHighlight
+                                                          : AppColors
+                                                                .textSecondary,
                                                       size: 24,
                                                     ),
                                                     tooltip: 'Equalizer',
@@ -855,8 +889,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                       '${playlistTracks.length}',
                                                     ),
                                                     backgroundColor:
-                                                        _appleCoral,
-                                                    textColor: Colors.white,
+                                                        AppColors.neonHighlight,
+                                                    textColor: Colors.black,
                                                     textStyle: const TextStyle(
                                                       fontSize: 9.5,
                                                       fontWeight:
@@ -864,8 +898,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                     ),
                                                     child: Icon(
                                                       Icons.queue_music_rounded,
-                                                      color: Colors.white
-                                                          .withAlpha(220),
+                                                      color: AppColors
+                                                          .neonHighlight,
                                                       size: 25,
                                                     ),
                                                   ),
@@ -882,8 +916,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                 IconButton(
                                                   icon: Icon(
                                                     Icons.lyrics_rounded,
-                                                    color: Colors.white
-                                                        .withAlpha(220),
+                                                    color:
+                                                        AppColors.neonHighlight,
                                                     size: 23,
                                                   ),
                                                   tooltip: 'Lyrics',
@@ -908,10 +942,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                       ? Icons.favorite
                                                       : Icons.favorite_border,
                                                   color: isFav
-                                                      ? _appleCoral
-                                                      : Colors.white.withAlpha(
-                                                          200,
-                                                        ),
+                                                      ? AppColors.accentPurple
+                                                      : AppColors.textSecondary,
                                                   size: 22,
                                                 ),
                                                 tooltip: 'Favorite',
@@ -1326,15 +1358,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.white.withAlpha(12),
-        border: Border.all(color: Colors.white, width: 2.6),
+        color: AppColors.cardBackground.withAlpha(170),
+        border: Border.all(
+          color: isPlaying ? AppColors.neonHighlight : Colors.white,
+          width: 2.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryPurple.withAlpha(isPlaying ? 150 : 75),
+            blurRadius: isPlaying ? 20 : 12,
+            spreadRadius: isPlaying ? 2 : 0.5,
+          ),
+          if (isPlaying)
+            BoxShadow(
+              color: AppColors.neonHighlight.withAlpha(70),
+              blurRadius: 24,
+              spreadRadius: 2,
+            ),
+        ],
       ),
       child: isLoading
           ? Padding(
               padding: EdgeInsets.all(size * 0.25),
-              child: const CircularProgressIndicator(
+              child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  AppColors.neonHighlight,
+                ),
               ),
             )
           : IconButton(
@@ -1359,7 +1409,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             mode == LoopMode.one
                 ? Icons.repeat_one_rounded
                 : Icons.repeat_rounded,
-            color: isActive ? _appleCoral : Colors.white.withAlpha(200),
+            color: isActive ? AppColors.neonHighlight : AppColors.textSecondary,
             size: 24,
           ),
           tooltip: 'Repeat',
@@ -1382,7 +1432,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         return IconButton(
           icon: Icon(
             Icons.shuffle_rounded,
-            color: enabled ? _appleCoral : Colors.white.withAlpha(200),
+            color: enabled ? AppColors.neonHighlight : AppColors.textSecondary,
             size: 24,
           ),
           tooltip: 'Shuffle',
@@ -1411,8 +1461,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.cardBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: AppColors.cardBorder, width: 1),
       ),
       builder: (ctx) {
         return SafeArea(
@@ -1426,14 +1477,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(70),
+                    color: AppColors.textMuted,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
                 ListTile(
                   leading: Icon(
                     isFav ? Icons.favorite : Icons.favorite_border,
-                    color: isFav ? _appleCoral : Colors.white,
+                    color: isFav ? AppColors.accentPurple : Colors.white,
                   ),
                   title: Text(
                     isFav ? 'Remove from Favorites' : 'Add to Favorites',
@@ -1448,7 +1499,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   ListTile(
                     leading: Icon(
                       _showLyrics ? Icons.album_rounded : Icons.lyrics_rounded,
-                      color: Colors.white,
+                      color: AppColors.neonHighlight,
                     ),
                     title: Text(
                       _showLyrics ? 'Show Album Artwork' : 'Show Lyrics',
@@ -1466,9 +1517,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   ),
                 if (playerService.hasPlaylist)
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.queue_music_rounded,
-                      color: Colors.white,
+                      color: AppColors.neonHighlight,
                     ),
                     title: Text(
                       'Playlist Queue (${playerService.playlistTracks.length})',
@@ -1480,9 +1531,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     },
                   ),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.equalizer_rounded,
-                    color: Colors.white,
+                    color: AppColors.neonHighlight,
                   ),
                   title: const Text(
                     'Audio Equalizer',
@@ -1496,9 +1547,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 ListTile(
                   leading: Icon(
                     Icons.timer_outlined,
-                    color: state.sleepTimerRemaining != null
-                        ? _appleCoral
-                        : Colors.white,
+                    color: AppColors.neonHighlight,
                   ),
                   title: Text(
                     state.sleepTimerRemaining != null
@@ -1634,17 +1683,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               children: [
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    trackHeight: compact ? 2.5 : 2.8,
+                    trackHeight: compact ? 2.5 : 3.0,
                     thumbShape: RoundSliderThumbShape(
                       enabledThumbRadius: compact ? 5 : 5.5,
                     ),
                     overlayShape: const RoundSliderOverlayShape(
                       overlayRadius: 13,
                     ),
-                    activeTrackColor: _appleCoral,
-                    inactiveTrackColor: Colors.white.withAlpha(55),
-                    thumbColor: _appleCoral,
-                    overlayColor: _appleCoral.withAlpha(35),
+                    activeTrackColor: AppColors.neonHighlight,
+                    inactiveTrackColor: AppColors.primaryPurple.withAlpha(65),
+                    thumbColor: Colors.white,
+                    overlayColor: AppColors.primaryPurple.withAlpha(45),
                   ),
                   child: Slider(
                     value: position.inMilliseconds.toDouble().clamp(
@@ -1667,7 +1716,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         _formatDuration(position),
                         style: TextStyle(
                           fontSize: compact ? 11 : 12,
-                          color: Colors.white.withAlpha(155),
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -1675,7 +1724,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         _formatDuration(duration),
                         style: TextStyle(
                           fontSize: compact ? 11 : 12,
-                          color: Colors.white.withAlpha(155),
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
