@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/category_model.dart';
 import '../../data/models/radio_station.dart';
@@ -95,7 +96,21 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       stationCountMap[cat.id] = count;
     }
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_activeCategory != null) {
+          setState(() {
+            _activeCategory = null;
+            _searchController.clear();
+            _searchQuery = '';
+          });
+        } else {
+          context.go('/home');
+        }
+      },
+      child: Scaffold(
       body: Container(
         decoration: BoxDecoration(gradient: AppColors.backgroundGradient),
         child: SafeArea(
@@ -249,6 +264,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

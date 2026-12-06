@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/constants/app_colors.dart';
@@ -91,10 +92,18 @@ final GoRouter appRouter = GoRouter(
   ],
 );
 
-class ScaffoldWithBottomNav extends ConsumerWidget {
+class ScaffoldWithBottomNav extends ConsumerStatefulWidget {
   final Widget child;
 
   const ScaffoldWithBottomNav({super.key, required this.child});
+
+  @override
+  ConsumerState<ScaffoldWithBottomNav> createState() =>
+      _ScaffoldWithBottomNavState();
+}
+
+class _ScaffoldWithBottomNavState extends ConsumerState<ScaffoldWithBottomNav> {
+  DateTime? _lastBackPressedAt;
 
   int _calculateSelectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
@@ -125,23 +134,50 @@ class ScaffoldWithBottomNav extends ConsumerWidget {
     }
   }
 
+  void _handleSystemBack(int selectedIndex) {
+    if (selectedIndex != 0) {
+      context.go('/home');
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBackPressedAt == null ||
+        now.difference(_lastBackPressedAt!) > const Duration(seconds: 2)) {
+      _lastBackPressedAt = now;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Press back again to exit'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    SystemNavigator.pop();
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     ref.watch(brandConfigProvider);
     final selectedIndex = _calculateSelectedIndex(context);
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(child: child),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: MiniPlayer(),
-          ),
-        ],
-      ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _handleSystemBack(selectedIndex);
+      },
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Positioned.fill(child: widget.child),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: MiniPlayer(),
+            ),
+          ],
+        ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: AppColors.secondaryBackground,
@@ -186,6 +222,7 @@ class ScaffoldWithBottomNav extends ConsumerWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
