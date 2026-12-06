@@ -5614,7 +5614,7 @@
           <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder track' : 'Clear search & sort to drag reorder'}">⠿</td>
           <td>
             <div style="font-weight: 700; color: #fff;">${escapeHtml(it.title)}</div>
-            <div style="font-size: 11px; color: var(--gold);">${escapeHtml(it.artist || '')}</div>
+            <div style="font-size: 11px; color: var(--gold);">${escapeHtml([it.artist, it.album, it.musicDirector ? `Music: ${it.musicDirector}` : ''].filter(Boolean).join(' • '))}</div>
           </td>
           <td>
             <div style="display: flex; gap: 4px; flex-wrap: wrap;">

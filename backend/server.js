@@ -75,6 +75,50 @@ function setCachedMediaVariant(key, val) {
 const AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000;
 const inflightDriveSyncs = new Map();
 
+async function enrichTracksWithAudioTags(items, collectionName = '') {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  let authContext = null;
+  try {
+    const accessToken = await driveStreamer.getValidAccessToken(db);
+    const conf = await db.getGDriveConfig();
+    authContext = {
+      accessToken: accessToken || '',
+      apiKey: conf.apiKey || process.env.GOOGLE_API_KEY || ''
+    };
+  } catch (_) {}
+  if (!authContext || (!authContext.accessToken && !authContext.apiKey)) return 0;
+
+  let enriched = 0;
+  const candidates = items.filter(
+    it => it.gdriveFileId && (!it.artist || !it.album || !it.musicDirector || it.album === collectionName)
+  );
+  const BATCH_SIZE = 6;
+  for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+    const batch = candidates.slice(i, i + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async track => {
+        const tags = await driveStreamer.fetchDriveAudioTags(track.gdriveFileId, db, authContext);
+        if (!tags) return;
+        let touched = false;
+        if (!track.artist && tags.artist) {
+          track.artist = tags.artist;
+          touched = true;
+        }
+        if (tags.album && (!track.album || track.album === collectionName)) {
+          track.album = tags.album;
+          touched = true;
+        }
+        if (!track.musicDirector && tags.musicDirector) {
+          track.musicDirector = tags.musicDirector;
+          touched = true;
+        }
+        if (touched) enriched++;
+      })
+    );
+  }
+  return enriched;
+}
+
 async function syncCollectionFromDrive(idOrSlug, options = {}) {
   const { folderUrl = '', removeMissing = false, autoOnly = false } = options;
   const col = await db.getCollectionByIdOrSlug(idOrSlug, true);
@@ -113,7 +157,9 @@ async function syncCollectionFromDrive(idOrSlug, options = {}) {
       ? folderUrl.trim()
       : (col.sourceUrl || `https://drive.google.com/drive/folders/${folderId}`);
     const folderRes = await driveStreamer.listDriveFolderContents(folderId, db);
-    const result = await db.syncCollectionTracks(col.id, folderRes.items || [], {
+    const remoteItems = folderRes.items || [];
+    await enrichTracksWithAudioTags(remoteItems, folderRes.folderName || col.name);
+    const result = await db.syncCollectionTracks(col.id, remoteItems, {
       removeMissing,
       sourceUrl: canonicalUrl,
       driveFolderId: folderId
@@ -1818,6 +1864,7 @@ const server = http.createServer(async (req, res) => {
           const folderRes = await driveStreamer.listDriveFolderContents(driveFolderId, db);
           parsedTracks = folderRes.items || [];
           detectedName = folderRes.folderName || 'Google Drive Playlist';
+          await enrichTracksWithAudioTags(parsedTracks, detectedName);
         } catch (err) {
           return sendJson(400, { error: err.message });
         }

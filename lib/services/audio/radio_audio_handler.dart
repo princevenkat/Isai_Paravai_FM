@@ -321,6 +321,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       String currentTitle = '';
       String currentArtist = '';
       String currentAlbum = '';
+      String currentMusicDirector = '';
       String currentCover = '';
       String currentLyricsUrl = '';
 
@@ -337,22 +338,26 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
             currentLyricsUrl = _normalizePlayableUrl(lyricsMatch.group(1) ?? '');
           }
 
-          // 2. Album / Movie from attributes (album="..." or group-title="...")
-          final albumMatch = RegExp(r'(?:album|group-title)="([^"]+)"', caseSensitive: false).firstMatch(line);
-          if (albumMatch != null) {
-            final a = albumMatch.group(1)?.trim() ?? '';
-            if (a.isNotEmpty && !a.toLowerCase().contains('my_playlists')) {
-              currentAlbum = a;
-            }
+          // 2. Album / Movie from attributes (prefer explicit album="..." over group-title="...")
+          final explicitAlbumMatch = RegExp(r'(?:^|\s)album="([^"]+)"', caseSensitive: false).firstMatch(line);
+          final groupAlbumMatch = RegExp(r'group-title="([^"]+)"', caseSensitive: false).firstMatch(line);
+          final rawAlbumAttr = (explicitAlbumMatch?.group(1) ?? groupAlbumMatch?.group(1) ?? '').trim();
+          if (rawAlbumAttr.isNotEmpty && !rawAlbumAttr.toLowerCase().contains('my_playlists')) {
+            currentAlbum = rawAlbumAttr;
           }
 
-          // 3. Artist from attributes
-          final artistMatch = RegExp(r'(?:artist|tvg-name)="([^"]+)"', caseSensitive: false).firstMatch(line);
+          // 3. Singers / Artist & Music Director from attributes
+          final artistMatch = RegExp(r'(?:^|\s)(?:artist|tvg-name)="([^"]+)"', caseSensitive: false).firstMatch(line);
           if (artistMatch != null) {
             final art = artistMatch.group(1)?.trim() ?? '';
             if (art.isNotEmpty && !art.toLowerCase().contains('my_playlists')) {
               currentArtist = art;
             }
+          }
+
+          final musicDirMatch = RegExp(r'music-director="([^"]+)"', caseSensitive: false).firstMatch(line);
+          if (musicDirMatch != null) {
+            currentMusicDirector = musicDirMatch.group(1)?.trim() ?? '';
           }
 
           // 4. Title and Movie from track name
@@ -373,7 +378,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
                   .replaceAll("'", '')
                   .replaceFirst(RegExp(r'^from\s+', caseSensitive: false), '')
                   .trim();
-              if (movie.isNotEmpty && !movie.toLowerCase().contains('my_playlists')) {
+              if (movie.isNotEmpty && !movie.toLowerCase().contains('my_playlists') && currentAlbum.isEmpty) {
                 currentAlbum = movie;
               }
             }
@@ -413,6 +418,9 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
           final mergedExtras = <String, dynamic>{
             if (parentMedia.extras != null) ...parentMedia.extras!,
             if (currentLyricsUrl.isNotEmpty) 'lyricsUrl': currentLyricsUrl,
+            if (cleanArtist != null && cleanArtist.isNotEmpty) 'singers': cleanArtist,
+            if (cleanAlbum != null && cleanAlbum.isNotEmpty) 'trackAlbum': cleanAlbum,
+            if (currentMusicDirector.isNotEmpty) 'musicDirector': currentMusicDirector,
           };
 
           final trackTag = MediaItem(
@@ -428,6 +436,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
           currentTitle = '';
           currentArtist = '';
           currentAlbum = '';
+          currentMusicDirector = '';
           currentCover = '';
           currentLyricsUrl = '';
         }

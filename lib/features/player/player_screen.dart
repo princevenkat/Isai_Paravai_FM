@@ -205,9 +205,37 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     }
   }
 
-  String _formatTrackSubtitle(MediaItem track, [String? stationName]) {
-    // 1. Check if title has (From Movie) or [Movie]
-    String? movieFromTitle;
+  ({String singers, String album, String musicDirector}) _extractTrackMeta(
+    MediaItem track, [
+    String? stationName,
+  ]) {
+    String cleanMeta(String raw) {
+      var val = raw;
+      const knownSlugs = [
+        'my_playlists',
+        'my_playlist',
+        'tamil_fm',
+        'tamil_hits',
+        'artists',
+        'music_directors',
+        'old_is_gold',
+        'ceylon',
+        'srilanka',
+        'comedy',
+        'news',
+        'devotional',
+        'instrumental',
+        'christian',
+        'muslim',
+        'all',
+      ];
+      for (final slug in knownSlugs) {
+        val = val.replaceAll(RegExp(slug, caseSensitive: false), '');
+      }
+      return val.replaceAll(RegExp(r'^[•\-\.\s]+|[•\-\.\s]+$'), '').trim();
+    }
+
+    String movieFromTitle = '';
     final fromMatch = RegExp(
       r'\((?:from\s+)?([^\)]+)\)|\[(?:from\s+)?([^\]]+)\]',
       caseSensitive: false,
@@ -226,68 +254,55 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       }
     }
 
-    // 2. Album / Movie name
-    final rawAlbum = (movieFromTitle != null && movieFromTitle.isNotEmpty)
+    final explicitAlbum = (track.extras?['trackAlbum'] ?? '').toString().trim();
+    final rawAlbum = movieFromTitle.isNotEmpty
         ? movieFromTitle
-        : (track.album ?? '').trim();
-    final isGenericPlaylist =
-        rawAlbum.toLowerCase().contains('my_playlist') ||
-        (stationName != null &&
-            stationName.isNotEmpty &&
-            rawAlbum.toLowerCase() == stationName.toLowerCase());
-
+        : (explicitAlbum.isNotEmpty
+              ? explicitAlbum
+              : (track.album ?? '').trim());
+    final cleanedAlbum = cleanMeta(rawAlbum);
     final album =
-        (!isGenericPlaylist &&
-            rawAlbum.isNotEmpty &&
-            rawAlbum.toLowerCase() != track.title.toLowerCase())
-        ? rawAlbum
+        (cleanedAlbum.isNotEmpty &&
+            cleanedAlbum.toLowerCase() != track.title.toLowerCase() &&
+            (explicitAlbum.isNotEmpty ||
+                movieFromTitle.isNotEmpty ||
+                stationName == null ||
+                cleanedAlbum.toLowerCase() != stationName.toLowerCase()))
+        ? cleanedAlbum
         : '';
 
-    // 3. Artist name (filter out internal key "my_playlists", "my_playlist", or category slugs)
-    var rawArtist = (track.artist ?? '');
-    const knownSlugs = [
-      'my_playlists',
-      'my_playlist',
-      'tamil_fm',
-      'tamil_hits',
-      'artists',
-      'music_directors',
-      'old_is_gold',
-      'ceylon',
-      'srilanka',
-      'comedy',
-      'news',
-      'devotional',
-      'instrumental',
-      'christian',
-      'muslim',
-      'all',
-    ];
-    for (final slug in knownSlugs) {
-      rawArtist = rawArtist.replaceAll(RegExp(slug, caseSensitive: false), '');
-    }
-    rawArtist = rawArtist
-        .replaceAll(RegExp(r'^[•\-\.\s]+|[•\-\.\s]+$'), '')
-        .trim();
-
-    final artist =
-        (rawArtist.isNotEmpty &&
-            rawArtist.toLowerCase() != track.title.toLowerCase() &&
-            rawArtist.toLowerCase() != album.toLowerCase() &&
+    final explicitSingers = (track.extras?['singers'] ?? '').toString().trim();
+    final rawArtist = explicitSingers.isNotEmpty
+        ? explicitSingers
+        : (track.artist ?? '');
+    final cleanedArtist = cleanMeta(rawArtist);
+    final singers =
+        (cleanedArtist.isNotEmpty &&
+            cleanedArtist.toLowerCase() != track.title.toLowerCase() &&
             (stationName == null ||
-                rawArtist.toLowerCase() != stationName.toLowerCase()))
-        ? rawArtist
+                cleanedArtist.toLowerCase() != stationName.toLowerCase()))
+        ? cleanedArtist
         : '';
 
-    // 4. Return clean movie / album name or artist
-    if (album.isNotEmpty && artist.isNotEmpty) {
-      return '$album • $artist';
-    } else if (album.isNotEmpty) {
-      return album;
-    } else if (artist.isNotEmpty) {
-      return artist;
-    }
-    return '';
+    final musicDirector = cleanMeta(
+      (track.extras?['musicDirector'] ?? '').toString(),
+    );
+
+    return (singers: singers, album: album, musicDirector: musicDirector);
+  }
+
+  String _formatTrackSubtitle(MediaItem track, [String? stationName]) {
+    final meta = _extractTrackMeta(track, stationName);
+    final parts = <String>[
+      if (meta.singers.isNotEmpty) meta.singers,
+      if (meta.album.isNotEmpty &&
+          meta.album.toLowerCase() != meta.singers.toLowerCase())
+        meta.album,
+      if (meta.musicDirector.isNotEmpty &&
+          meta.musicDirector.toLowerCase() != meta.singers.toLowerCase())
+        'Music: ${meta.musicDirector}',
+    ];
+    return parts.join(' • ');
   }
 
   @override
@@ -702,46 +717,99 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
                                           const SizedBox(height: 16),
 
-                                          // Centered Song Title & Artist Subtitle
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 28,
-                                            ),
-                                            child: Column(
-                                              children: [
-                                                Text(
-                                                  displayTitle,
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(
-                                                    fontSize: 20,
-                                                    fontWeight: FontWeight.w700,
-                                                    color:
-                                                        AppColors.textPrimary,
-                                                  ),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                                if (displaySubtitle
-                                                    .isNotEmpty) ...[
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    displaySubtitle,
-                                                    textAlign: TextAlign.center,
-                                                    style: TextStyle(
-                                                      fontSize: 13.5,
-                                                      color: AppColors
-                                                          .textSecondary,
-                                                      fontWeight:
-                                                          FontWeight.w500,
+                                          // Centered Song Title, Singers, Album & Music Director
+                                          Builder(
+                                            builder: (context) {
+                                              final meta =
+                                                  (hasPlaylist &&
+                                                      currentItem != null)
+                                                  ? _extractTrackMeta(
+                                                      currentItem,
+                                                      station.name,
+                                                    )
+                                                  : (
+                                                      singers: displaySubtitle,
+                                                      album: '',
+                                                      musicDirector: '',
+                                                    );
+                                              final secondaryParts = <String>[
+                                                if (meta.album.isNotEmpty)
+                                                  'Album: ${meta.album}',
+                                                if (meta
+                                                    .musicDirector
+                                                    .isNotEmpty)
+                                                  'Music: ${meta.musicDirector}',
+                                              ];
+                                              return Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 28,
                                                     ),
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
+                                                child: Column(
+                                                  children: [
+                                                    Text(
+                                                      displayTitle,
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: TextStyle(
+                                                        fontSize: 20,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: AppColors
+                                                            .textPrimary,
+                                                      ),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                    if (meta
+                                                        .singers
+                                                        .isNotEmpty) ...[
+                                                      const SizedBox(height: 5),
+                                                      Text(
+                                                        hasPlaylist
+                                                            ? 'Singers: ${meta.singers}'
+                                                            : meta.singers,
+                                                        textAlign:
+                                                            TextAlign.center,
+                                                        style: TextStyle(
+                                                          fontSize: 13.5,
+                                                          color: AppColors
+                                                              .textSecondary,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                        ),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ],
+                                                    if (secondaryParts
+                                                        .isNotEmpty) ...[
+                                                      const SizedBox(height: 3),
+                                                      Text(
+                                                        secondaryParts.join(
+                                                          '  •  ',
+                                                        ),
+                                                        textAlign:
+                                                            TextAlign.center,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          color: AppColors
+                                                              .neonHighlight
+                                                              .withAlpha(220),
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              );
+                                            },
                                           ),
 
                                           // Status message / Error banner & active sleep timer

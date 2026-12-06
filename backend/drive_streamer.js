@@ -710,6 +710,240 @@ async function parseM3uUrl(urlStr) {
   return { playlistName, items, total: items.length };
 }
 
+function cleanAudioTagValue(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  let val = raw.replace(/\u0000+/g, '').replace(/\s+/g, ' ').trim();
+  if (!val) return '';
+
+  // Strip common rip/site suffixes attached with dash or brackets
+  val = val
+    .replace(/\s*[-–|•]\s*(?:https?:\/\/|www\.)\S+$/gi, '')
+    .replace(/\s*[-–|•]\s*(?:masstamilan|starmusiq|1?tamilmv|isaimini|tamiltunes)\S*$/gi, '')
+    .trim();
+
+  const lower = val.toLowerCase();
+  if (
+    !val ||
+    /^https?:\/\//i.test(val) ||
+    /^www\./i.test(val) ||
+    /\.(com|in|org|net|io|me|autos|info)\b/i.test(val) ||
+    lower.includes('avs4you') ||
+    lower.includes('ascensio') ||
+    lower.includes('masstamilan') ||
+    lower.includes('starmusiq') ||
+    lower.includes('tamilmv')
+  ) {
+    return '';
+  }
+  return val;
+}
+
+function decodeId3TextFrame(payload) {
+  if (!payload || payload.length < 2) return '';
+  const encoding = payload[0];
+  let body = payload.subarray(1);
+  if (encoding === 0) {
+    return cleanAudioTagValue(body.toString('latin1'));
+  }
+  if (encoding === 3) {
+    return cleanAudioTagValue(body.toString('utf8'));
+  }
+  if (encoding === 1 || encoding === 2) {
+    let isBe = encoding === 2;
+    if (encoding === 1 && body.length >= 2) {
+      if (body[0] === 0xFE && body[1] === 0xFF) {
+        isBe = true;
+        body = body.subarray(2);
+      } else if (body[0] === 0xFF && body[1] === 0xFE) {
+        isBe = false;
+        body = body.subarray(2);
+      }
+    }
+    const evenLen = body.length - (body.length % 2);
+    const view = Buffer.from(body.subarray(0, evenLen));
+    if (isBe) {
+      for (let i = 0; i < view.length; i += 2) {
+        const tmp = view[i];
+        view[i] = view[i + 1];
+        view[i + 1] = tmp;
+      }
+    }
+    return cleanAudioTagValue(view.toString('utf16le'));
+  }
+  return cleanAudioTagValue(body.toString('utf8'));
+}
+
+/**
+ * Extracts Title, Singers (Artist), Album, and Music Director (Composer)
+ * from ID3v2 headers (MP3/FLAC-with-ID3) or native FLAC Vorbis Comments.
+ */
+function parseAudioHeaderTags(buf) {
+  const tags = { title: '', artist: '', album: '', musicDirector: '' };
+  if (!Buffer.isBuffer(buf) || buf.length < 16) return tags;
+
+  const magic3 = buf.subarray(0, 3).toString('ascii');
+  if (magic3 === 'ID3') {
+    const versionMajor = buf[3];
+    const flags = buf[5];
+    const tagSize =
+      ((buf[6] & 0x7f) << 21) |
+      ((buf[7] & 0x7f) << 14) |
+      ((buf[8] & 0x7f) << 7) |
+      (buf[9] & 0x7f);
+    let offset = 10;
+    if ((flags & 0x40) !== 0 && offset + 4 <= buf.length) {
+      const extSize =
+        versionMajor === 4
+          ? ((buf[offset] & 0x7f) << 21) |
+            ((buf[offset + 1] & 0x7f) << 14) |
+            ((buf[offset + 2] & 0x7f) << 7) |
+            (buf[offset + 3] & 0x7f)
+          : buf.readUInt32BE(offset);
+      offset += Math.max(4, extSize);
+    }
+
+    const tagEnd = Math.min(buf.length, 10 + tagSize);
+    const isV2 = versionMajor === 2;
+    const headerLen = isV2 ? 6 : 10;
+
+    while (offset + headerLen <= tagEnd) {
+      if (buf[offset] === 0) break;
+      const frameId = buf.subarray(offset, offset + (isV2 ? 3 : 4)).toString('ascii');
+      if (!/^[A-Z0-9]+$/.test(frameId)) break;
+
+      let frameSize = 0;
+      if (isV2) {
+        frameSize = (buf[offset + 3] << 16) | (buf[offset + 4] << 8) | buf[offset + 5];
+      } else if (versionMajor === 4) {
+        frameSize =
+          ((buf[offset + 4] & 0x7f) << 21) |
+          ((buf[offset + 5] & 0x7f) << 14) |
+          ((buf[offset + 6] & 0x7f) << 7) |
+          (buf[offset + 7] & 0x7f);
+      } else {
+        frameSize = buf.readUInt32BE(offset + 4);
+      }
+
+      offset += headerLen;
+      if (frameSize <= 0 || offset + frameSize > tagEnd) {
+        // Large APIC picture frame often exceeds initial 64KB slice — stop cleanly
+        break;
+      }
+
+      if (frameId === 'TIT2' || frameId === 'TT2') {
+        tags.title = decodeId3TextFrame(buf.subarray(offset, offset + frameSize)) || tags.title;
+      } else if (frameId === 'TPE1' || frameId === 'TP1') {
+        tags.artist = decodeId3TextFrame(buf.subarray(offset, offset + frameSize)) || tags.artist;
+      } else if (frameId === 'TALB' || frameId === 'TAL') {
+        tags.album = decodeId3TextFrame(buf.subarray(offset, offset + frameSize)) || tags.album;
+      } else if (frameId === 'TCOM' || frameId === 'TCM') {
+        tags.musicDirector = decodeId3TextFrame(buf.subarray(offset, offset + frameSize)) || tags.musicDirector;
+      } else if ((frameId === 'TPE2' || frameId === 'TP2') && !tags.musicDirector) {
+        const val = decodeId3TextFrame(buf.subarray(offset, offset + frameSize));
+        if (val) tags.musicDirector = val;
+      }
+
+      offset += frameSize;
+    }
+    return tags;
+  }
+
+  const magic4 = buf.subarray(0, 4).toString('ascii');
+  if (magic4 === 'fLaC') {
+    let offset = 4;
+    while (offset + 4 <= buf.length) {
+      const header = buf[offset];
+      const isLast = (header & 0x80) !== 0;
+      const blockType = header & 0x7f;
+      const blockLen = (buf[offset + 1] << 16) | (buf[offset + 2] << 8) | buf[offset + 3];
+      offset += 4;
+      if (offset + blockLen > buf.length) break;
+
+      if (blockType === 4 && blockLen >= 8) {
+        let p = offset;
+        const blockEnd = offset + blockLen;
+        const vendorLen = buf.readUInt32LE(p);
+        p += 4 + vendorLen;
+        if (p + 4 <= blockEnd) {
+          const count = buf.readUInt32LE(p);
+          p += 4;
+          for (let i = 0; i < count && p + 4 <= blockEnd; i++) {
+            const len = buf.readUInt32LE(p);
+            p += 4;
+            if (p + len > blockEnd) break;
+            const entry = buf.subarray(p, p + len).toString('utf8');
+            p += len;
+            const eq = entry.indexOf('=');
+            if (eq > 0) {
+              const key = entry.slice(0, eq).toUpperCase().trim();
+              const val = cleanAudioTagValue(entry.slice(eq + 1));
+              if (!val) continue;
+              if (key === 'TITLE' && !tags.title) tags.title = val;
+              else if ((key === 'ARTIST' || key === 'PERFORMER') && !tags.artist) tags.artist = val;
+              else if (key === 'ALBUM' && !tags.album) tags.album = val;
+              else if ((key === 'COMPOSER' || key === 'MUSICDIRECTOR' || key === 'MUSIC_DIRECTOR') && !tags.musicDirector) {
+                tags.musicDirector = val;
+              }
+            }
+          }
+        }
+        break;
+      }
+
+      offset += blockLen;
+      if (isLast) break;
+    }
+  }
+
+  return tags;
+}
+
+/**
+ * Downloads the first 64KB of a Google Drive audio file via HTTP Range
+ * and extracts embedded ID3v2 / FLAC Vorbis metadata.
+ */
+async function fetchDriveAudioTags(fileId, db, authContext = null) {
+  if (!fileId) return {};
+  try {
+    let accessToken = authContext?.accessToken || '';
+    let apiKey = authContext?.apiKey || '';
+    if (!accessToken && !apiKey && db) {
+      try {
+        accessToken = await getValidAccessToken(db);
+        const conf = await db.getGDriveConfig();
+        apiKey = conf.apiKey || process.env.GOOGLE_API_KEY || '';
+      } catch (_) {}
+    }
+
+    const headers = {
+      'Range': 'bytes=0-65535',
+      'User-Agent': 'Isai-Paravai-Backend/1.0'
+    };
+    let url = '';
+    if (accessToken) {
+      url = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`;
+      headers['Authorization'] = `Bearer ${accessToken}`;
+    } else if (apiKey) {
+      url = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${encodeURIComponent(apiKey)}`;
+    } else {
+      return {};
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const resp = await fetch(url, { headers, signal: controller.signal });
+      if (!resp.ok && resp.status !== 206) return {};
+      const arr = await resp.arrayBuffer();
+      return parseAudioHeaderTags(Buffer.from(arr));
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (_) {
+    return {};
+  }
+}
+
 async function getFileParentFolderId(fileId, db) {
   if (!fileId || !db) return '';
   try {
@@ -743,5 +977,7 @@ module.exports = {
   getValidAccessToken,
   streamDriveFile,
   fetchDriveTextFile,
-  parseLrcContent
+  parseLrcContent,
+  parseAudioHeaderTags,
+  fetchDriveAudioTags
 };

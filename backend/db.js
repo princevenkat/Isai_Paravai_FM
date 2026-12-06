@@ -257,6 +257,8 @@ async function createTables() {
       collection_id VARCHAR(64) NOT NULL,
       title VARCHAR(255) NOT NULL,
       artist VARCHAR(255) DEFAULT '',
+      album VARCHAR(255) DEFAULT '',
+      music_director VARCHAR(255) DEFAULT '',
       original_url TEXT NOT NULL,
       stream_url TEXT NOT NULL,
       gdrive_file_id VARCHAR(128) DEFAULT '',
@@ -342,6 +344,12 @@ async function createTables() {
   } catch (_) {}
   try {
     await pool.query("ALTER TABLE collection_items ADD COLUMN lyrics_text MEDIUMTEXT");
+  } catch (_) {}
+  try {
+    await pool.query("ALTER TABLE collection_items ADD COLUMN album VARCHAR(255) DEFAULT ''");
+  } catch (_) {}
+  try {
+    await pool.query("ALTER TABLE collection_items ADD COLUMN music_director VARCHAR(255) DEFAULT ''");
   } catch (_) {}
 }
 
@@ -1886,6 +1894,8 @@ function formatCollectionItem(r) {
     collectionId: r.collection_id,
     title: r.title,
     artist: r.artist || '',
+    album: r.album || '',
+    musicDirector: r.music_director || '',
     originalUrl: r.original_url,
     streamUrl: r.stream_url,
     gdriveFileId: r.gdrive_file_id || '',
@@ -2083,6 +2093,8 @@ async function addCollectionItem(collectionId, itemData) {
 
   const title = (itemData.title || (gdriveFileId ? `Drive Track ${gdriveFileId.substring(0, 6)}` : 'Audio Track')).trim();
   const artist = (itemData.artist || '').trim();
+  const album = (itemData.album || '').trim();
+  const musicDirector = (itemData.musicDirector || '').trim();
   const coverUrl = (itemData.coverUrl || '').trim();
   const id = itemData.id || ('itm_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6));
 
@@ -2091,13 +2103,15 @@ async function addCollectionItem(collectionId, itemData) {
 
   await pool.query(`
     INSERT INTO collection_items (
-      id, collection_id, title, artist, original_url, stream_url, gdrive_file_id, lyrics_file_id, lyrics_text, duration_seconds, cover_url, sort_order
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      id, collection_id, title, artist, album, music_director, original_url, stream_url, gdrive_file_id, lyrics_file_id, lyrics_text, duration_seconds, cover_url, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [
     id,
     collectionId,
     title,
     artist,
+    album,
+    musicDirector,
     rawUrl,
     streamUrl,
     gdriveFileId,
@@ -2118,6 +2132,8 @@ async function updateCollectionItem(collectionId, itemId, itemData) {
   const params = [];
   if (itemData.title !== undefined) { fields.push('title = ?'); params.push(itemData.title); }
   if (itemData.artist !== undefined) { fields.push('artist = ?'); params.push(itemData.artist); }
+  if (itemData.album !== undefined) { fields.push('album = ?'); params.push(itemData.album); }
+  if (itemData.musicDirector !== undefined) { fields.push('music_director = ?'); params.push(itemData.musicDirector); }
   if (itemData.url !== undefined || itemData.originalUrl !== undefined) {
     const rawUrl = (itemData.url || itemData.originalUrl).trim();
     const gdriveFileId = extractDriveFileId(rawUrl) || '';
@@ -2189,7 +2205,7 @@ async function syncCollectionTracks(collectionId, remoteTracks, options = {}) {
   const { removeMissing = false, sourceUrl, driveFolderId } = options;
 
   const [existingRows] = await pool.query(
-    'SELECT id, gdrive_file_id, lyrics_file_id, stream_url, original_url, sort_order FROM collection_items WHERE collection_id = ?',
+    'SELECT id, gdrive_file_id, lyrics_file_id, artist, album, music_director, stream_url, original_url, sort_order FROM collection_items WHERE collection_id = ?',
     [collectionId]
   );
 
@@ -2224,11 +2240,33 @@ async function syncCollectionTracks(collectionId, remoteTracks, options = {}) {
       existingByUrl.get(rawUrl);
 
     if (existingMatch) {
+      const updateCols = [];
+      const updateVals = [];
       const remoteLyricsId = (track.lyricsFileId || '').trim();
       if (remoteLyricsId && existingMatch.lyrics_file_id !== remoteLyricsId) {
-        await pool.query('UPDATE collection_items SET lyrics_file_id = ? WHERE id = ?', [remoteLyricsId, existingMatch.id]);
+        updateCols.push('lyrics_file_id = ?');
+        updateVals.push(remoteLyricsId);
         existingMatch.lyrics_file_id = remoteLyricsId;
         lyricsUpdated++;
+      }
+      if (!existingMatch.artist && track.artist) {
+        updateCols.push('artist = ?');
+        updateVals.push(String(track.artist).trim());
+        existingMatch.artist = track.artist;
+      }
+      if (track.album && (!existingMatch.album || existingMatch.album !== track.album)) {
+        updateCols.push('album = ?');
+        updateVals.push(String(track.album).trim());
+        existingMatch.album = track.album;
+      }
+      if (!existingMatch.music_director && track.musicDirector) {
+        updateCols.push('music_director = ?');
+        updateVals.push(String(track.musicDirector).trim());
+        existingMatch.music_director = track.musicDirector;
+      }
+      if (updateCols.length > 0) {
+        updateVals.push(existingMatch.id);
+        await pool.query(`UPDATE collection_items SET ${updateCols.join(', ')} WHERE id = ?`, updateVals);
       }
       skipped++;
       continue;
@@ -2314,18 +2352,19 @@ async function generateCollectionM3U(idOrSlug, baseUrl = '') {
     if (playUrl.startsWith('/')) {
       playUrl = `${cleanBase}${playUrl}`;
     }
-    const logoAttr = (item.coverUrl || col.coverUrl) ? ` tvg-logo="${item.coverUrl || col.coverUrl}"` : '';
-    const albumName = item.album || col.name;
-    const groupAttr = ` group-title="${albumName}"`;
-    const albumAttr = ` album="${albumName}"`;
-    const artistAttr = item.artist ? ` tvg-name="${item.artist} - ${item.title}" artist="${item.artist}"` : '';
+    const cleanAttr = s => String(s || '').replace(/"/g, "'").replace(/\r?\n/g, ' ').trim();
+    const logoAttr = (item.coverUrl || col.coverUrl) ? ` tvg-logo="${cleanAttr(item.coverUrl || col.coverUrl)}"` : '';
+    const groupAttr = ` group-title="${cleanAttr(col.name)}"`;
+    const albumAttr = item.album ? ` album="${cleanAttr(item.album)}"` : '';
+    const artistAttr = item.artist ? ` tvg-name="${cleanAttr(`${item.artist} - ${item.title}`)}" artist="${cleanAttr(item.artist)}"` : '';
+    const musicDirAttr = item.musicDirector ? ` music-director="${cleanAttr(item.musicDirector)}"` : '';
     const lyricsAttr = (item.lyricsFileId || (item.lyricsText && item.lyricsText.trim()))
       ? ` lyrics-url="${cleanBase}/api/drive/lyrics?itemId=${item.id}"`
       : '';
     const duration = item.durationSeconds > 0 ? item.durationSeconds : -1;
     const displayName = item.artist ? `${item.artist} - ${item.title}` : item.title;
 
-    m3u += `#EXTINF:${duration}${logoAttr}${groupAttr}${albumAttr}${artistAttr}${lyricsAttr},${displayName}\n`;
+    m3u += `#EXTINF:${duration}${logoAttr}${groupAttr}${albumAttr}${artistAttr}${musicDirAttr}${lyricsAttr},${displayName}\n`;
     m3u += `${playUrl}\n`;
   }
   return m3u;
