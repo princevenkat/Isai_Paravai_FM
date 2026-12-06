@@ -2129,6 +2129,8 @@
             </select>
             <select id="station-status-filter" class="form-control" style="max-width: 170px;" onchange="filterStations(true)">
               <option value="all">All Status</option>
+              <option value="visible">👁️ Visible in App</option>
+              <option value="hidden">🙈 Hidden from App</option>
               <option value="featured">⭐ Featured Only</option>
               <option value="non_featured">☆ Non-Featured</option>
               <option value="live">🟢 LIVE Only</option>
@@ -2162,11 +2164,12 @@
                 <th class="sortable-th" data-sort="featured" onclick="toggleTableSort('stations', 'featured')">Status & ⭐ Featured <span class="sort-ind">⇅</span></th>
                 <th class="sortable-th" data-sort="views" onclick="toggleTableSort('stations', 'views')">Views <span class="sort-ind">⇅</span></th>
                 <th class="sortable-th" data-sort="listen" onclick="toggleTableSort('stations', 'listen')">Listen Time <span class="sort-ind">⇅</span></th>
+                <th class="sortable-th" data-sort="visible" onclick="toggleTableSort('stations', 'visible')">Visible <span class="sort-ind">⇅</span></th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody id="stations-table-body">
-              <tr><td colspan="9" style="text-align: center; padding: 40px;">Loading MySQL stations...</td></tr>
+              <tr><td colspan="10" style="text-align: center; padding: 40px;">Loading MySQL stations...</td></tr>
             </tbody>
           </table>
         </div>
@@ -2427,9 +2430,15 @@
             <input type="number" id="form-bitrate" class="form-control" value="128">
           </div>
         </div>
-        <div class="form-group" style="display: flex; align-items: center; gap: 8px;">
-          <input type="checkbox" id="form-is-featured" style="width: 18px; height: 18px; accent-color: var(--magenta);">
-          <label for="form-is-featured" style="margin: 0; cursor: pointer;">Feature on App Home Banner</label>
+        <div class="form-group" style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <input type="checkbox" id="form-is-featured" style="width: 18px; height: 18px; accent-color: var(--magenta);">
+            <label for="form-is-featured" style="margin: 0; cursor: pointer;">Feature on App Home Banner</label>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <input type="checkbox" id="form-is-visible" checked style="width: 18px; height: 18px; accent-color: var(--live-green);">
+            <label for="form-is-visible" style="margin: 0; cursor: pointer;">Visible in Mobile App</label>
+          </div>
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px;">
           <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -4207,7 +4216,7 @@
 
     async function loadStations() {
       try {
-        const res = await fetch('/api/stations');
+        const res = await fetch('/api/stations?includeHidden=1');
         const data = await res.json();
         allStations = data.stations || [];
         filterStations(false);
@@ -4252,7 +4261,9 @@
           (s.category && s.category.toLowerCase().includes(q))
         );
         let matchesStatus = true;
-        if (statusFilter === 'featured') matchesStatus = Boolean(s.isFeatured);
+        if (statusFilter === 'visible') matchesStatus = s.isVisible !== false;
+        else if (statusFilter === 'hidden') matchesStatus = s.isVisible === false;
+        else if (statusFilter === 'featured') matchesStatus = Boolean(s.isFeatured);
         else if (statusFilter === 'non_featured') matchesStatus = !s.isFeatured;
         else if (statusFilter === 'live') matchesStatus = s.status === 'verifiedLive';
         else if (statusFilter === 'offline') matchesStatus = s.status !== 'verifiedLive';
@@ -4267,7 +4278,8 @@
         bitrate: s => Number(s.bitrate || 128),
         featured: s => (s.isFeatured ? 10 : 0) + (s.status === 'verifiedLive' ? 1 : 0),
         views: s => Number(s.views || 0),
-        listen: s => Number(s.totalListenSeconds || 0)
+        listen: s => Number(s.totalListenSeconds || 0),
+        visible: s => (s.isVisible !== false ? 1 : 0)
       });
 
       const badge = document.getElementById('stations-count-badge');
@@ -4284,11 +4296,13 @@
     function renderStationsTable(list, canReorder = true) {
       const tbody = document.getElementById('stations-table-body');
       if (!list || list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; padding: 30px;">No stations match the active filter.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 30px;">No stations match the active filter.</td></tr>';
         return;
       }
-      tbody.innerHTML = list.map(st => `
-        <tr class="${canReorder ? 'draggable-row' : ''}" data-id="${st.id}">
+      tbody.innerHTML = list.map(st => {
+        const isVis = st.isVisible !== false;
+        return `
+        <tr class="${canReorder ? 'draggable-row' : ''} ${isVis ? '' : 'row-hidden'}" data-id="${st.id}">
           <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder station' : 'Reset filters & sort to drag reorder'}">⠿</td>
           <td>
             <div style="display: flex; align-items: center; gap: 10px;">
@@ -4315,6 +4329,12 @@
           <td>${st.views || 0}</td>
           <td><strong style="color: var(--magenta);">${st.formattedListenTime || formatSec(st.totalListenSeconds || 0)}</strong></td>
           <td>
+            <label class="toggle-switch" title="${isVis ? 'Visible in App (Click to hide)' : 'Hidden from App (Click to show)'}">
+              <input type="checkbox" ${isVis ? 'checked' : ''} onchange="toggleStationVisibility('${st.id}', this.checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </td>
+          <td>
             <div style="display: flex; gap: 4px;">
               <button class="action-btn" style="color: var(--live-green);" onclick="playStream('${escapeHtml(st.name)}', '${escapeHtml(st.streamUrl)}')">▶ Play</button>
               <button class="action-btn" onclick="openEditStationModal('${st.id}')">✏️</button>
@@ -4322,10 +4342,33 @@
             </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
 
       if (canReorder) {
         initTableDragAndDrop('stations-table-body', handleStationsReorder);
+      }
+    }
+
+    async function toggleStationVisibility(id, isVisible) {
+      const st = allStations.find(s => s.id === id);
+      if (!st) return;
+      const oldVal = st.isVisible;
+      st.isVisible = isVisible;
+      filterStations(false);
+
+      try {
+        const res = await authFetch(`/api/stations/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ isVisible })
+        });
+        if (!res.ok) throw new Error('Server returned error');
+        showToast(isVisible ? `👁️ "${st.name}" is now Visible in App!` : `🙈 "${st.name}" Hidden from App`);
+      } catch (err) {
+        st.isVisible = oldVal;
+        filterStations(false);
+        alert('Failed to update visibility: ' + err.message);
       }
     }
 
@@ -4379,6 +4422,7 @@
       document.getElementById('modal-title').innerText = 'Add Station to MySQL';
       document.getElementById('station-form').reset();
       document.getElementById('form-station-id').value = '';
+      document.getElementById('form-is-visible').checked = true;
       updateImagePreview('form-logo-url', 'preview-form-logo');
       document.getElementById('station-modal').classList.add('active');
     }
@@ -4397,6 +4441,7 @@
       document.getElementById('form-frequency').value = st.frequency || '';
       document.getElementById('form-bitrate').value = st.bitrate || 128;
       document.getElementById('form-is-featured').checked = Boolean(st.isFeatured);
+      document.getElementById('form-is-visible').checked = st.isVisible !== false;
       updateImagePreview('form-logo-url', 'preview-form-logo');
       document.getElementById('station-modal').classList.add('active');
     }
@@ -4417,7 +4462,8 @@
         location: document.getElementById('form-location').value.trim(),
         frequency: document.getElementById('form-frequency').value.trim(),
         bitrate: parseInt(document.getElementById('form-bitrate').value, 10) || 128,
-        isFeatured: document.getElementById('form-is-featured').checked
+        isFeatured: document.getElementById('form-is-featured').checked,
+        isVisible: document.getElementById('form-is-visible').checked
       };
 
       const method = id ? 'PUT' : 'POST';

@@ -34,6 +34,7 @@ class RadioStation {
   final String frequency;
   final int bitrate;
   final bool isFeatured;
+  final bool isVisible;
 
   const RadioStation({
     required this.id,
@@ -50,6 +51,7 @@ class RadioStation {
     this.frequency = '',
     this.bitrate = 128,
     this.isFeatured = false,
+    this.isVisible = true,
   });
 
   String get effectiveDisplayName =>
@@ -69,6 +71,11 @@ class RadioStation {
       }
     }
 
+    final rawVis = json['isVisible'] ?? json['is_visible'];
+    final isVis = rawVis is bool
+        ? rawVis
+        : (rawVis is num ? rawVis != 0 : true);
+
     return RadioStation(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -84,6 +91,7 @@ class RadioStation {
       frequency: (json['frequency'] as String?) ?? '',
       bitrate: (json['bitrate'] as num?)?.toInt() ?? 128,
       isFeatured: (json['isFeatured'] as bool?) ?? false,
+      isVisible: isVis,
     );
   }
 
@@ -103,6 +111,7 @@ class RadioStation {
       'frequency': frequency,
       'bitrate': bitrate,
       'isFeatured': isFeatured,
+      'isVisible': isVisible,
     };
   }
 
@@ -121,6 +130,7 @@ class RadioStation {
     String? frequency,
     int? bitrate,
     bool? isFeatured,
+    bool? isVisible,
   }) {
     return RadioStation(
       id: id ?? this.id,
@@ -137,6 +147,7 @@ class RadioStation {
       frequency: frequency ?? this.frequency,
       bitrate: bitrate ?? this.bitrate,
       isFeatured: isFeatured ?? this.isFeatured,
+      isVisible: isVisible ?? this.isVisible,
     );
   }
 

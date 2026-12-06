@@ -1012,7 +1012,10 @@ const server = http.createServer(async (req, res) => {
     // 5. STATIONS CRUD
     // ==========================================
     if (pathname === '/api/stations' && req.method === 'GET') {
-      const stations = await db.getAllStations(query);
+      const includeHidden = query.includeHidden === '1' || query.includeHidden === 'true';
+      const stations = await db.getAllStations(
+        includeHidden ? query : { ...query, visibleOnly: true }
+      );
 
       pruneActiveListeners();
       const activeMap = {};

@@ -14,7 +14,8 @@ class RadioRepository {
       : _dataSource = dataSource ?? RemoteStationDataSource();
 
   Future<List<RadioStation>> getAllStations() async {
-    return _dataSource.getStations();
+    final all = await _dataSource.getStations();
+    return all.where((s) => s.isVisible).toList();
   }
 
   Future<List<RadioStation>> getFeaturedStations() async {

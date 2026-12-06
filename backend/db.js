@@ -166,6 +166,7 @@ async function createTables() {
       frequency VARCHAR(64) DEFAULT '',
       bitrate INT DEFAULT 128,
       is_featured BOOLEAN DEFAULT FALSE,
+      is_visible BOOLEAN DEFAULT TRUE,
       views INT DEFAULT 0,
       total_listen_seconds BIGINT DEFAULT 0,
       play_count INT DEFAULT 0,
@@ -314,6 +315,9 @@ async function createTables() {
   // Safe migrations for existing tables
   try {
     await pool.query('ALTER TABLE categories ADD COLUMN is_visible BOOLEAN DEFAULT TRUE');
+  } catch (_) {}
+  try {
+    await pool.query('ALTER TABLE stations ADD COLUMN is_visible BOOLEAN DEFAULT TRUE');
   } catch (_) {}
   try {
     await pool.query("ALTER TABLE analytics_events ADD COLUMN device_model VARCHAR(128) DEFAULT ''");
@@ -691,6 +695,9 @@ async function getAllStations(filter = {}) {
       if (filter.featured === 'true' || filter.featured === true) {
         query += ' AND is_featured = 1';
       }
+      if (filter.visibleOnly) {
+        query += ' AND (is_visible IS NULL OR is_visible = 1)';
+      }
       if (filter.city) {
         query += ' AND location LIKE ?';
         params.push(`%${filter.city}%`);
@@ -719,6 +726,7 @@ async function getAllStations(filter = {}) {
         frequency: r.frequency,
         bitrate: r.bitrate,
         isFeatured: Boolean(r.is_featured),
+        isVisible: r.is_visible === undefined || r.is_visible === null ? true : Boolean(r.is_visible),
         views: r.views,
         totalListenSeconds: Number(r.total_listen_seconds),
         playCount: r.play_count,
@@ -749,11 +757,15 @@ async function getAllStations(filter = {}) {
         frequency: s.frequency || '',
         bitrate: s.bitrate || 128,
         isFeatured: Boolean(s.isFeatured),
+        isVisible: s.isVisible !== false,
         views: s.views || 0,
         totalListenSeconds: Number(s.totalListenSeconds || 0),
         playCount: s.playCount || 0,
         sortOrder: s.sortOrder || 0
       }));
+      if (filter.visibleOnly) {
+        list = list.filter(s => s.isVisible !== false);
+      }
       if (filter.category && filter.category !== 'all') {
         list = list.filter(s => s.category === filter.category);
       }
@@ -787,6 +799,7 @@ async function getStationById(id) {
     frequency: r.frequency,
     bitrate: r.bitrate,
     isFeatured: Boolean(r.is_featured),
+    isVisible: r.is_visible === undefined || r.is_visible === null ? true : Boolean(r.is_visible),
     views: r.views,
     totalListenSeconds: Number(r.total_listen_seconds),
     playCount: r.play_count,
@@ -800,8 +813,8 @@ async function addStation(data) {
   await pool.query(`
     INSERT INTO stations (
       id, name, tamil_name, description, language, category, location,
-      logo_url, stream_url, website_url, status, frequency, bitrate, is_featured
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      logo_url, stream_url, website_url, status, frequency, bitrate, is_featured, is_visible
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `, [
     newId,
     data.name,
@@ -816,7 +829,8 @@ async function addStation(data) {
     data.status || 'verifiedLive',
     data.frequency || '',
     data.bitrate || 128,
-    data.isFeatured ? 1 : 0
+    data.isFeatured ? 1 : 0,
+    data.isVisible === false ? 0 : 1
   ]);
   return getStationById(newId);
 }
@@ -837,6 +851,7 @@ async function updateStation(id, data) {
       frequency = COALESCE(?, frequency),
       bitrate = COALESCE(?, bitrate),
       is_featured = COALESCE(?, is_featured),
+      is_visible = COALESCE(?, is_visible),
       sort_order = COALESCE(?, sort_order)
     WHERE id = ?
   `, [
@@ -852,6 +867,7 @@ async function updateStation(id, data) {
     data.frequency,
     data.bitrate,
     data.isFeatured !== undefined ? (data.isFeatured ? 1 : 0) : null,
+    data.isVisible !== undefined ? (data.isVisible ? 1 : 0) : null,
     data.sortOrder !== undefined ? parseInt(data.sortOrder, 10) : null,
     id
   ]);
