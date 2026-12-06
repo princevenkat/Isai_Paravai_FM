@@ -24,8 +24,9 @@ import 'widgets/equalizer_sheet.dart';
 class _LyricLine {
   final int? timeMs;
   final String text;
+  final bool isBreak;
 
-  const _LyricLine({this.timeMs, required this.text});
+  const _LyricLine({this.timeMs, required this.text, this.isBreak = false});
 }
 
 class _TrackLyrics {
@@ -90,6 +91,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             setState(() {
               _loadedLyricsTrackId = trackId;
               _lastActiveLyricIdx = -1;
+              _lastUserLyricsScrollAt = null;
             });
           }
         });
@@ -104,6 +106,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           _lyricsLoading = true;
           _loadedLyricsTrackId = trackId;
           _lastActiveLyricIdx = -1;
+          _lastUserLyricsScrollAt = null;
         });
       }
     });
@@ -116,19 +119,38 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       if (res.statusCode == 200) {
         final json =
             jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-        final rawLines = (json['lines'] as List<dynamic>? ?? []);
-        final lines = rawLines
-            .map(
-              (e) => _LyricLine(
-                timeMs: (e['timeMs'] as num?)?.toInt(),
-                text: (e['text'] ?? '').toString(),
-              ),
-            )
-            .where((l) => l.text.trim().isNotEmpty)
-            .toList();
+        final rawText = (json['raw'] ?? '').toString();
+        final rawParsed = _parseRawLrcSyncedLines(rawText);
+        final isSynced = rawParsed.isNotEmpty || (json['isSynced'] == true);
+
+        List<_LyricLine> lines = rawParsed;
+        if (lines.isEmpty) {
+          final rawLines = (json['lines'] as List<dynamic>? ?? []);
+          lines = rawLines
+              .map(
+                (e) {
+                  final text = (e['text'] ?? '').toString().trim();
+                  final isBreak = e['isBreak'] == true ||
+                      (isSynced && text.isEmpty && e['timeMs'] != null);
+                  return _LyricLine(
+                    timeMs: (e['timeMs'] as num?)?.toInt(),
+                    text: text,
+                    isBreak: isBreak,
+                  );
+                },
+              )
+              .where((l) => l.text.isNotEmpty || l.isBreak)
+              .toList();
+        }
+
+        if (isSynced && lines.isNotEmpty) {
+          lines = _normalizeSyncedLinesWithBreaks(lines);
+        }
+
         _lyricsCache[trackId] = _TrackLyrics(
-          hasLyrics: (json['hasLyrics'] == true) && lines.isNotEmpty,
-          isSynced: json['isSynced'] == true,
+          hasLyrics: (json['hasLyrics'] == true || lines.isNotEmpty) &&
+              lines.any((l) => !l.isBreak && l.text.isNotEmpty),
+          isSynced: isSynced,
           lines: lines,
         );
       } else {
@@ -143,6 +165,97 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         });
       }
     }
+  }
+
+  List<_LyricLine> _parseRawLrcSyncedLines(String rawText) {
+    final cleanRaw = rawText.replaceFirst('\uFEFF', '');
+    if (cleanRaw.trim().isEmpty) return const [];
+
+    int offsetMs = 0;
+    final offsetMatch = RegExp(
+      r'^\[offset\s*:\s*([+-]?\d+)\s*\]',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(cleanRaw);
+    if (offsetMatch != null) {
+      offsetMs = int.tryParse(offsetMatch.group(1) ?? '0') ?? 0;
+    }
+
+    final timeTagRegex = RegExp(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
+    final parsed = <_LyricLine>[];
+
+    for (final rawLine in cleanRaw.split(RegExp(r'\r?\n'))) {
+      final trimmed = rawLine.trim();
+      if (trimmed.isEmpty) continue;
+      final matches = timeTagRegex.allMatches(trimmed).toList();
+      if (matches.isEmpty) continue;
+
+      final lyricText = trimmed.replaceAll(timeTagRegex, '').trim();
+      for (final m in matches) {
+        final min = int.tryParse(m.group(1) ?? '0') ?? 0;
+        final sec = int.tryParse(m.group(2) ?? '0') ?? 0;
+        final frac = m.group(3) ?? '';
+        int ms = 0;
+        if (frac.isNotEmpty) {
+          ms = frac.length == 1
+              ? (int.tryParse(frac) ?? 0) * 100
+              : frac.length == 2
+                  ? (int.tryParse(frac) ?? 0) * 10
+                  : int.tryParse(frac.substring(0, 3)) ?? 0;
+        }
+        final rawMs = (min * 60 + sec) * 1000 + ms;
+        final adjustedMs = math.max(0, rawMs - offsetMs);
+        parsed.add(
+          _LyricLine(
+            timeMs: adjustedMs,
+            text: lyricText,
+            isBreak: lyricText.isEmpty,
+          ),
+        );
+      }
+    }
+
+    if (parsed.isEmpty) return const [];
+    parsed.sort((a, b) => (a.timeMs ?? 0).compareTo(b.timeMs ?? 0));
+    return parsed;
+  }
+
+  List<_LyricLine> _normalizeSyncedLinesWithBreaks(List<_LyricLine> input) {
+    final result = <_LyricLine>[];
+
+    final firstTime = input.first.timeMs;
+    if (firstTime != null && firstTime >= 7000 && !input.first.isBreak) {
+      result.add(const _LyricLine(timeMs: 0, text: '', isBreak: true));
+    }
+
+    for (int i = 0; i < input.length; i++) {
+      final curr = input[i];
+      if (curr.isBreak) {
+        if (result.isNotEmpty && result.last.isBreak) continue;
+        result.add(curr);
+        continue;
+      }
+
+      result.add(curr);
+
+      if (i + 1 < input.length) {
+        final next = input[i + 1];
+        if (!next.isBreak &&
+            curr.timeMs != null &&
+            next.timeMs != null &&
+            (next.timeMs! - curr.timeMs!) >= 14000) {
+          result.add(
+            _LyricLine(
+              timeMs: curr.timeMs! + 7500,
+              text: '',
+              isBreak: true,
+            ),
+          );
+        }
+      }
+    }
+
+    return result;
   }
 
   int _findActiveLyricIndex(List<_LyricLine> lines, int positionMs) {
@@ -448,29 +561,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 1),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (state.isPlaying) ...[
-                                      const PlayingMusicIndicator(
-                                        isPlaying: true,
-                                        compact: true,
-                                      ),
-                                      const SizedBox(width: 6),
-                                    ],
-                                    Flexible(
-                                      child: Text(
-                                        topSublabel,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
+                                Text(
+                                  topSublabel,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
@@ -1772,6 +1871,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }) {
     return StreamBuilder<Duration>(
       stream: player?.positionStream,
+      initialData: player?.position ?? Duration.zero,
       builder: (context, posSnapshot) {
         final position = posSnapshot.data ?? Duration.zero;
         final duration = player?.duration ?? Duration.zero;
@@ -1804,6 +1904,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     min: 0.0,
                     max: duration.inMilliseconds.toDouble(),
                     onChanged: (val) {
+                      _lastUserLyricsScrollAt = null;
+                      _lastActiveLyricIdx = -1;
                       player?.seek(Duration(milliseconds: val.toInt()));
                     },
                   ),
@@ -1975,6 +2077,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       final keys = _getLyricKeys(trackId, cachedLyrics.lines.length);
       lyricsBody = StreamBuilder<Duration>(
         stream: player?.positionStream,
+        initialData: player?.position ?? Duration.zero,
         builder: (context, posSnap) {
           final posMs = (posSnap.data ?? Duration.zero).inMilliseconds;
           final lines = cachedLyrics.lines;
@@ -2120,13 +2223,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   ),
                 ),
               ),
-              if (state.isPlaying) ...[
-                const PlayingMusicIndicator(
-                  isPlaying: true,
-                  compact: true,
-                ),
-                const SizedBox(width: 4),
-              ],
               IconButton(
                 icon: Icon(
                   isFav ? Icons.favorite : Icons.favorite_border,
@@ -2231,6 +2327,49 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     required bool isPassed,
     required VoidCallback? onTap,
   }) {
+    if (line.isBreak) {
+      final dotColor = isActive
+          ? Colors.white
+          : (isPassed ? Colors.white.withAlpha(45) : Colors.white.withAlpha(95));
+      return GestureDetector(
+        key: lineKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            scale: isActive ? 1.15 : 0.95,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: List.generate(3, (i) {
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  margin: const EdgeInsets.only(right: 8),
+                  width: isActive ? 8 : 6,
+                  height: isActive ? 8 : 6,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: dotColor,
+                    boxShadow: isActive
+                        ? [
+                            BoxShadow(
+                              color: Colors.white.withAlpha(110),
+                              blurRadius: 8,
+                            ),
+                          ]
+                        : null,
+                  ),
+                );
+              }),
+            ),
+          ),
+        ),
+      );
+    }
+
     final textColor = !isSynced
         ? Colors.white.withAlpha(220)
         : isActive

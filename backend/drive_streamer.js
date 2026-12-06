@@ -449,6 +449,12 @@ function parseLrcContent(rawText) {
   const timeTagRegex = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
   const metaTagRegex = /^\[(ar|ti|al|au|by|offset|length|re|ve):/i;
 
+  let offsetMs = 0;
+  const offsetMatch = raw.match(/^\[offset\s*:\s*([+-]?\d+)\s*\]/im);
+  if (offsetMatch) {
+    offsetMs = parseInt(offsetMatch[1], 10) || 0;
+  }
+
   for (const rawLine of raw.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
     if (!trimmed) continue;
@@ -457,7 +463,7 @@ function parseLrcContent(rawText) {
     const tags = [...trimmed.matchAll(timeTagRegex)];
     const lyricText = trimmed.replace(timeTagRegex, '').trim();
     if (tags.length > 0) {
-      if (!lyricText) continue;
+      const isBreak = !lyricText;
       for (const m of tags) {
         const min = parseInt(m[1], 10) || 0;
         const sec = parseInt(m[2], 10) || 0;
@@ -468,9 +474,11 @@ function parseLrcContent(rawText) {
              : frac.length === 2 ? parseInt(frac, 10) * 10
              : parseInt(frac.slice(0, 3), 10);
         }
+        const adjustedMs = Math.max(0, (min * 60 + sec) * 1000 + ms - offsetMs);
         lines.push({
-          timeMs: (min * 60 + sec) * 1000 + ms,
-          text: lyricText
+          timeMs: adjustedMs,
+          text: lyricText,
+          ...(isBreak ? { isBreak: true } : {})
         });
       }
     } else if (!trimmed.startsWith('[')) {
