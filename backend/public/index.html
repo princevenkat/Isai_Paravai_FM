@@ -4289,7 +4289,7 @@
           : `Showing ${filtered.length} of ${allStations.length}`;
       }
 
-      const canReorder = !q && cat === 'all' && statusFilter === 'all' && !tableSortState.stations.key;
+      const canReorder = !tableSortState.stations.key;
       renderStationsTable(filtered, canReorder);
     }
 
@@ -4303,7 +4303,7 @@
         const isVis = st.isVisible !== false;
         return `
         <tr class="${canReorder ? 'draggable-row' : ''} ${isVis ? '' : 'row-hidden'}" data-id="${st.id}">
-          <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder station' : 'Reset filters & sort to drag reorder'}">⠿</td>
+          <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder station' : 'Switch sort to Custom Order to drag reorder'}">⠿</td>
           <td>
             <div style="display: flex; align-items: center; gap: 10px;">
               <img src="${escapeHtml(st.logoUrl)}" class="station-thumb" alt="" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📻</text></svg>'">
@@ -4618,7 +4618,7 @@
           : `Showing ${filtered.length} of ${allCategories.length}`;
       }
 
-      const canReorder = !q && visFilter === 'all' && !tableSortState.categories.key;
+      const canReorder = !tableSortState.categories.key;
       renderCategoriesTable(filtered, canReorder);
     }
 
@@ -4661,7 +4661,7 @@
         const origIdx = allCategories.findIndex(item => item.id === c.id);
         return `
         <tr class="${canReorder ? 'draggable-row' : ''} ${isVis ? '' : 'row-hidden'}" data-id="${c.id}">
-          <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder category' : 'Reset filters & sort to drag reorder'}">⠿</td>
+          <td class="drag-handle" style="${canReorder ? '' : 'opacity:0.25;cursor:not-allowed;'}" title="${canReorder ? 'Drag to reorder category' : 'Switch sort to Custom Order to drag reorder'}">⠿</td>
           <td>
             ${c.imageUrl ? `<img src="${escapeHtml(c.imageUrl)}" style="width: 38px; height: 38px; border-radius: 8px; object-fit: cover;" onerror="this.style.display='none'">` : `<div style="width: 38px; height: 38px; border-radius: 8px; background: rgba(230,0,126,0.15); display: flex; align-items: center; justify-content: center; font-size: 16px;">📁</div>`}
           </td>
@@ -4775,23 +4775,33 @@
       });
     }
 
+    function mergeFilteredReorder(fullList, visibleOrderedIds) {
+      const idToItem = new Map(fullList.map(item => [item.id, item]));
+      const visibleSet = new Set(visibleOrderedIds);
+      const targetSlots = [];
+      fullList.forEach((item, idx) => {
+        if (visibleSet.has(item.id)) targetSlots.push(idx);
+      });
+      const updated = [...fullList];
+      targetSlots.forEach((slotIdx, i) => {
+        const nextItem = idToItem.get(visibleOrderedIds[i]);
+        if (nextItem) updated[slotIdx] = nextItem;
+      });
+      return updated;
+    }
+
     async function handleStationsReorder(newOrder) {
-      const idMap = new Map();
-      newOrder.forEach((id, idx) => idMap.set(id, idx));
-      allStations.sort((a, b) => {
-        const orderA = idMap.has(a.id) ? idMap.get(a.id) : 9999;
-        const orderB = idMap.has(b.id) ? idMap.get(b.id) : 9999;
-        return orderA - orderB;
+      allStations = mergeFilteredReorder(allStations, newOrder);
+      allStations.forEach((s, idx) => {
+        s.sortOrder = idx;
       });
-      allStations.forEach(s => {
-        if (idMap.has(s.id)) s.sortOrder = idMap.get(s.id);
-      });
+      const fullOrderedIds = allStations.map(s => s.id);
 
       try {
         const res = await authFetch('/api/stations/reorder', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderedIds: newOrder })
+          body: JSON.stringify({ orderedIds: fullOrderedIds })
         });
         if (!res.ok) throw new Error('Server returned error');
         showToast('📻 Radio stations reordered successfully!');
@@ -4801,16 +4811,11 @@
     }
 
     async function handleCategoriesReorder(newOrder) {
-      const idMap = new Map();
-      newOrder.forEach((id, idx) => idMap.set(id, idx));
-      allCategories.sort((a, b) => {
-        const orderA = idMap.has(a.id) ? idMap.get(a.id) : 9999;
-        const orderB = idMap.has(b.id) ? idMap.get(b.id) : 9999;
-        return orderA - orderB;
+      allCategories = mergeFilteredReorder(allCategories, newOrder);
+      allCategories.forEach((c, idx) => {
+        c.displayOrder = idx;
       });
-      allCategories.forEach(c => {
-        if (idMap.has(c.id)) c.displayOrder = idMap.get(c.id);
-      });
+      const fullOrderedIds = allCategories.map(c => c.id);
 
       filterCategories();
       populateCategoryDropdowns(allCategories);
@@ -4819,7 +4824,7 @@
         const res = await authFetch('/api/categories/reorder', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderedIds: newOrder })
+          body: JSON.stringify({ orderedIds: fullOrderedIds })
         });
         if (!res.ok) throw new Error('Server returned error');
         showToast('📂 Categories reordered successfully!');
