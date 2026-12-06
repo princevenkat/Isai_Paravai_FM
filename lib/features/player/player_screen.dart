@@ -2319,8 +2319,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               height: 1.34,
               letterSpacing: isActive ? -0.35 : -0.15,
               fontWeight: !isSynced
-                  ? FontWeight.w500
-                  : (isActive ? FontWeight.w800 : FontWeight.w700),
+                  ? AppFonts.lyricsUnsyncedWeight
+                  : (isActive
+                        ? AppFonts.lyricsActiveWeight
+                        : AppFonts.lyricsInactiveWeight),
               color: textColor,
               shadows: isActive
                   ? [Shadow(color: Colors.white.withAlpha(75), blurRadius: 16)]

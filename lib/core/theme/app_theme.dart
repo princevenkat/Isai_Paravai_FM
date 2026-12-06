@@ -33,43 +33,43 @@ class AppTheme {
       textTheme: textTheme.copyWith(
         headlineLarge: AppFonts.heading(
           fontSize: 28,
-          fontWeight: FontWeight.bold,
+          fontWeight: AppFonts.headlineLargeWeight,
           color: AppColors.textPrimary,
           letterSpacing: -0.5,
         ),
         headlineMedium: AppFonts.heading(
           fontSize: 22,
-          fontWeight: FontWeight.w700,
+          fontWeight: AppFonts.headlineMediumWeight,
           color: AppColors.textPrimary,
         ),
         titleLarge: AppFonts.heading(
           fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontWeight: AppFonts.titleLargeWeight,
           color: AppColors.textPrimary,
         ),
         titleMedium: AppFonts.heading(
           fontSize: 15,
-          fontWeight: FontWeight.w600,
+          fontWeight: AppFonts.titleMediumWeight,
           color: AppColors.textPrimary,
         ),
         bodyLarge: AppFonts.primary(
           fontSize: 15,
-          fontWeight: FontWeight.normal,
+          fontWeight: AppFonts.bodyWeight,
           color: AppColors.textPrimary,
         ),
         bodyMedium: AppFonts.primary(
           fontSize: 13,
-          fontWeight: FontWeight.normal,
+          fontWeight: AppFonts.bodyWeight,
           color: AppColors.textSecondary,
         ),
         bodySmall: AppFonts.primary(
           fontSize: 11,
-          fontWeight: FontWeight.normal,
+          fontWeight: AppFonts.bodyWeight,
           color: AppColors.textMuted,
         ),
         labelLarge: AppFonts.primary(
           fontSize: 14,
-          fontWeight: FontWeight.bold,
+          fontWeight: AppFonts.labelWeight,
           color: Colors.white,
         ),
       ),
