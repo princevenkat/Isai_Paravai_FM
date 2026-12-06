@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../services/storage/brand_config_service.dart';
 import '../constants/app_colors.dart';
+import 'app_fonts.dart';
 
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get darkTheme => getThemeWithBranding(BrandConfigService.instance);
+  static ThemeData get darkTheme =>
+      getThemeWithBranding(BrandConfigService.instance);
 
   static ThemeData getThemeWithBranding(BrandConfigService brand) {
-    final textTheme = GoogleFonts.notoSansTamilTextTheme().apply(
+    final textTheme = AppFonts.buildTextTheme(
       bodyColor: brand.white,
       displayColor: brand.white,
     );
@@ -30,43 +31,43 @@ class AppTheme {
         onError: Colors.white,
       ),
       textTheme: textTheme.copyWith(
-        headlineLarge: GoogleFonts.notoSansTamil(
+        headlineLarge: AppFonts.heading(
           fontSize: 28,
           fontWeight: FontWeight.bold,
           color: AppColors.textPrimary,
           letterSpacing: -0.5,
         ),
-        headlineMedium: GoogleFonts.notoSansTamil(
+        headlineMedium: AppFonts.heading(
           fontSize: 22,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
         ),
-        titleLarge: GoogleFonts.notoSansTamil(
+        titleLarge: AppFonts.heading(
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
-        titleMedium: GoogleFonts.notoSansTamil(
+        titleMedium: AppFonts.heading(
           fontSize: 15,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
-        bodyLarge: GoogleFonts.notoSansTamil(
+        bodyLarge: AppFonts.primary(
           fontSize: 15,
           fontWeight: FontWeight.normal,
           color: AppColors.textPrimary,
         ),
-        bodyMedium: GoogleFonts.notoSansTamil(
+        bodyMedium: AppFonts.primary(
           fontSize: 13,
           fontWeight: FontWeight.normal,
           color: AppColors.textSecondary,
         ),
-        bodySmall: GoogleFonts.notoSansTamil(
+        bodySmall: AppFonts.primary(
           fontSize: 11,
           fontWeight: FontWeight.normal,
           color: AppColors.textMuted,
         ),
-        labelLarge: GoogleFonts.notoSansTamil(
+        labelLarge: AppFonts.primary(
           fontSize: 14,
           fontWeight: FontWeight.bold,
           color: Colors.white,
@@ -104,7 +105,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.cardBackground,
-        contentTextStyle: GoogleFonts.notoSansTamil(color: Colors.white),
+        contentTextStyle: AppFonts.primary(color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,
       ),
