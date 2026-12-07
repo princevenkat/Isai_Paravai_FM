@@ -392,13 +392,19 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
   const tracks = (col.items || []).map((t, idx) => {
     let playUrl = t.streamUrl || '';
     if (playUrl.startsWith('/')) playUrl = `${cleanBase}${playUrl}`;
+    const hasLyrics = Boolean(t.lyricsFileId || (t.lyricsText && t.lyricsText.trim()));
     return {
       index: idx + 1,
+      id: t.id || `trk_${idx}`,
       title: t.title || `Track ${idx + 1}`,
       artist: t.artist || '',
+      album: t.album || '',
+      musicDirector: t.musicDirector || '',
       url: playUrl,
       coverUrl: t.coverUrl || col.coverUrl || '',
-      duration: t.durationSeconds || 0
+      duration: t.durationSeconds || 0,
+      hasLyrics,
+      lyricsUrl: hasLyrics ? `${cleanBase}/api/drive/lyrics?itemId=${encodeURIComponent(t.id)}` : ''
     };
   });
 
@@ -415,7 +421,7 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
   <title>${colName} - Isai Paravai FM Web Player</title>
   <link rel="icon" type="image/png" href="/assets/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0D001A;
@@ -442,6 +448,172 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       width: 100%;
       max-width: 760px;
       margin: 0 auto;
+      transition: max-width 0.25s ease;
+    }
+    .player-container.with-lyrics {
+      max-width: 1120px;
+    }
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (min-width: 980px) {
+      .player-container.with-lyrics .content-grid {
+        grid-template-columns: 1.05fr 0.95fr;
+      }
+    }
+    .lyrics-panel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 10px 40px rgba(0,0,0,0.45);
+      overflow: hidden;
+      flex-direction: column;
+      height: 520px;
+      position: sticky;
+      top: 20px;
+    }
+    .lyrics-panel.open {
+      display: flex;
+    }
+    .lyrics-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(13, 0, 26, 0.35);
+    }
+    .lyrics-header-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lyrics-header-sub {
+      font-size: 11px;
+      color: var(--gold);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lyrics-close-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #fff;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .lyrics-close-btn:hover { background: rgba(230,0,126,0.35); }
+    .lyrics-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 22px 120px;
+      scroll-behavior: smooth;
+      font-family: 'Noto Sans Tamil', 'Plus Jakarta Sans', sans-serif;
+    }
+    .lyrics-body::-webkit-scrollbar { width: 6px; }
+    .lyrics-body::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.16);
+      border-radius: 3px;
+    }
+    .lyric-line {
+      padding: 10px 6px;
+      font-size: 16px;
+      line-height: 1.5;
+      font-weight: 600;
+      color: rgba(255,255,255,0.45);
+      transition: all 0.25s ease;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+    .lyric-line:hover { color: rgba(255,255,255,0.8); background: rgba(255,255,255,0.04); }
+    .lyric-line.passed { color: rgba(255,255,255,0.24); }
+    .lyric-line.active {
+      color: #fff;
+      font-size: 19px;
+      font-weight: 800;
+      text-shadow: 0 0 18px rgba(255,255,255,0.4);
+      transform: scale(1.02);
+      transform-origin: left center;
+    }
+    .lyric-line.unsynced { color: rgba(255,255,255,0.88); cursor: default; }
+    .lyric-break {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 6px;
+    }
+    .lyric-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.35);
+      transition: all 0.25s ease;
+    }
+    .lyric-break.active .lyric-dot {
+      background: var(--gold);
+      box-shadow: 0 0 10px var(--gold);
+      animation: webDotWave 1.2s infinite ease-in-out;
+    }
+    .lyric-break.active .lyric-dot:nth-child(2) { animation-delay: 0.2s; }
+    .lyric-break.active .lyric-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes webDotWave {
+      0%, 100% { transform: translateY(0) scale(0.95); opacity: 0.65; }
+      50% { transform: translateY(-4px) scale(1.2); opacity: 1; }
+    }
+    .lyrics-empty {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--text-muted);
+      gap: 8px;
+      padding: 20px;
+      font-size: 13px;
+    }
+    .track-lyrics-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--gold);
+      background: rgba(255, 210, 31, 0.12);
+      border: 1px solid rgba(255, 210, 31, 0.35);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .bar-lyrics-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s;
+    }
+    .bar-lyrics-btn.active, .bar-lyrics-btn:hover {
+      background: linear-gradient(135deg, var(--pink), #8E00FF);
+      border-color: var(--gold);
+      box-shadow: 0 0 12px rgba(230,0,126,0.45);
     }
     .header-card {
       background: var(--card);
@@ -642,7 +814,7 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
 <body>
   <div id="toast" class="toast">Link Copied!</div>
 
-  <div class="player-container">
+  <div class="player-container" id="player-container">
     <div class="header-card">
       ${col.coverUrl ? `<img src="${col.coverUrl}" class="album-art" alt="Cover">` : `<div class="album-art">🎵</div>`}
       <div class="header-info">
@@ -651,23 +823,40 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
         <p class="desc">${col.description || 'Continuous playlist powered by Isai Paravai FM.'}</p>
         <div class="actions-bar">
           <button class="btn btn-primary" onclick="playTrack(0)">▶ Play All</button>
+          <button class="btn btn-secondary" id="header-lyrics-btn" onclick="toggleLyricsPanel()">📝 Lyrics</button>
           <button class="btn btn-secondary" onclick="copyM3uUrl()">📋 Copy M3U URL</button>
           <a href="${rawM3uUrl}" download="${col.slug || 'playlist'}.m3u" class="btn btn-secondary" style="text-decoration:none;">⬇️ Download M3U</a>
         </div>
       </div>
     </div>
 
-    <div class="track-list" id="tracklist-container">
-      ${tracks.map((t, i) => `
-        <div class="track-row" id="track-row-${i}" onclick="playTrack(${i})">
-          <div class="track-num">${i + 1}</div>
-          <div class="track-meta">
-            <div class="track-title">${t.title}</div>
-            <div class="track-artist">${t.artist || 'Isai Paravai'}</div>
+    <div class="content-grid">
+      <div class="track-list" id="tracklist-container">
+        ${tracks.map((t, i) => `
+          <div class="track-row" id="track-row-${i}" onclick="playTrack(${i})">
+            <div class="track-num">${i + 1}</div>
+            <div class="track-meta">
+              <div class="track-title">${t.title}</div>
+              <div class="track-artist">${t.artist || 'Isai Paravai'}</div>
+            </div>
+            ${t.hasLyrics ? `<span class="track-lyrics-tag">Lyrics</span>` : ''}
+            <div class="track-play-btn" id="btn-play-${i}">▶</div>
           </div>
-          <div class="track-play-btn" id="btn-play-${i}">▶</div>
+        `).join('')}
+      </div>
+
+      <aside class="lyrics-panel" id="lyrics-panel">
+        <div class="lyrics-header">
+          <div style="overflow:hidden;">
+            <div class="lyrics-header-title" id="lyrics-track-title">Lyrics</div>
+            <div class="lyrics-header-sub" id="lyrics-track-sub">Select a song with lyrics</div>
+          </div>
+          <button class="lyrics-close-btn" onclick="toggleLyricsPanel(false)" title="Close Lyrics">✕</button>
         </div>
-      `).join('')}
+        <div class="lyrics-body" id="lyrics-body">
+          <div class="lyrics-empty">Select a song to view synced lyrics.</div>
+        </div>
+      </aside>
     </div>
   </div>
 
@@ -695,7 +884,8 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       </div>
     </div>
 
-    <div style="min-width: 120px; text-align: right;">
+    <div style="display: flex; align-items: center; gap: 12px; min-width: 170px; justify-content: flex-end;">
+      <button class="bar-lyrics-btn" id="bar-lyrics-btn" onclick="toggleLyricsPanel()" title="Toggle Lyrics">📝 Lyrics</button>
       <a href="/" style="color: var(--blue); font-size: 12px; text-decoration: none; font-weight: 600;">📡 Admin Panel</a>
     </div>
   </div>
@@ -704,7 +894,13 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
 
   <script>
     const tracks = ${tracksJson};
-    let currentIndex = 0;
+    let currentIndex = -1;
+    let lyricsOpen = false;
+    const lyricsCache = {};
+    let currentLyrics = null;
+    let lastActiveLyricIdx = -1;
+    let lastManualScrollAt = 0;
+
     const audio = document.getElementById('audio');
     const playPauseBtn = document.getElementById('btn-play-pause');
     const barTitle = document.getElementById('bar-title');
@@ -712,6 +908,160 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
     const progressFill = document.getElementById('progress-fill');
     const currTimeSpan = document.getElementById('curr-time');
     const totalTimeSpan = document.getElementById('total-time');
+    const playerContainer = document.getElementById('player-container');
+    const lyricsPanel = document.getElementById('lyrics-panel');
+    const lyricsBody = document.getElementById('lyrics-body');
+    const lyricsTrackTitle = document.getElementById('lyrics-track-title');
+    const lyricsTrackSub = document.getElementById('lyrics-track-sub');
+    const barLyricsBtn = document.getElementById('bar-lyrics-btn');
+    const headerLyricsBtn = document.getElementById('header-lyrics-btn');
+
+    lyricsBody.addEventListener('wheel', () => { lastManualScrollAt = Date.now(); }, { passive: true });
+    lyricsBody.addEventListener('touchmove', () => { lastManualScrollAt = Date.now(); }, { passive: true });
+
+    function toggleLyricsPanel(forceState) {
+      lyricsOpen = typeof forceState === 'boolean' ? forceState : !lyricsOpen;
+      lyricsPanel.classList.toggle('open', lyricsOpen);
+      playerContainer.classList.toggle('with-lyrics', lyricsOpen);
+      if (barLyricsBtn) barLyricsBtn.classList.toggle('active', lyricsOpen);
+      if (headerLyricsBtn) headerLyricsBtn.innerText = lyricsOpen ? '✕ Hide Lyrics' : '📝 Lyrics';
+      if (lyricsOpen && currentIndex >= 0) {
+        loadLyricsForTrack(tracks[currentIndex]);
+      }
+    }
+
+    function normalizeSyncedLines(lines) {
+      const out = [];
+      if (lines.length > 0 && lines[0].timeMs >= 7000 && !lines[0].isBreak) {
+        out.push({ timeMs: 0, text: '', isBreak: true });
+      }
+      for (let i = 0; i < lines.length; i++) {
+        const curr = lines[i];
+        if (curr.isBreak) {
+          if (out.length && out[out.length - 1].isBreak) continue;
+          out.push(curr);
+          continue;
+        }
+        out.push(curr);
+        if (i + 1 < lines.length) {
+          const next = lines[i + 1];
+          if (!next.isBreak && curr.timeMs != null && next.timeMs != null && (next.timeMs - curr.timeMs) >= 14000) {
+            out.push({ timeMs: curr.timeMs + 7500, text: '', isBreak: true });
+          }
+        }
+      }
+      return out;
+    }
+
+    async function loadLyricsForTrack(t) {
+      if (!t) return;
+      lyricsTrackTitle.innerText = t.title || 'Lyrics';
+      lyricsTrackSub.innerText = [t.artist, t.album, t.musicDirector].filter(Boolean).join(' • ') || '${colName}';
+      lastActiveLyricIdx = -1;
+      lastManualScrollAt = 0;
+
+      if (!t.lyricsUrl) {
+        currentLyrics = null;
+        lyricsBody.innerHTML = '<div class="lyrics-empty">No lyrics uploaded for this track yet.</div>';
+        return;
+      }
+
+      if (lyricsCache[t.id]) {
+        currentLyrics = lyricsCache[t.id];
+        renderLyricsLines();
+        return;
+      }
+
+      lyricsBody.innerHTML = '<div class="lyrics-empty">Loading lyrics...</div>';
+      try {
+        const res = await fetch(t.lyricsUrl);
+        const data = await res.json();
+        let lines = (data.lines || []).map(l => ({
+          timeMs: l.timeMs != null ? Number(l.timeMs) : null,
+          text: String(l.text || '').trim(),
+          isBreak: Boolean(l.isBreak) || (!String(l.text || '').trim() && data.isSynced)
+        })).filter(l => l.text || l.isBreak);
+
+        if (data.isSynced && lines.length > 0) {
+          lines = normalizeSyncedLines(lines);
+        }
+
+        const parsed = {
+          hasLyrics: Boolean(data.hasLyrics) && lines.some(l => !l.isBreak && l.text),
+          isSynced: Boolean(data.isSynced),
+          lines
+        };
+        lyricsCache[t.id] = parsed;
+        if (tracks[currentIndex] && tracks[currentIndex].id === t.id) {
+          currentLyrics = parsed;
+          renderLyricsLines();
+        }
+      } catch (err) {
+        lyricsBody.innerHTML = '<div class="lyrics-empty">Unable to load lyrics right now.</div>';
+      }
+    }
+
+    function renderLyricsLines() {
+      if (!currentLyrics || !currentLyrics.hasLyrics) {
+        lyricsBody.innerHTML = '<div class="lyrics-empty">No lyrics uploaded for this track yet.</div>';
+        return;
+      }
+      lyricsBody.innerHTML = currentLyrics.lines.map((line, idx) => {
+        if (line.isBreak) {
+          return '<div class="lyric-break" id="lyric-line-' + idx + '" onclick="seekToLyric(' + idx + ')"><span class="lyric-dot"></span><span class="lyric-dot"></span><span class="lyric-dot"></span></div>';
+        }
+        const cls = currentLyrics.isSynced ? 'lyric-line' : 'lyric-line unsynced';
+        return '<div class="' + cls + '" id="lyric-line-' + idx + '" onclick="seekToLyric(' + idx + ')">' + escapeWebHtml(line.text) + '</div>';
+      }).join('');
+      syncActiveLyric();
+    }
+
+    function seekToLyric(idx) {
+      if (!currentLyrics || !currentLyrics.isSynced) return;
+      const line = currentLyrics.lines[idx];
+      if (!line || line.timeMs == null) return;
+      lastManualScrollAt = 0;
+      lastActiveLyricIdx = -1;
+      audio.currentTime = line.timeMs / 1000;
+      if (audio.paused) {
+        audio.play().catch(() => {});
+        playPauseBtn.innerText = '⏸';
+      }
+      syncActiveLyric();
+    }
+
+    function syncActiveLyric() {
+      if (!lyricsOpen || !currentLyrics || !currentLyrics.isSynced || !currentLyrics.lines.length) return;
+      const posMs = (audio.currentTime || 0) * 1000;
+      let activeIdx = -1;
+      for (let i = 0; i < currentLyrics.lines.length; i++) {
+        const t = currentLyrics.lines[i].timeMs;
+        if (t != null && t <= posMs + 150) activeIdx = i;
+        else if (t != null && t > posMs + 150) break;
+      }
+
+      if (activeIdx === lastActiveLyricIdx) return;
+      lastActiveLyricIdx = activeIdx;
+
+      currentLyrics.lines.forEach((_, idx) => {
+        const el = document.getElementById('lyric-line-' + idx);
+        if (!el) return;
+        el.classList.toggle('active', idx === activeIdx);
+        el.classList.toggle('passed', activeIdx >= 0 && idx < activeIdx);
+      });
+
+      if (activeIdx >= 0 && (Date.now() - lastManualScrollAt > 2800)) {
+        const activeEl = document.getElementById('lyric-line-' + activeIdx);
+        if (activeEl) {
+          const targetTop = activeEl.offsetTop - lyricsBody.clientHeight * 0.3;
+          lyricsBody.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+        }
+      }
+    }
+
+    function escapeWebHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
 
     function playTrack(idx) {
       if (idx < 0 || idx >= tracks.length) return;
@@ -723,6 +1073,11 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       barTitle.innerText = t.title;
       barArtist.innerText = t.artist || '${colName}';
       playPauseBtn.innerText = '⏸';
+      if (t.hasLyrics && !lyricsOpen) {
+        toggleLyricsPanel(true);
+      } else if (lyricsOpen) {
+        loadLyricsForTrack(t);
+      }
     }
 
     function togglePlayPause() {
@@ -778,6 +1133,7 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       progressFill.style.width = pct + '%';
       currTimeSpan.innerText = formatTime(audio.currentTime);
       totalTimeSpan.innerText = formatTime(audio.duration);
+      syncActiveLyric();
     });
 
     function seek(e) {
@@ -786,7 +1142,10 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       const clickX = e.clientX - rect.left;
       const ratio = clickX / rect.width;
       if (audio.duration) {
+        lastManualScrollAt = 0;
+        lastActiveLyricIdx = -1;
         audio.currentTime = ratio * audio.duration;
+        syncActiveLyric();
       }
     }
 
