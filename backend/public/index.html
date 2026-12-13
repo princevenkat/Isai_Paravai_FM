@@ -3089,6 +3089,7 @@
 
     function handleLogout() {
       if (!confirm('Log out of admin panel?')) return;
+      fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
       adminToken = '';
       adminUser = null;
       localStorage.removeItem('admin_token');

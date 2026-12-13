@@ -386,6 +386,125 @@ db.initDatabase().catch(err => {
   console.error('Initial DB init error:', err.message);
 });
 
+function renderM3uAccessDeniedPage() {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Login Required - Isai Paravai FM</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% -20%, #3D005E 0%, #0D001A 70%);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #F3F0FA;
+    }
+    .gate-card {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(26, 0, 48, 0.85);
+      border: 1px solid rgba(230, 0, 126, 0.35);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .lock-icon { font-size: 38px; margin-bottom: 10px; }
+    h1 { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+    p { font-size: 13px; color: #A396BE; margin-bottom: 20px; line-height: 1.45; }
+    .field {
+      width: 100%;
+      padding: 11px 14px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(13, 0, 26, 0.75);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    .field:focus { border-color: #E6007E; }
+    .btn {
+      width: 100%;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #E6007E, #8E00FF);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .err {
+      display: none;
+      margin-bottom: 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #FCA5A5;
+      font-size: 12px;
+    }
+    .link {
+      display: inline-block;
+      margin-top: 14px;
+      color: #60A5FA;
+      font-size: 12px;
+      text-decoration: none;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="gate-card">
+    <div class="lock-icon">🔒</div>
+    <h1>Admin Access Required</h1>
+    <p>This playlist web player is restricted to administrators. Sign in to continue.</p>
+    <div id="err" class="err"></div>
+    <form onsubmit="submitLogin(event)">
+      <input id="u" class="field" type="text" placeholder="Admin Username" required autocomplete="username">
+      <input id="p" class="field" type="password" placeholder="Password" required autocomplete="current-password">
+      <button class="btn" type="submit">Sign In & Open Player</button>
+    </form>
+    <a class="link" href="/">← Go to Admin Panel</a>
+  </div>
+  <script>
+    async function submitLogin(e) {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      err.style.display = 'none';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('u').value.trim(),
+            password: document.getElementById('p').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          err.innerText = data.error || 'Invalid credentials';
+          err.style.display = 'block';
+          return;
+        }
+        window.location.reload();
+      } catch (ex) {
+        err.innerText = 'Login failed: ' + ex.message;
+        err.style.display = 'block';
+      }
+    }
+  </script>
+</body>
+</html>`;
+}
+
 // Interactive HTML5 Web Player for Collections and M3U playlists
 function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
   const cleanBase = (baseUrl || '').replace(/\/+$/, '');
@@ -1251,13 +1370,49 @@ const server = http.createServer(async (req, res) => {
     return mediaUrl;
   }
 
+  function parseCookies() {
+    const raw = req.headers['cookie'] || '';
+    const out = {};
+    if (!raw) return out;
+    for (const part of raw.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx === -1) continue;
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      if (k) {
+        try {
+          out[k] = decodeURIComponent(v);
+        } catch (_) {
+          out[k] = v;
+        }
+      }
+    }
+    return out;
+  }
+
+  function buildAuthCookie(token, maxAgeSeconds = 604800) {
+    const isHttps = req.headers['x-forwarded-proto'] === 'https' || Boolean(req.connection?.encrypted);
+    const parts = [
+      `admin_token=${encodeURIComponent(token || '')}`,
+      'Path=/',
+      'HttpOnly',
+      'SameSite=Lax',
+      `Max-Age=${maxAgeSeconds}`
+    ];
+    if (isHttps) parts.push('Secure');
+    return parts.join('; ');
+  }
+
   function checkAuth() {
     const authHeader = req.headers['authorization'] || req.headers['x-admin-token'] || '';
     let token = '';
     if (authHeader.startsWith('Bearer ')) {
       token = authHeader.substring(7).trim();
-    } else {
+    } else if (authHeader.trim()) {
       token = authHeader.trim();
+    } else {
+      const cookies = parseCookies();
+      token = (cookies.admin_token || '').trim();
     }
     return db.verifyAuthToken(token);
   }
@@ -1323,13 +1478,29 @@ const server = http.createServer(async (req, res) => {
       if (!resLogin.success) {
         return sendJson(401, { error: resLogin.message || 'Invalid credentials' });
       }
+      if (resLogin.token) {
+        res.setHeader('Set-Cookie', buildAuthCookie(resLogin.token, 604800));
+      }
       return sendJson(200, resLogin);
+    }
+
+    if (pathname === '/api/auth/logout' && req.method === 'POST') {
+      res.setHeader('Set-Cookie', buildAuthCookie('', 0));
+      return sendJson(200, { success: true });
     }
 
     if (pathname === '/api/auth/verify' && req.method === 'GET') {
       const user = checkAuth();
       if (!user) {
         return sendJson(401, { authenticated: false });
+      }
+      const authHeader = req.headers['authorization'] || req.headers['x-admin-token'] || '';
+      if (authHeader.startsWith('Bearer ')) {
+        const bearerToken = authHeader.substring(7).trim();
+        const cookies = parseCookies();
+        if (bearerToken && cookies.admin_token !== bearerToken) {
+          res.setHeader('Set-Cookie', buildAuthCookie(bearerToken, 604800));
+        }
       }
       return sendJson(200, { authenticated: true, user });
     }
@@ -1346,6 +1517,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(400, { error: result.message });
       }
       const token = db.generateAuthToken({ id: user.id || 'usr_admin', username: user.username, role: 'admin' });
+      res.setHeader('Set-Cookie', buildAuthCookie(token, 604800));
       return sendJson(200, { success: true, message: 'Password updated successfully', token });
     }
 
@@ -2129,6 +2301,14 @@ const server = http.createServer(async (req, res) => {
       const isBrowser = accept.includes('text/html') && query.format !== 'raw';
 
       if (isBrowser) {
+        const adminUser = checkAuth();
+        if (!adminUser) {
+          res.writeHead(401, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store'
+          });
+          return res.end(renderM3uAccessDeniedPage());
+        }
         const col = await db.getCollectionByIdOrSlug(idOrSlug, true);
         if (col) {
           col.coverUrl = sanitizeMediaUrl(col.coverUrl);
