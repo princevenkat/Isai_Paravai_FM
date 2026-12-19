@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/api_config.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_strings.dart';
 import '../../services/analytics/analytics_service.dart';
 import '../../services/storage/brand_config_service.dart';
 
@@ -59,8 +62,10 @@ class _PlayStoreStyleReviewSheetState
   Future<void> _submit() async {
     if (_selectedStars == 0 || _submitting) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final reviewText = _feedbackCtrl.text.trim();
     setState(() => _submitting = true);
 
+    // Optionally record in MySQL without blocking Google Play submission
     try {
       await http
           .post(
@@ -69,13 +74,13 @@ class _PlayStoreStyleReviewSheetState
             body: jsonEncode({
               'rating': _selectedStars,
               'userName': _nameCtrl.text.trim(),
-              'reviewText': _feedbackCtrl.text.trim(),
+              'reviewText': reviewText,
               'deviceId': AnalyticsService.instance.deviceId,
               'deviceModel': AnalyticsService.instance.deviceModel,
               'appVersion': BrandConfigService.instance.version,
             }),
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 5));
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('review_completed', true);
@@ -83,8 +88,46 @@ class _PlayStoreStyleReviewSheetState
         'review_last_prompt_ms',
         DateTime.now().millisecondsSinceEpoch,
       );
-    } catch (_) {
-      // Still thank user locally even if offline
+    } catch (_) {}
+
+    if (_selectedStars >= 4) {
+      if (reviewText.isNotEmpty) {
+        try {
+          await Clipboard.setData(ClipboardData(text: reviewText));
+        } catch (_) {}
+      }
+
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            reviewText.isNotEmpty
+                ? 'Review copied! Opening Google Play to post your $_selectedStars★ rating...'
+                : 'Opening Google Play to post your $_selectedStars★ rating...',
+          ),
+          backgroundColor: AppColors.primaryPurple,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      bool opened = false;
+      try {
+        await InAppReview.instance.openStoreListing();
+        opened = true;
+      } catch (_) {}
+
+      if (!opened) {
+        try {
+          await launchUrl(
+            Uri.parse(AppStrings.playStoreUrl),
+            mode: LaunchMode.externalApplication,
+          );
+        } catch (_) {}
+      }
+      return;
     }
 
     if (mounted) {
@@ -93,22 +136,11 @@ class _PlayStoreStyleReviewSheetState
 
     messenger?.showSnackBar(
       SnackBar(
-        content: Text('Thank you for your $_selectedStars★ review!'),
+        content: Text('Thank you for your $_selectedStars★ feedback!'),
         backgroundColor: AppColors.primaryPurple,
         behavior: SnackBarBehavior.floating,
       ),
     );
-
-    // On Play Store–installed builds, silently offer Google Play's native
-    // in-app overlay (stays inside the app without redirecting away).
-    if (_selectedStars >= 4) {
-      try {
-        final inAppReview = InAppReview.instance;
-        if (await inAppReview.isAvailable()) {
-          await inAppReview.requestReview();
-        }
-      } catch (_) {}
-    }
   }
 
   @override
@@ -390,9 +422,11 @@ class _PlayStoreStyleReviewSheetState
                                       AlwaysStoppedAnimation<Color>(Colors.white),
                                 ),
                               )
-                            : const Text(
-                                'Submit Review',
-                                style: TextStyle(fontWeight: FontWeight.w700),
+                            : Text(
+                                _selectedStars >= 4
+                                    ? 'Post on Google Play'
+                                    : 'Submit Feedback',
+                                style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                       ),
                     ),

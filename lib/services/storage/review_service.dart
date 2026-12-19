@@ -33,6 +33,15 @@ class ReviewService {
       if (lastMs > 0 && (nowMs - lastMs) < cooldownMs) return;
 
       await prefs.setInt(_lastPromptMsKey, nowMs);
+
+      // Prefer Google Play's native zero-redirect In-App Review sheet when
+      // running a Play Store-installed build; fall back to our 5-star sheet.
+      final inAppReview = InAppReview.instance;
+      if (await inAppReview.isAvailable()) {
+        await inAppReview.requestReview();
+        return;
+      }
+
       final ctx = appRouter.routerDelegate.navigatorKey.currentContext;
       if (ctx != null && ctx.mounted) {
         await showPlayStoreStyleReviewSheet(ctx);
