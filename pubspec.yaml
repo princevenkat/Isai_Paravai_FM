@@ -2,7 +2,7 @@ name: fmradio
 description: "Tamil Radio: Premium Tamil Internet Radio Streaming Application"
 publish_to: 'none'
 
-version: 1.0.4
+version: 1.0.4+14
 
 environment:
   sdk: ^3.8.1
