@@ -192,7 +192,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                   trailing: const Icon(Icons.chevron_right, color: Colors.white),
-                  onTap: () => ReviewService.openStoreForReview(),
+                  onTap: () => ReviewService.showRatePopup(context),
                 ),
                 Divider(color: AppColors.cardBorder, height: 1),
                 ListTile(
