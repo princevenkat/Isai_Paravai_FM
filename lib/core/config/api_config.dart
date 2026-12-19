@@ -31,4 +31,5 @@ class ApiConfig {
   static String get analyticsTrackUrl => '$baseUrl/api/analytics/track';
   static String get analyticsHeartbeatUrl => '$baseUrl/api/analytics/heartbeat';
   static String get analyticsSummaryUrl => '$baseUrl/api/analytics/summary';
+  static String get reviewsUrl => '$baseUrl/api/reviews';
 }

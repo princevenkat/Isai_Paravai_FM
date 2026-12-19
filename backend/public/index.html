@@ -1741,6 +1741,10 @@
             <div class="ps-stat-val" id="ps-store-version">--</div>
             <div class="ps-stat-lbl">Store Version</div>
           </div>
+          <div class="ps-stat-box">
+            <div class="ps-stat-val" id="val-app-avg-rating" style="color: var(--gold);">--</div>
+            <div class="ps-stat-lbl" id="val-app-reviews-count">In-App Reviews</div>
+          </div>
           <div style="display: flex; flex-direction: column; gap: 6px;">
             <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 11.5px; justify-content: center;" onclick="syncPlayStoreNow()">
               🔄 Sync Play Store
@@ -1766,6 +1770,22 @@
         </div>
         <div class="svg-chart-container" id="activity-chart-container">
           <div style="padding: 28px; text-align: center; color: var(--text-muted);">Rendering activity trend chart...</div>
+        </div>
+      </div>
+
+      <!-- In-App User Ratings & Reviews Panel -->
+      <div class="panel" style="margin-bottom: 20px;">
+        <div class="panel-header" style="flex-wrap: wrap; gap: 10px;">
+          <div>
+            <h2 class="panel-title">⭐ User Ratings & Reviews (In-App)</h2>
+            <span style="font-size: 11.5px; color: var(--text-muted);" id="reviews-summary-sub">Submitted directly inside the mobile app</span>
+          </div>
+          <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 11.5px;" onclick="loadReviews()">
+            🔄 Refresh Reviews
+          </button>
+        </div>
+        <div id="app-reviews-list" style="padding: 12px 18px 18px; display: flex; flex-direction: column; gap: 10px;">
+          <div style="text-align: center; color: var(--text-muted); padding: 18px;">Loading reviews...</div>
         </div>
       </div>
 
@@ -3301,7 +3321,59 @@
     }
 
     async function loadAll() {
-      await Promise.all([loadSummary(), loadBranding(), loadTheme(), loadStations(), loadCategories(), loadHomeSections(), loadCollections(), loadGDriveStatus()]);
+      await Promise.all([loadSummary(), loadReviews(), loadBranding(), loadTheme(), loadStations(), loadCategories(), loadHomeSections(), loadCollections(), loadGDriveStatus()]);
+    }
+
+    async function loadReviews() {
+      try {
+        const res = await authFetch('/api/reviews');
+        if (!res.ok) return;
+        const data = await res.json();
+        const avgEl = document.getElementById('val-app-avg-rating');
+        const cntEl = document.getElementById('val-app-reviews-count');
+        const subEl = document.getElementById('reviews-summary-sub');
+        const listEl = document.getElementById('app-reviews-list');
+        if (avgEl) avgEl.innerText = data.totalCount > 0 ? `${data.averageRating} ★` : '—';
+        if (cntEl) cntEl.innerText = `${data.totalCount || 0} In-App Reviews`;
+        if (subEl) subEl.innerText = `${data.totalCount || 0} reviews • Average ${data.averageRating || 0} ★`;
+
+        const reviews = data.reviews || [];
+        if (!listEl) return;
+        if (reviews.length === 0) {
+          listEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:18px;">No in-app user reviews yet.</div>';
+          return;
+        }
+        listEl.innerHTML = reviews.map(r => {
+          const stars = '★'.repeat(r.rating) + '☆'.repeat(Math.max(0, 5 - r.rating));
+          const who = r.userName ? escapeHtml(r.userName) : (r.deviceModel ? escapeHtml(r.deviceModel) : 'App Listener');
+          const dateStr = r.createdAt ? new Date(r.createdAt).toLocaleString() : '';
+          return `
+            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
+              <div style="flex: 1;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span style="color: var(--gold); font-size: 14px; letter-spacing: 1px;">${stars}</span>
+                  <strong style="color:#fff;font-size:13px;">${who}</strong>
+                  ${r.appVersion ? `<span style="font-size:11px;color:var(--text-muted);">v${escapeHtml(r.appVersion)}</span>` : ''}
+                  <span style="font-size:11px;color:var(--text-muted);">${escapeHtml(dateStr)}</span>
+                </div>
+                ${r.reviewText ? `<div style="color: var(--text-secondary); font-size: 13px; margin-top: 6px; line-height: 1.45;">${escapeHtml(r.reviewText)}</div>` : `<div style="color: var(--text-muted); font-size: 12px; margin-top: 4px; font-style: italic;">Star rating only (no comment)</div>`}
+              </div>
+              <button class="action-btn" style="color: var(--error-red);" onclick="deleteAppReview('${r.id}')" title="Delete review">🗑️</button>
+            </div>
+          `;
+        }).join('');
+      } catch (_) {}
+    }
+
+    async function deleteAppReview(id) {
+      if (!confirm('Delete this review?')) return;
+      try {
+        const res = await authFetch(`/api/reviews/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          showToast('🗑️ Review deleted');
+          loadReviews();
+        }
+      } catch (_) {}
     }
 
     let currentAnalyticsData = null;

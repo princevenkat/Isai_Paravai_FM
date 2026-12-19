@@ -2042,6 +2042,40 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // ==========================================
+    // 5B. IN-APP USER RATINGS & REVIEWS
+    // ==========================================
+    if (pathname === '/api/reviews' && req.method === 'POST') {
+      const body = await readBody();
+      const rating = parseInt(body.rating, 10);
+      if (!rating || rating < 1 || rating > 5) {
+        return sendJson(400, { error: 'Rating between 1 and 5 is required' });
+      }
+      const review = await db.addAppReview({
+        rating,
+        reviewText: body.reviewText || '',
+        userName: body.userName || '',
+        deviceId: body.deviceId || '',
+        deviceModel: body.deviceModel || '',
+        appVersion: body.appVersion || ''
+      });
+      return sendJson(201, { success: true, review });
+    }
+
+    if (pathname === '/api/reviews' && req.method === 'GET') {
+      if (!requireAuth()) return;
+      const data = await db.getAppReviews(query.limit || 100);
+      return sendJson(200, data);
+    }
+
+    const reviewMatch = pathname.match(/^\/api\/reviews\/([a-zA-Z0-9_\-]+)$/);
+    if (reviewMatch && req.method === 'DELETE') {
+      if (!requireAuth()) return;
+      const deleted = await db.deleteAppReview(reviewMatch[1]);
+      if (!deleted) return sendJson(404, { error: 'Review not found' });
+      return sendJson(200, { success: true });
+    }
+
     if (pathname === '/api/analytics/user-channels' && req.method === 'GET') {
       const stats = await db.getUserChannelStats({
         period: query.period || 'all',

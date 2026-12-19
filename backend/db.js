@@ -302,6 +302,19 @@ async function createTables() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `;
 
+  const appReviewsTable = `
+    CREATE TABLE IF NOT EXISTS app_reviews (
+      id VARCHAR(64) PRIMARY KEY,
+      rating TINYINT NOT NULL,
+      review_text TEXT,
+      user_name VARCHAR(120) DEFAULT '',
+      device_id VARCHAR(128) DEFAULT '',
+      device_model VARCHAR(160) DEFAULT '',
+      app_version VARCHAR(32) DEFAULT '',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
   await pool.query(brandingTable);
   await pool.query(themeTable);
   await pool.query(stationsTable);
@@ -313,6 +326,7 @@ async function createTables() {
   await pool.query(collectionItemsTable);
   await pool.query(gdriveAuthTable);
   await pool.query(mediaAssetsTable);
+  await pool.query(appReviewsTable);
 
   // Safe migrations for existing tables
   try {
@@ -2549,6 +2563,70 @@ async function getMediaAsset(filename) {
   return null;
 }
 
+// ==========================================
+// IN-APP USER RATINGS & REVIEWS
+// ==========================================
+async function addAppReview(data) {
+  const id = `rev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const rating = Math.min(5, Math.max(1, parseInt(data.rating, 10) || 5));
+  const reviewText = String(data.reviewText || '').trim().slice(0, 2000);
+  const userName = String(data.userName || '').trim().slice(0, 120);
+  const deviceId = String(data.deviceId || '').trim().slice(0, 128);
+  const deviceModel = String(data.deviceModel || '').trim().slice(0, 160);
+  const appVersion = String(data.appVersion || '').trim().slice(0, 32);
+
+  await pool.query(
+    `INSERT INTO app_reviews (id, rating, review_text, user_name, device_id, device_model, app_version)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, rating, reviewText, userName, deviceId, deviceModel, appVersion]
+  );
+
+  return {
+    id,
+    rating,
+    reviewText,
+    userName,
+    deviceId,
+    deviceModel,
+    appVersion,
+    createdAt: new Date().toISOString()
+  };
+}
+
+async function getAppReviews(limit = 100) {
+  const safeLimit = Math.min(500, Math.max(1, parseInt(limit, 10) || 100));
+  const [rows] = await pool.query(
+    `SELECT id, rating, review_text, user_name, device_id, device_model, app_version, created_at
+     FROM app_reviews
+     ORDER BY created_at DESC
+     LIMIT ?`,
+    [safeLimit]
+  );
+  const [statsRows] = await pool.query(
+    'SELECT COUNT(*) AS totalCount, COALESCE(AVG(rating), 0) AS averageRating FROM app_reviews'
+  );
+  const stats = statsRows[0] || { totalCount: 0, averageRating: 0 };
+  return {
+    totalCount: Number(stats.totalCount || 0),
+    averageRating: Number(Number(stats.averageRating || 0).toFixed(2)),
+    reviews: rows.map(r => ({
+      id: r.id,
+      rating: Number(r.rating),
+      reviewText: r.review_text || '',
+      userName: r.user_name || '',
+      deviceId: r.device_id || '',
+      deviceModel: r.device_model || '',
+      appVersion: r.app_version || '',
+      createdAt: r.created_at
+    }))
+  };
+}
+
+async function deleteAppReview(id) {
+  const [res] = await pool.query('DELETE FROM app_reviews WHERE id = ?', [id]);
+  return res.affectedRows > 0;
+}
+
 module.exports = {
   dbConfig,
   initDatabase,
@@ -2607,5 +2685,9 @@ module.exports = {
   // Media Assets
   saveMediaAsset,
   getMediaAsset,
+  // App Reviews
+  addAppReview,
+  getAppReviews,
+  deleteAppReview,
   getPool: () => pool
 };
