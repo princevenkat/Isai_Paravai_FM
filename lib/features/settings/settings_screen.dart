@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../services/storage/brand_config_service.dart';
+import '../../services/storage/review_service.dart';
 import '../../services/storage/settings_service.dart';
 import '../../shared/providers/radio_providers.dart';
 
@@ -182,6 +183,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               // About Section
               _buildSectionHeader('About'),
               _buildSettingsCard([
+                ListTile(
+                  leading: Icon(Icons.star_rate_rounded,
+                      color: AppColors.neonHighlight),
+                  title: const Text('Rate & Review App'),
+                  subtitle: Text(
+                    'Enjoying ${BrandConfigService.instance.appName}? Leave a 5-star review on Google Play',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, color: Colors.white),
+                  onTap: () => ReviewService.openStoreForReview(),
+                ),
+                Divider(color: AppColors.cardBorder, height: 1),
                 ListTile(
                   leading: Icon(Icons.share_outlined,
                       color: AppColors.neonHighlight),

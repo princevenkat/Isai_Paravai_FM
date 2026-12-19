@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../core/theme/app_theme.dart';
+import '../services/storage/review_service.dart';
 import '../shared/providers/radio_providers.dart';
 import 'router.dart';
 
@@ -21,6 +22,11 @@ class _TamilRadioAppState extends ConsumerState<TamilRadioApp> with WidgetsBindi
       // Ensure RadioPlayerService is instantiated so last session restores on startup
       ref.read(radioPlayerServiceProvider);
       _requestNotificationPermission();
+      Future.delayed(const Duration(seconds: 10), () {
+        if (mounted) {
+          ReviewService.recordAppOpenAndMaybePrompt();
+        }
+      });
     });
   }
 
