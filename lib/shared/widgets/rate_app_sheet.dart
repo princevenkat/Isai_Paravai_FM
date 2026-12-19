@@ -54,6 +54,7 @@ class _PlayStoreStyleReviewSheetState
 
   Future<void> _submit() async {
     if (_selectedStars == 0 || _submitting) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() => _submitting = true);
 
     try {
@@ -67,27 +68,41 @@ class _PlayStoreStyleReviewSheetState
 
     if (_selectedStars >= 4) {
       if (mounted) Navigator.of(context).pop();
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text('Thank you for the $_selectedStars★ rating!'),
+          backgroundColor: AppColors.primaryPurple,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      bool opened = false;
       try {
-        final inAppReview = InAppReview.instance;
-        if (await inAppReview.isAvailable()) {
-          await inAppReview.requestReview();
-          return;
-        }
-        await inAppReview.openStoreListing();
-        return;
+        await InAppReview.instance.openStoreListing();
+        opened = true;
       } catch (_) {}
 
-      try {
-        await launchUrl(
-          Uri.parse(AppStrings.playStoreUrl),
-          mode: LaunchMode.externalApplication,
-        );
-      } catch (_) {}
+      if (!opened) {
+        try {
+          await launchUrl(
+            Uri.parse(AppStrings.playStoreUrl),
+            mode: LaunchMode.externalApplication,
+          );
+        } catch (_) {}
+      }
       return;
     }
 
     // 1–3 stars: send optional feedback to support email or thank user
     final note = _feedbackCtrl.text.trim();
+    if (mounted) Navigator.of(context).pop();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: const Text('Thank you for your feedback!'),
+        backgroundColor: AppColors.primaryPurple,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
     if (note.isNotEmpty) {
       try {
         final uri = Uri(
@@ -101,17 +116,6 @@ class _PlayStoreStyleReviewSheetState
         );
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } catch (_) {}
-    }
-
-    if (mounted) {
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Thank you for your feedback!'),
-          backgroundColor: AppColors.primaryPurple,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
     }
   }
 
