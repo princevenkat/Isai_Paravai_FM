@@ -32,12 +32,10 @@ class _PlayStoreStyleReviewSheetState
     extends State<_PlayStoreStyleReviewSheet> {
   int _selectedStars = 0;
   bool _submitting = false;
-  final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _feedbackCtrl = TextEditingController();
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
     _feedbackCtrl.dispose();
     super.dispose();
   }
@@ -73,8 +71,8 @@ class _PlayStoreStyleReviewSheetState
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'rating': _selectedStars,
-              'userName': _nameCtrl.text.trim(),
-              'reviewText': reviewText,
+              'userName': '',
+              'reviewText': _selectedStars <= 3 ? reviewText : '',
               'deviceId': AnalyticsService.instance.deviceId,
               'deviceModel': AnalyticsService.instance.deviceModel,
               'appVersion': BrandConfigService.instance.version,
@@ -298,46 +296,16 @@ class _PlayStoreStyleReviewSheetState
                 }),
               ),
 
-              // Review fields shown in-app for all star ratings (1-5)
-              if (_selectedStars > 0) ...[
+              // Only show private feedback box for 1–3 stars (4–5 stars go
+              // straight to Google Play so users never write a review twice).
+              if (_selectedStars > 0 && _selectedStars <= 3) ...[
                 const SizedBox(height: 16),
-                TextField(
-                  controller: _nameCtrl,
-                  textInputAction: TextInputAction.next,
-                  style: TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
-                  decoration: InputDecoration(
-                    hintText: 'Your name (optional)',
-                    hintStyle:
-                        TextStyle(color: AppColors.textMuted, fontSize: 13),
-                    filled: true,
-                    fillColor: AppColors.mainBackground.withAlpha(170),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.cardBorder),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.cardBorder),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.neonHighlight),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
                 TextField(
                   controller: _feedbackCtrl,
                   maxLines: 3,
                   style: TextStyle(color: AppColors.textPrimary, fontSize: 13.5),
                   decoration: InputDecoration(
-                    hintText: _selectedStars >= 4
-                        ? 'Share what you love about the app (optional)...'
-                        : 'Tell us what we can improve (optional)...',
+                    hintText: 'Tell us what we can improve (optional)...',
                     hintStyle:
                         TextStyle(color: AppColors.textMuted, fontSize: 13),
                     filled: true,
