@@ -48,6 +48,10 @@ app.*.map.json
 
 # Keystore & Signing Secrets
 android/key.properties
+
+# Node dependencies (keep package-lock.json)
+node_modules/
+**/node_modules/
 *.jks
 *.keystore
 

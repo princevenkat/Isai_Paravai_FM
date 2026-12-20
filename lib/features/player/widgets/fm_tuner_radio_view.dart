@@ -293,6 +293,54 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
       );
     }
 
+    Widget buildErrorRetryBanner() {
+      if (widget.state.status != PlayerStatus.error) {
+        return const SizedBox.shrink();
+      }
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.error.withAlpha(32),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.error.withAlpha(110)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline_rounded, color: AppColors.error, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                widget.state.errorMessage ??
+                    'Stream unavailable. Tap Retry to reconnect.',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: () => widget.playerService.retry(),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Retry'),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                backgroundColor: AppColors.primaryPurple,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     Widget buildDial() {
       return RepaintBoundary(
         child: ValueListenableBuilder<double?>(
@@ -539,6 +587,7 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
                       buildFrequencyBlock(compact: true),
                       const SizedBox(height: 12),
                       buildStationCard(),
+                      buildErrorRetryBanner(),
                       const SizedBox(height: 12),
                       buildControls(compact: true),
                     ],
@@ -575,6 +624,7 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
                 buildFrequencyBlock(compact: isSmallHeight),
                 SizedBox(height: isSmallHeight ? 12 : 20),
                 buildStationCard(),
+                buildErrorRetryBanner(),
                 SizedBox(height: isSmallHeight ? 12 : 20),
                 buildDial(),
                 SizedBox(height: isSmallHeight ? 12 : 20),

@@ -27,8 +27,12 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   List<double> _eqGains = const [0.0, 0.0, 0.0, 0.0, 0.0];
   double _eqBassBoost = 0.2;
 
-  // Interruption state tracking
+  // Interruption & user volume tracking
   bool _playInterrupted = false;
+  double _userVolume = 1.0;
+
+  @visibleForTesting
+  double get userVolume => _userVolume;
 
   // Callbacks for next/previous station switching
   Future<void> Function()? onNextStation;
@@ -77,39 +81,9 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
         ),
       );
 
-      _interruptionSub = _session?.interruptionEventStream.listen((event) {
-        if (event.begin) {
-          switch (event.type) {
-            case AudioInterruptionType.duck:
-              _player.setVolume(0.5);
-              break;
-            case AudioInterruptionType.pause:
-            case AudioInterruptionType.unknown:
-              if (_player.playing) {
-                _playInterrupted = true;
-                _player.pause();
-              }
-              break;
-          }
-        } else {
-          switch (event.type) {
-            case AudioInterruptionType.duck:
-              _player.setVolume(1.0);
-              break;
-            case AudioInterruptionType.pause:
-              if (_playInterrupted && !_player.playing) {
-                _playInterrupted = false;
-                _player.play();
-              } else {
-                _playInterrupted = false;
-              }
-              break;
-            case AudioInterruptionType.unknown:
-              _playInterrupted = false;
-              break;
-          }
-        }
-      });
+      _interruptionSub = _session?.interruptionEventStream.listen(
+        handleAudioInterruption,
+      );
 
       // Handle headphones unplugged (becoming noisy)
       _noisySub = _session?.becomingNoisyEventStream.listen((_) {
@@ -572,11 +546,48 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
+  @visibleForTesting
+  void handleAudioInterruption(AudioInterruptionEvent event) {
+    if (event.begin) {
+      switch (event.type) {
+        case AudioInterruptionType.duck:
+          final ducked = (_userVolume * 0.4).clamp(0.0, 1.0);
+          _player.setVolume(ducked);
+          break;
+        case AudioInterruptionType.pause:
+        case AudioInterruptionType.unknown:
+          if (_player.playing) {
+            _playInterrupted = true;
+            _player.pause();
+          }
+          break;
+      }
+    } else {
+      switch (event.type) {
+        case AudioInterruptionType.duck:
+          _player.setVolume(_userVolume);
+          break;
+        case AudioInterruptionType.pause:
+          if (_playInterrupted && !_player.playing) {
+            _playInterrupted = false;
+            _player.play();
+          } else {
+            _playInterrupted = false;
+          }
+          break;
+        case AudioInterruptionType.unknown:
+          _playInterrupted = false;
+          break;
+      }
+    }
+  }
+
   @override
   Future<void> customAction(String name, [Map<String, dynamic>? extras]) async {
     if (name == 'setVolume' && extras != null && extras.containsKey('volume')) {
       final vol = (extras['volume'] as num).toDouble();
-      await _player.setVolume(vol.clamp(0.0, 1.0));
+      _userVolume = vol.clamp(0.0, 1.0);
+      await _player.setVolume(_userVolume);
     }
   }
 

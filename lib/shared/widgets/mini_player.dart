@@ -214,10 +214,15 @@ class MiniPlayer extends ConsumerWidget {
                                 )
                               : IconButton(
                                   padding: EdgeInsets.zero,
+                                  tooltip: state.status == PlayerStatus.error
+                                      ? 'Retry'
+                                      : (state.isPlaying ? 'Pause' : 'Play'),
                                   icon: Icon(
-                                    state.isPlaying
-                                        ? Icons.pause_rounded
-                                        : Icons.play_arrow_rounded,
+                                    state.status == PlayerStatus.error
+                                        ? Icons.refresh_rounded
+                                        : (state.isPlaying
+                                            ? Icons.pause_rounded
+                                            : Icons.play_arrow_rounded),
                                     color: Colors.white,
                                     size: isNarrow ? 22 : 24,
                                   ),

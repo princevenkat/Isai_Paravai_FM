@@ -73,6 +73,9 @@ class RadioPlayerService extends ChangeNotifier {
   final FavoritesService? _favoritesService;
   final SettingsService? _settingsService;
   final ConnectivityService? _connectivityService;
+  final Duration Function()? _positionProvider;
+  final Duration _healthCheckInterval;
+  final Duration _bufferingWatchdogDuration;
   List<RadioStation> _stations = [];
 
   RadioPlayerState _state = const RadioPlayerState();
@@ -117,10 +120,16 @@ class RadioPlayerService extends ChangeNotifier {
     FavoritesService? favoritesService,
     SettingsService? settingsService,
     ConnectivityService? connectivityService,
+    Duration Function()? positionProvider,
+    Duration healthCheckInterval = const Duration(seconds: 12),
+    Duration bufferingWatchdogDuration = const Duration(seconds: 18),
   })  : _audioHandler = audioHandler,
         _favoritesService = favoritesService,
         _settingsService = settingsService,
-        _connectivityService = connectivityService {
+        _connectivityService = connectivityService,
+        _positionProvider = positionProvider,
+        _healthCheckInterval = healthCheckInterval,
+        _bufferingWatchdogDuration = bufferingWatchdogDuration {
     _init();
   }
 
@@ -330,21 +339,33 @@ class RadioPlayerService extends ChangeNotifier {
     }
   }
 
+  Duration? _readLivePosition() {
+    if (_positionProvider != null) {
+      return _positionProvider();
+    }
+    final handler = _audioHandler;
+    if (handler is RadioAudioHandler) {
+      return handler.player.position;
+    }
+    return null;
+  }
+
   void _armStreamHealthMonitor() {
     _streamHealthTimer?.cancel();
     _stalledHealthChecks = 0;
-    final handler = _audioHandler;
-    if (handler is! RadioAudioHandler) return;
-    _lastObservedPosition = handler.player.position;
+    final initialPos = _readLivePosition();
+    if (initialPos == null) return;
+    _lastObservedPosition = initialPos;
 
-    _streamHealthTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+    _streamHealthTimer = Timer.periodic(_healthCheckInterval, (_) {
       if (!_wantsPlayback ||
           _state.status != PlayerStatus.playing ||
           _state.currentStation == null ||
           hasPlaylist) {
         return;
       }
-      final currentPos = handler.player.position;
+      final currentPos = _readLivePosition();
+      if (currentPos == null) return;
       if (currentPos <= _lastObservedPosition) {
         _stalledHealthChecks++;
         if (_stalledHealthChecks >= 2) {
@@ -361,7 +382,7 @@ class RadioPlayerService extends ChangeNotifier {
   void _armBufferingWatchdog() {
     if (!_wantsPlayback || _state.currentStation == null) return;
     _bufferingWatchdogTimer?.cancel();
-    _bufferingWatchdogTimer = Timer(const Duration(seconds: 18), () {
+    _bufferingWatchdogTimer = Timer(_bufferingWatchdogDuration, () {
       if (!_wantsPlayback || _state.currentStation == null) return;
       if (_state.status == PlayerStatus.buffering ||
           _state.status == PlayerStatus.loading ||
