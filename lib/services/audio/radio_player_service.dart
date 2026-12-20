@@ -198,9 +198,15 @@ class RadioPlayerService extends ChangeNotifier {
       } else {
         if (playbackState.processingState == AudioProcessingState.loading) {
           newStatus = PlayerStatus.loading;
+        } else if (playbackState.processingState == AudioProcessingState.buffering &&
+            _wantsPlayback) {
+          newStatus = PlayerStatus.buffering;
         } else if (playbackState.processingState == AudioProcessingState.error) {
           newStatus = PlayerStatus.error;
         } else if (playbackState.processingState == AudioProcessingState.idle) {
+          if (!_wantsPlayback && _state.status == PlayerStatus.error) {
+            return;
+          }
           newStatus = PlayerStatus.idle;
         } else {
           newStatus = PlayerStatus.paused;
@@ -276,6 +282,7 @@ class RadioPlayerService extends ChangeNotifier {
             _state.currentStation != null &&
             (_state.status == PlayerStatus.error ||
                 _state.status == PlayerStatus.reconnecting ||
+                _state.status == PlayerStatus.loading ||
                 _state.status == PlayerStatus.buffering)) {
           _retryAttempt = 0;
           _scheduleAutoReconnect(
@@ -361,7 +368,6 @@ class RadioPlayerService extends ChangeNotifier {
 
     final reqSeq = ++_playRequestSeq;
     _inFlightStationId = station.id;
-    _wantsPlayback = true;
     if (!forceReload) {
       _retryAttempt = 0;
     }
@@ -373,24 +379,15 @@ class RadioPlayerService extends ChangeNotifier {
     _pendingResumePositionMs = 0;
     _pendingResumeDurationMs = 0;
 
-    PlaybackBenchmarkService.instance.markPlayStarted(
-      station.id,
-      station.name,
-    );
-
     // Track station view event
     AnalyticsService.instance.trackStationView(station);
 
-    _state = _state.copyWith(
-      currentStation: station,
-      status: PlayerStatus.loading,
-      errorMessage: null,
-    );
-    notifyListeners();
-
-    // Verify if station is playable or demo-only
+    // Verify if station is playable or demo-only before enabling playback/reconnects
     if (!station.status.isPlayable || station.streamUrl.isEmpty) {
+      _wantsPlayback = false;
+      _inFlightStationId = null;
       _state = _state.copyWith(
+        currentStation: station,
         status: PlayerStatus.error,
         errorMessage: station.status == StationStatus.demoOnly
             ? 'தரைவழி அலைவரிசை / டெமோ மட்டுமே. நேரலை இணைய ஸ்ட்ரீம் கிடைக்கவில்லை.'
@@ -399,6 +396,19 @@ class RadioPlayerService extends ChangeNotifier {
       notifyListeners();
       return;
     }
+
+    _wantsPlayback = true;
+    PlaybackBenchmarkService.instance.markPlayStarted(
+      station.id,
+      station.name,
+    );
+
+    _state = _state.copyWith(
+      currentStation: station,
+      status: PlayerStatus.loading,
+      errorMessage: null,
+    );
+    notifyListeners();
 
     // Record into recently played
     if (_favoritesService != null) {

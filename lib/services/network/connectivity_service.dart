@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 class ConnectivityService {
-  final Connectivity _connectivity = Connectivity();
+  final Connectivity _connectivity;
   final StreamController<bool> _connectionChangeController =
       StreamController<bool>.broadcast();
   final StreamController<List<ConnectivityResult>> _transportChangeController =
@@ -10,9 +10,11 @@ class ConnectivityService {
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   bool _hasConnection = true;
+  bool _disposed = false;
   String _lastTransportSignature = '';
 
-  ConnectivityService() {
+  ConnectivityService({Connectivity? connectivity})
+      : _connectivity = connectivity ?? Connectivity() {
     _init();
   }
 
@@ -22,12 +24,17 @@ class ConnectivityService {
       _transportChangeController.stream;
 
   Future<void> _init() async {
-    final result = await _connectivity.checkConnectivity();
-    _checkStatus(result);
-    _connectivitySub = _connectivity.onConnectivityChanged.listen(_checkStatus);
+    try {
+      final result = await _connectivity.checkConnectivity();
+      if (_disposed) return;
+      _checkStatus(result);
+      _connectivitySub =
+          _connectivity.onConnectivityChanged.listen(_checkStatus);
+    } catch (_) {}
   }
 
   void _checkStatus(List<ConnectivityResult> results) {
+    if (_disposed) return;
     final connected = results.any((r) =>
         r == ConnectivityResult.mobile ||
         r == ConnectivityResult.wifi ||
@@ -54,6 +61,8 @@ class ConnectivityService {
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _connectivitySub?.cancel();
     _connectivitySub = null;
     _connectionChangeController.close();
