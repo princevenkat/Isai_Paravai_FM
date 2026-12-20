@@ -223,10 +223,11 @@ void main() {
   group('4. Categories Model Verification', () {
     test('Default categories cover all required genres', () {
       final catIds = StationCategory.defaultCategories.map((c) => c.id).toSet();
-      expect(catIds.contains('chennai_fm'), true);
+      expect(catIds.contains('all'), true);
+      expect(catIds.contains('tamil_fm'), true);
+      expect(catIds.contains('my_playlists'), true);
       expect(catIds.contains('tamil_hits'), true);
-      expect(catIds.contains('melody'), true);
-      expect(catIds.contains('90s_tamil'), true);
+      expect(catIds.contains('old_is_gold'), true);
       expect(catIds.contains('devotional'), true);
       expect(catIds.contains('news'), true);
     });
