@@ -34,11 +34,13 @@ class PlaybackBenchmarkService {
   int totalPlayAttempts = 0;
   int successfulStarts = 0;
   int totalRebuffers = 0;
+  int totalBufferingMs = 0;
   int totalReconnectAttempts = 0;
   int totalReconnectSuccesses = 0;
   int totalStreamErrors = 0;
   int? lastStartupLatencyMs;
   final List<int> _startupSamplesMs = [];
+  DateTime? _rebufferStartedAt;
 
   void markPlayStarted(String stationId, String stationName) {
     totalPlayAttempts++;
@@ -47,6 +49,11 @@ class PlaybackBenchmarkService {
   }
 
   void markFirstAudioPlaying(String stationId, String stationName) {
+    if (_rebufferStartedAt != null) {
+      totalBufferingMs +=
+          DateTime.now().difference(_rebufferStartedAt!).inMilliseconds;
+      _rebufferStartedAt = null;
+    }
     if (_startupWatch != null && _pendingStationId == stationId) {
       _startupWatch!.stop();
       final ms = _startupWatch!.elapsedMilliseconds;
@@ -71,6 +78,7 @@ class PlaybackBenchmarkService {
 
   void markRebuffer(String stationId, String stationName) {
     totalRebuffers++;
+    _rebufferStartedAt ??= DateTime.now();
     _record(
       PlaybackMetricEvent(
         timestamp: DateTime.now(),
@@ -106,6 +114,7 @@ class PlaybackBenchmarkService {
   void markStreamError(String stationId, String stationName, String error) {
     totalStreamErrors++;
     _startupWatch = null;
+    _rebufferStartedAt = null;
     _record(
       PlaybackMetricEvent(
         timestamp: DateTime.now(),
@@ -123,6 +132,37 @@ class PlaybackBenchmarkService {
     final sum = _startupSamplesMs.reduce((a, b) => a + b);
     return (sum / _startupSamplesMs.length).round();
   }
+
+  int get p95StartupLatencyMs {
+    if (_startupSamplesMs.isEmpty) return 0;
+    final sorted = List<int>.from(_startupSamplesMs)..sort();
+    final idx = ((sorted.length * 0.95).ceil() - 1).clamp(0, sorted.length - 1);
+    return sorted[idx];
+  }
+
+  double get playbackSuccessRate => totalPlayAttempts == 0
+      ? 100.0
+      : (successfulStarts / totalPlayAttempts) * 100.0;
+
+  double get reconnectSuccessRate => totalReconnectAttempts == 0
+      ? 100.0
+      : (totalReconnectSuccesses / totalReconnectAttempts) * 100.0;
+
+  Map<String, dynamic> getSummaryMap() => {
+        'totalPlayAttempts': totalPlayAttempts,
+        'successfulStarts': successfulStarts,
+        'playbackSuccessRate':
+            double.parse(playbackSuccessRate.toStringAsFixed(1)),
+        'averageStartupLatencyMs': averageStartupLatencyMs,
+        'p95StartupLatencyMs': p95StartupLatencyMs,
+        'totalRebuffers': totalRebuffers,
+        'totalBufferingMs': totalBufferingMs,
+        'totalReconnectAttempts': totalReconnectAttempts,
+        'totalReconnectSuccesses': totalReconnectSuccesses,
+        'reconnectSuccessRate':
+            double.parse(reconnectSuccessRate.toStringAsFixed(1)),
+        'totalStreamErrors': totalStreamErrors,
+      };
 
   List<PlaybackMetricEvent> get recentEvents => List.unmodifiable(_events);
 

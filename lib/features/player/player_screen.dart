@@ -13,7 +13,6 @@ import '../../core/config/api_config.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/theme/app_fonts.dart';
-import '../../data/models/radio_station.dart';
 import '../../services/audio/radio_audio_handler.dart';
 import '../../services/audio/radio_player_service.dart';
 import '../../services/storage/brand_config_service.dart';
@@ -21,6 +20,7 @@ import '../../shared/providers/radio_providers.dart';
 import '../../shared/widgets/audio_wave_visualizer.dart';
 import '../../shared/widgets/live_badge.dart';
 import 'widgets/equalizer_sheet.dart';
+import 'widgets/fm_tuner_radio_view.dart';
 
 class _LyricLine {
   final int? timeMs;
@@ -63,7 +63,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   String _loadedLyricsTrackId = '';
   int _lastActiveLyricIdx = -1;
   DateTime? _lastUserLyricsScrollAt;
-  double? _dragFrequencyMhz;
   final Map<String, _TrackLyrics> _lyricsCache = {};
   final Map<String, List<GlobalKey>> _lyricLineKeys = {};
 
@@ -493,11 +492,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     fit: StackFit.expand,
                     children: [
                       ImageFiltered(
-                        imageFilter: ImageFilter.blur(sigmaX: 55, sigmaY: 55),
+                        imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                         child: CachedNetworkImage(
                           imageUrl: displayArtworkBg,
-                          memCacheWidth: 256,
-                          memCacheHeight: 256,
+                          memCacheWidth: 96,
+                          memCacheHeight: 96,
                           fit: BoxFit.cover,
                           errorWidget: (_, __, ___) => const SizedBox.shrink(),
                         ),
@@ -692,14 +691,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                 state: state,
                               )
                             : (!supportsLyrics)
-                            ? _buildFmTunerRadioView(
+                            ? FmTunerRadioView(
                                 key: const ValueKey('fm_tuner_radio_view'),
-                                context: context,
-                                ref: ref,
                                 station: station,
                                 playerService: playerService,
                                 state: state,
                                 isFav: isFav,
+                                onOpenEqualizer: () =>
+                                    _showEqualizerDialog(context),
+                                onOpenSleepTimer: () =>
+                                    _showSleepTimerDialog(context, ref),
                               )
                             : NotificationListener<ScrollNotification>(
                                 key: const ValueKey('artwork_player_view'),
@@ -2437,316 +2438,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
-  double _resolveStationFrequency(RadioStation st) {
-    final match = RegExp(r'(\d{2,3}(?:\.\d)?)').firstMatch(st.frequency);
-    if (match != null) {
-      final parsed = double.tryParse(match.group(1) ?? '');
-      if (parsed != null && parsed >= 87.5 && parsed <= 108.5) {
-        return double.parse(parsed.toStringAsFixed(1));
-      }
-    }
-    // Deterministic odd-tenth FM frequency in [88.1 .. 107.9]
-    int hash = 0;
-    for (final code in st.id.codeUnits) {
-      hash = (hash * 31 + code) & 0x7fffffff;
-    }
-    final step = hash % 99; // 0..98 -> 88.1 .. 107.7 in 0.2 steps
-    return double.parse((88.1 + step * 0.2).toStringAsFixed(1));
-  }
-
-  Widget _buildFmTunerRadioView({
-    Key? key,
-    required BuildContext context,
-    required WidgetRef ref,
-    required RadioStation station,
-    required RadioPlayerService playerService,
-    required RadioPlayerState state,
-    required bool isFav,
-  }) {
-    final allStations = ref.watch(allStationsProvider).valueOrNull ?? const [];
-    final liveFmStations = allStations
-        .where((s) => s.status.isPlayable && s.category != 'my_playlists')
-        .toList();
-
-    final stationFreq = _resolveStationFrequency(station);
-    final shownFreq = (_dragFrequencyMhz ?? stationFreq).clamp(87.5, 108.5);
-    final statusColor = state.status == PlayerStatus.error
-        ? AppColors.error
-        : (state.isPlaying
-              ? const Color(0xFF10B981)
-              : (state.isLoading || state.status == PlayerStatus.reconnecting
-                    ? AppColors.neonHighlight
-                    : AppColors.textSecondary));
-
-    final statusLabel = state.status == PlayerStatus.error
-        ? 'Offline / Error'
-        : state.status == PlayerStatus.reconnecting
-        ? 'Reconnecting...'
-        : state.isLoading
-        ? 'Buffering...'
-        : (state.isPlaying ? 'LIVE' : 'Paused');
-
-    return Padding(
-      key: key,
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
-      child: Column(
-        children: [
-          const Spacer(flex: 2),
-
-          // Hero Frequency Number + MHz label
-          Text(
-            shownFreq.toStringAsFixed(1),
-            style: TextStyle(
-              fontSize: 68,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -1.5,
-              height: 1.0,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'MHz',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-              letterSpacing: 1.2,
-            ),
-          ),
-
-          const Spacer(flex: 2),
-
-          // Rounded Station Card (matches reference BBC World Service card)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground.withAlpha(220),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: AppColors.cardBorder.withAlpha(180),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withAlpha(70),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 54,
-                    height: 54,
-                    color: AppColors.secondaryBackground,
-                    child: CachedNetworkImage(
-                      imageUrl: station.logoUrl,
-                      memCacheWidth: 160,
-                      memCacheHeight: 160,
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) => Icon(
-                        Icons.radio,
-                        color: AppColors.primaryPurple,
-                        size: 28,
-                      ),
-                      errorWidget: (_, __, ___) => Icon(
-                        Icons.radio,
-                        color: AppColors.accentPurple,
-                        size: 28,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        station.name,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: statusColor,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              station.tamilName.isNotEmpty
-                                  ? '${station.tamilName} • $statusLabel'
-                                  : statusLabel,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.equalizer_rounded,
-                    color: AppColors.neonHighlight,
-                    size: 22,
-                  ),
-                  tooltip: 'Equalizer',
-                  onPressed: () => _showEqualizerDialog(context),
-                ),
-              ],
-            ),
-          ),
-
-          const Spacer(flex: 2),
-
-          // Interactive Analog FM Tuner Dial Ruler with Center Red Needle
-          _FmTunerDial(
-            frequencyMhz: shownFreq,
-            isDragging: _dragFrequencyMhz != null,
-            onDragUpdate: (deltaPx) {
-              // 54 px per 1.0 MHz
-              final current = _dragFrequencyMhz ?? stationFreq;
-              final next = (current - deltaPx / 54.0).clamp(87.5, 108.5);
-              setState(() => _dragFrequencyMhz = next);
-            },
-            onDragEnd: () {
-              final targetFreq = _dragFrequencyMhz;
-              setState(() => _dragFrequencyMhz = null);
-              if (targetFreq == null || liveFmStations.isEmpty) return;
-              RadioStation closest = liveFmStations.first;
-              double bestDiff = double.infinity;
-              for (final candidate in liveFmStations) {
-                final diff =
-                    (_resolveStationFrequency(candidate) - targetFreq).abs();
-                if (diff < bestDiff) {
-                  bestDiff = diff;
-                  closest = candidate;
-                }
-              }
-              if (closest.id != station.id) {
-                playerService.playStation(closest);
-              }
-            },
-          ),
-
-          const Spacer(flex: 2),
-
-          // Clean 5-Button Transport Row (Sleep Moon | Prev | Big Purple Play/Pause | Next | Heart)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              IconButton(
-                icon: Icon(
-                  state.sleepTimerRemaining != null
-                      ? Icons.bedtime_rounded
-                      : Icons.bedtime_outlined,
-                  color: state.sleepTimerRemaining != null
-                      ? AppColors.neonHighlight
-                      : AppColors.textSecondary,
-                  size: 24,
-                ),
-                tooltip: 'Sleep Timer',
-                onPressed: () => _showSleepTimerDialog(context, ref),
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.fast_rewind_rounded,
-                  color: Colors.white,
-                  size: 34,
-                ),
-                tooltip: 'Previous Station',
-                onPressed: () => playerService.previousStation(),
-              ),
-              Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: AppColors.primaryGradient,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryPurple.withAlpha(135),
-                      blurRadius: 22,
-                      spreadRadius: 2,
-                    ),
-                  ],
-                ),
-                child: state.isLoading ||
-                        state.status == PlayerStatus.reconnecting
-                    ? const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.8,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      )
-                    : IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: Icon(
-                          state.isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 36,
-                        ),
-                        onPressed: () => playerService.togglePlayPause(),
-                      ),
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.fast_forward_rounded,
-                  color: Colors.white,
-                  size: 34,
-                ),
-                tooltip: 'Next Station',
-                onPressed: () => playerService.nextStation(),
-              ),
-              IconButton(
-                icon: Icon(
-                  isFav ? Icons.favorite : Icons.favorite_border,
-                  color: isFav ? AppColors.accentPurple : Colors.white,
-                  size: 25,
-                ),
-                tooltip: 'Favorite',
-                onPressed: () =>
-                    ref.read(favoriteIdsProvider.notifier).toggle(station.id),
-              ),
-            ],
-          ),
-
-          const Spacer(flex: 1),
-        ],
-      ),
-    );
-  }
-
   String _formatDuration(Duration d) {
     final m = d.inMinutes;
     final s = d.inSeconds % 60;
@@ -2883,206 +2574,6 @@ class _MarqueeTextState extends State<_MarqueeText> {
         );
       },
     );
-  }
-}
-
-class _FmTunerDial extends StatefulWidget {
-  final double frequencyMhz;
-  final bool isDragging;
-  final ValueChanged<double> onDragUpdate;
-  final VoidCallback onDragEnd;
-
-  const _FmTunerDial({
-    required this.frequencyMhz,
-    required this.isDragging,
-    required this.onDragUpdate,
-    required this.onDragEnd,
-  });
-
-  @override
-  State<_FmTunerDial> createState() => _FmTunerDialState();
-}
-
-class _FmTunerDialState extends State<_FmTunerDial>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late double _animatedFreq;
-  double _startFreq = 98.3;
-  double _targetFreq = 98.3;
-
-  @override
-  void initState() {
-    super.initState();
-    _animatedFreq = widget.frequencyMhz;
-    _startFreq = widget.frequencyMhz;
-    _targetFreq = widget.frequencyMhz;
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 380),
-    )..addListener(() {
-        final t = Curves.easeOutCubic.transform(_ctrl.value);
-        setState(() {
-          _animatedFreq = _startFreq + (_targetFreq - _startFreq) * t;
-        });
-      });
-  }
-
-  @override
-  void didUpdateWidget(covariant _FmTunerDial oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if ((oldWidget.frequencyMhz - widget.frequencyMhz).abs() > 0.001) {
-      if (widget.isDragging) {
-        _ctrl.stop();
-        _animatedFreq = widget.frequencyMhz;
-        _targetFreq = widget.frequencyMhz;
-      } else {
-        _startFreq = _animatedFreq;
-        _targetFreq = widget.frequencyMhz;
-        _ctrl.forward(from: 0);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragUpdate: (d) => widget.onDragUpdate(d.delta.dx),
-      onHorizontalDragEnd: (_) => widget.onDragEnd(),
-      child: SizedBox(
-        height: 86,
-        width: double.infinity,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned.fill(
-              child: ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    Colors.transparent,
-                    Colors.white,
-                    Colors.white,
-                    Colors.transparent,
-                  ],
-                  stops: [0.0, 0.14, 0.86, 1.0],
-                ).createShader(bounds),
-                blendMode: BlendMode.dstIn,
-                child: CustomPaint(
-                  painter: _FmDialPainter(
-                    centerFreqMhz: _animatedFreq,
-                    majorTickColor: Colors.white.withAlpha(210),
-                    minorTickColor: Colors.white.withAlpha(85),
-                    labelColor: Colors.white.withAlpha(220),
-                  ),
-                ),
-              ),
-            ),
-            // Center Red Tuner Needle
-            Container(
-              width: 3.5,
-              height: 68,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEF4444),
-                borderRadius: BorderRadius.circular(2),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFEF4444).withAlpha(150),
-                    blurRadius: 8,
-                    spreadRadius: 0.5,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FmDialPainter extends CustomPainter {
-  final double centerFreqMhz;
-  final Color majorTickColor;
-  final Color minorTickColor;
-  final Color labelColor;
-
-  _FmDialPainter({
-    required this.centerFreqMhz,
-    required this.majorTickColor,
-    required this.minorTickColor,
-    required this.labelColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const pxPerMhz = 54.0;
-    const stepMhz = 0.2;
-    final centerX = size.width / 2;
-
-    final visibleHalfMhz = (size.width / 2) / pxPerMhz + 1.0;
-    final minTick =
-        (((centerFreqMhz - visibleHalfMhz) / stepMhz).floor() * stepMhz);
-    final maxTick =
-        (((centerFreqMhz + visibleHalfMhz) / stepMhz).ceil() * stepMhz);
-
-    final majorPaint = Paint()
-      ..color = majorTickColor
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round;
-
-    final minorPaint = Paint()
-      ..color = minorTickColor
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-
-    for (double f = minTick; f <= maxTick + 0.001; f += stepMhz) {
-      final rounded = (f * 10).round(); // tenths
-      if (rounded < 870 || rounded > 1090) continue;
-
-      final x = centerX + (f - centerFreqMhz) * pxPerMhz;
-      if (x < -20 || x > size.width + 20) continue;
-
-      final isMajor = rounded % 10 == 0;
-      if (isMajor) {
-        canvas.drawLine(
-          Offset(x, 34),
-          Offset(x, 70),
-          majorPaint,
-        );
-        final tp = TextPainter(
-          text: TextSpan(
-            text: '${rounded ~/ 10}',
-            style: TextStyle(
-              color: labelColor,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, Offset(x - tp.width / 2, 8));
-      } else {
-        canvas.drawLine(
-          Offset(x, 44),
-          Offset(x, 62),
-          minorPaint,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _FmDialPainter oldDelegate) {
-    return (oldDelegate.centerFreqMhz - centerFreqMhz).abs() > 0.001;
   }
 }
 
