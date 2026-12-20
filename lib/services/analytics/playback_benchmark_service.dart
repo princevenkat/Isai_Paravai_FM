@@ -18,10 +18,10 @@ class PlaybackMetricEvent {
   });
 }
 
-/// Tracks real-device audio streaming benchmarks:
-/// - Time-to-first-audio (ms)
-/// - Rebuffer stalls
-/// - Network-switch / stream reconnects
+/// Tracks audio streaming benchmarks:
+/// - Play-intent-to-ready-audio latency (ms)
+/// - Rebuffer count & buffering duration (ms)
+/// - Network-switch / stream reconnect attempts & success rate
 /// - Stream errors (bounded ring buffer)
 class PlaybackBenchmarkService {
   PlaybackBenchmarkService._();
@@ -30,6 +30,7 @@ class PlaybackBenchmarkService {
   final List<PlaybackMetricEvent> _events = [];
   Stopwatch? _startupWatch;
   String? _pendingStationId;
+  DateTime? _rebufferStartedAt;
 
   int totalPlayAttempts = 0;
   int successfulStarts = 0;
@@ -40,20 +41,34 @@ class PlaybackBenchmarkService {
   int totalStreamErrors = 0;
   int? lastStartupLatencyMs;
   final List<int> _startupSamplesMs = [];
-  DateTime? _rebufferStartedAt;
+
+  @visibleForTesting
+  void resetForTest() {
+    _events.clear();
+    _startupWatch = null;
+    _pendingStationId = null;
+    _rebufferStartedAt = null;
+    totalPlayAttempts = 0;
+    successfulStarts = 0;
+    totalRebuffers = 0;
+    totalBufferingMs = 0;
+    totalReconnectAttempts = 0;
+    totalReconnectSuccesses = 0;
+    totalStreamErrors = 0;
+    lastStartupLatencyMs = null;
+    _startupSamplesMs.clear();
+  }
 
   void markPlayStarted(String stationId, String stationName) {
+    endBufferingWindow();
     totalPlayAttempts++;
     _pendingStationId = stationId;
     _startupWatch = Stopwatch()..start();
   }
 
-  void markFirstAudioPlaying(String stationId, String stationName) {
-    if (_rebufferStartedAt != null) {
-      totalBufferingMs +=
-          DateTime.now().difference(_rebufferStartedAt!).inMilliseconds;
-      _rebufferStartedAt = null;
-    }
+  /// Records first ready playback only when audio processing state is ready.
+  void markFirstAudioReady(String stationId, String stationName) {
+    endBufferingWindow();
     if (_startupWatch != null && _pendingStationId == stationId) {
       _startupWatch!.stop();
       final ms = _startupWatch!.elapsedMilliseconds;
@@ -72,8 +87,16 @@ class PlaybackBenchmarkService {
           latencyMs: ms,
         ),
       );
-      debugPrint('[Benchmark] First audio in ${ms}ms ($stationName)');
+      debugPrint('[Benchmark] First ready audio in ${ms}ms ($stationName)');
     }
+  }
+
+  /// Cancels any pending startup measurement (e.g. user paused/stopped before start).
+  void cancelPendingStartup() {
+    _startupWatch?.stop();
+    _startupWatch = null;
+    _pendingStationId = null;
+    endBufferingWindow();
   }
 
   void markRebuffer(String stationId, String stationName) {
@@ -87,6 +110,14 @@ class PlaybackBenchmarkService {
         type: 'rebuffer',
       ),
     );
+  }
+
+  void endBufferingWindow() {
+    if (_rebufferStartedAt != null) {
+      final delta = DateTime.now().difference(_rebufferStartedAt!).inMilliseconds;
+      if (delta > 0) totalBufferingMs += delta;
+      _rebufferStartedAt = null;
+    }
   }
 
   void markReconnectAttempt(
@@ -113,8 +144,7 @@ class PlaybackBenchmarkService {
 
   void markStreamError(String stationId, String stationName, String error) {
     totalStreamErrors++;
-    _startupWatch = null;
-    _rebufferStartedAt = null;
+    cancelPendingStartup();
     _record(
       PlaybackMetricEvent(
         timestamp: DateTime.now(),
@@ -136,7 +166,8 @@ class PlaybackBenchmarkService {
   int get p95StartupLatencyMs {
     if (_startupSamplesMs.isEmpty) return 0;
     final sorted = List<int>.from(_startupSamplesMs)..sort();
-    final idx = ((sorted.length * 0.95).ceil() - 1).clamp(0, sorted.length - 1);
+    final idx =
+        ((sorted.length * 0.95).ceil() - 1).clamp(0, sorted.length - 1);
     return sorted[idx];
   }
 

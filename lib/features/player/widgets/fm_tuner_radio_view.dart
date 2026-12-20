@@ -1,19 +1,25 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../data/models/radio_station.dart';
 import '../../../services/audio/radio_player_service.dart';
 import '../../../shared/providers/radio_providers.dart';
 
-/// Resolves a numeric FM frequency in MHz for [station], parsing `station.frequency`
-/// when valid or deriving a deterministic frequency from its ID.
-double resolveStationFrequency(RadioStation station) {
+/// Resolves a station's FM frequency in MHz and whether it is a real broadcast
+/// FM frequency (`isRealFm == true`) vs a virtual dial slot for an internet stream.
+({double frequencyMhz, bool isRealFm}) resolveStationFrequencyInfo(
+  RadioStation station,
+) {
   final match = RegExp(r'(\d{2,3}(?:\.\d)?)').firstMatch(station.frequency);
   if (match != null) {
     final parsed = double.tryParse(match.group(1) ?? '');
     if (parsed != null && parsed >= 87.5 && parsed <= 108.5) {
-      return double.parse(parsed.toStringAsFixed(1));
+      return (
+        frequencyMhz: double.parse(parsed.toStringAsFixed(1)),
+        isRealFm: true,
+      );
     }
   }
   int hash = 0;
@@ -21,12 +27,16 @@ double resolveStationFrequency(RadioStation station) {
     hash = (hash * 31 + code) & 0x7fffffff;
   }
   final step = hash % 99;
-  return double.parse((88.1 + step * 0.2).toStringAsFixed(1));
+  return (
+    frequencyMhz: double.parse((88.1 + step * 0.2).toStringAsFixed(1)),
+    isRealFm: false,
+  );
 }
 
 /// Interactive analog FM Tuner Radio view for single live FM stations.
 /// Uses a local [ValueNotifier] + [RepaintBoundary] so horizontal dial dragging
-/// never rebuilds the surrounding player screen.
+/// never rebuilds the surrounding player screen, and adapts cleanly to small
+/// screens and landscape orientation.
 class FmTunerRadioView extends ConsumerStatefulWidget {
   final RadioStation station;
   final RadioPlayerService playerService;
@@ -51,6 +61,7 @@ class FmTunerRadioView extends ConsumerStatefulWidget {
 
 class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
   final ValueNotifier<double?> _dragFrequencyMhz = ValueNotifier<double?>(null);
+  int _lastHapticTenth = -1;
 
   @override
   void dispose() {
@@ -67,7 +78,10 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
         .where((s) => s.status.isPlayable && s.category != 'my_playlists')
         .toList();
 
-    final stationFreq = resolveStationFrequency(widget.station);
+    final freqInfo = resolveStationFrequencyInfo(widget.station);
+    final stationFreq = freqInfo.frequencyMhz;
+    final isRealFm = freqInfo.isRealFm;
+
     final statusColor = widget.state.status == PlayerStatus.error
         ? AppColors.error
         : (widget.state.isPlaying
@@ -85,365 +99,482 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
                 ? 'Buffering...'
                 : (widget.state.isPlaying ? 'ON AIR' : 'Paused');
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-      child: Column(
+    Widget buildFrequencyBlock({required bool compact}) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Spacer(flex: 1),
-
-          // Live Frequency Readout (only this Text rebuilds while dragging)
           ValueListenableBuilder<double?>(
             valueListenable: _dragFrequencyMhz,
             builder: (_, dragFreq, __) {
+              final isDragging = dragFreq != null;
               final shown = (dragFreq ?? stationFreq).clamp(87.5, 108.5);
-              return Text(
-                shown.toStringAsFixed(1),
-                style: const TextStyle(
-                  fontSize: 64,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: -1.5,
-                  height: 1.0,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'MHz',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
-              letterSpacing: 1.2,
-            ),
-          ),
-
-          const Spacer(flex: 1),
-
-          // Station Info Card
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground.withAlpha(220),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: AppColors.cardBorder.withAlpha(180),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withAlpha(70),
-                  blurRadius: 16,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 52,
-                    height: 52,
-                    color: AppColors.secondaryBackground,
-                    child: CachedNetworkImage(
-                      imageUrl: widget.station.logoUrl,
-                      memCacheWidth: 140,
-                      memCacheHeight: 140,
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) => Icon(
-                        Icons.radio,
-                        color: AppColors.primaryPurple,
-                        size: 26,
-                      ),
-                      errorWidget: (_, __, ___) => Icon(
-                        Icons.radio,
-                        color: AppColors.accentPurple,
-                        size: 26,
-                      ),
+              final label = (isDragging || isRealFm)
+                  ? shown.toStringAsFixed(1)
+                  : 'LIVE';
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: compact ? 42 : 60,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: (isDragging || isRealFm) ? -1.5 : 1.5,
+                      height: 1.0,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  SizedBox(height: compact ? 4 : 6),
+                  Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        widget.station.name,
-                        style: const TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                        (isDragging || isRealFm) ? 'MHz' : 'INTERNET RADIO',
+                        style: TextStyle(
+                          fontSize: compact ? 13 : 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                          letterSpacing: 1.2,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: statusColor,
+                      if (!isRealFm) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryPurple.withAlpha(65),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppColors.cardBorder,
+                              width: 1,
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              widget.station.tamilName.isNotEmpty
-                                  ? '${widget.station.tamilName} • $statusLabel'
-                                  : statusLabel,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          child: Text(
+                            isDragging
+                                ? 'Tuning...'
+                                : 'Dial #${stationFreq.toStringAsFixed(1)}',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.neonHighlight,
                             ),
                           ),
-                        ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      );
+    }
+
+    Widget buildStationCard() {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground.withAlpha(220),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppColors.cardBorder.withAlpha(180),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(70),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 50,
+                height: 50,
+                color: AppColors.secondaryBackground,
+                child: CachedNetworkImage(
+                  imageUrl: widget.station.logoUrl,
+                  memCacheWidth: 140,
+                  memCacheHeight: 140,
+                  fit: BoxFit.cover,
+                  placeholder: (_, __) => Icon(
+                    Icons.radio,
+                    color: AppColors.primaryPurple,
+                    size: 24,
+                  ),
+                  errorWidget: (_, __, ___) => Icon(
+                    Icons.radio,
+                    color: AppColors.accentPurple,
+                    size: 24,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.station.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: statusColor,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          widget.station.tamilName.isNotEmpty
+                              ? '${widget.station.tamilName} • $statusLabel'
+                              : statusLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.equalizer_rounded,
-                    color: AppColors.neonHighlight,
-                    size: 22,
-                  ),
-                  tooltip: 'Equalizer',
-                  onPressed: widget.onOpenEqualizer,
+                ],
+              ),
+            ),
+            IconButton(
+              icon: Icon(
+                Icons.equalizer_rounded,
+                color: AppColors.neonHighlight,
+                size: 22,
+              ),
+              tooltip: 'Equalizer',
+              onPressed: widget.onOpenEqualizer,
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget buildDial() {
+      return RepaintBoundary(
+        child: ValueListenableBuilder<double?>(
+          valueListenable: _dragFrequencyMhz,
+          builder: (_, dragFreq, __) {
+            return _FmTunerDial(
+              frequencyMhz: (dragFreq ?? stationFreq).clamp(87.5, 108.5),
+              isDragging: dragFreq != null,
+              onDragUpdate: (deltaPx) {
+                final current = _dragFrequencyMhz.value ?? stationFreq;
+                final next = (current - deltaPx / 54.0).clamp(87.5, 108.5);
+                final tenth = (next * 5).round(); // 0.2 MHz steps
+                if (tenth != _lastHapticTenth) {
+                  _lastHapticTenth = tenth;
+                  HapticFeedback.selectionClick();
+                }
+                _dragFrequencyMhz.value = next;
+              },
+              onDragEnd: () {
+                final targetFreq = _dragFrequencyMhz.value;
+                _dragFrequencyMhz.value = null;
+                _lastHapticTenth = -1;
+                if (targetFreq == null || liveFmStations.isEmpty) return;
+                RadioStation closest = liveFmStations.first;
+                double bestDiff = double.infinity;
+                for (final candidate in liveFmStations) {
+                  final diff = (resolveStationFrequencyInfo(candidate)
+                              .frequencyMhz -
+                          targetFreq)
+                      .abs();
+                  if (diff < bestDiff) {
+                    bestDiff = diff;
+                    closest = candidate;
+                  }
+                }
+                if (closest.id != widget.station.id) {
+                  HapticFeedback.mediumImpact();
+                  widget.playerService.playStation(closest);
+                }
+              },
+            );
+          },
+        ),
+      );
+    }
+
+    Widget buildControls({required bool compact}) {
+      final playSize = compact ? 56.0 : 66.0;
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          IconButton(
+            icon: Icon(
+              widget.state.sleepTimerRemaining != null
+                  ? Icons.bedtime_rounded
+                  : Icons.bedtime_outlined,
+              color: widget.state.sleepTimerRemaining != null
+                  ? AppColors.neonHighlight
+                  : AppColors.textSecondary,
+              size: 23,
+            ),
+            tooltip: 'Sleep Timer',
+            onPressed: widget.onOpenSleepTimer,
+          ),
+          IconButton(
+            icon: const Icon(
+              Icons.fast_rewind_rounded,
+              color: Colors.white,
+              size: 30,
+            ),
+            tooltip: 'Previous Station',
+            onPressed: () => widget.playerService.previousStation(),
+          ),
+          Container(
+            width: playSize,
+            height: playSize,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: AppColors.primaryGradient,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryPurple.withAlpha(135),
+                  blurRadius: 20,
+                  spreadRadius: 2,
                 ),
               ],
             ),
-          ),
-
-          const Spacer(flex: 1),
-
-          // Isolated RepaintBoundary Analog FM Dial Ruler
-          RepaintBoundary(
-            child: ValueListenableBuilder<double?>(
-              valueListenable: _dragFrequencyMhz,
-              builder: (_, dragFreq, __) {
-                return _FmTunerDial(
-                  frequencyMhz: (dragFreq ?? stationFreq).clamp(87.5, 108.5),
-                  isDragging: dragFreq != null,
-                  onDragUpdate: (deltaPx) {
-                    final current = _dragFrequencyMhz.value ?? stationFreq;
-                    _dragFrequencyMhz.value =
-                        (current - deltaPx / 54.0).clamp(87.5, 108.5);
-                  },
-                  onDragEnd: () {
-                    final targetFreq = _dragFrequencyMhz.value;
-                    _dragFrequencyMhz.value = null;
-                    if (targetFreq == null || liveFmStations.isEmpty) return;
-                    RadioStation closest = liveFmStations.first;
-                    double bestDiff = double.infinity;
-                    for (final candidate in liveFmStations) {
-                      final diff =
-                          (resolveStationFrequency(candidate) - targetFreq)
-                              .abs();
-                      if (diff < bestDiff) {
-                        bestDiff = diff;
-                        closest = candidate;
-                      }
-                    }
-                    if (closest.id != widget.station.id) {
-                      widget.playerService.playStation(closest);
-                    }
-                  },
-                );
-              },
-            ),
-          ),
-
-          const Spacer(flex: 1),
-
-          // 5-Button Transport Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              IconButton(
-                icon: Icon(
-                  widget.state.sleepTimerRemaining != null
-                      ? Icons.bedtime_rounded
-                      : Icons.bedtime_outlined,
-                  color: widget.state.sleepTimerRemaining != null
-                      ? AppColors.neonHighlight
-                      : AppColors.textSecondary,
-                  size: 24,
-                ),
-                tooltip: 'Sleep Timer',
-                onPressed: widget.onOpenSleepTimer,
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.fast_rewind_rounded,
-                  color: Colors.white,
-                  size: 32,
-                ),
-                tooltip: 'Previous Station',
-                onPressed: () => widget.playerService.previousStation(),
-              ),
-              Container(
-                width: 66,
-                height: 66,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: AppColors.primaryGradient,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryPurple.withAlpha(135),
-                      blurRadius: 20,
-                      spreadRadius: 2,
+            child: widget.state.isLoading ||
+                    widget.state.status == PlayerStatus.reconnecting
+                ? const Padding(
+                    padding: EdgeInsets.all(17),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.8,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                     ),
-                  ],
-                ),
-                child: widget.state.isLoading ||
-                        widget.state.status == PlayerStatus.reconnecting
-                    ? const Padding(
-                        padding: EdgeInsets.all(19),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.8,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      )
-                    : IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: Icon(
-                          widget.state.isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 34,
-                        ),
-                        onPressed: () => widget.playerService.togglePlayPause(),
-                      ),
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.fast_forward_rounded,
-                  color: Colors.white,
-                  size: 32,
-                ),
-                tooltip: 'Next Station',
-                onPressed: () => widget.playerService.nextStation(),
-              ),
-              IconButton(
-                icon: Icon(
-                  widget.isFav ? Icons.favorite : Icons.favorite_border,
-                  color: widget.isFav ? AppColors.accentPurple : Colors.white,
-                  size: 24,
-                ),
-                tooltip: 'Favorite',
-                onPressed: () => ref
-                    .read(favoriteIdsProvider.notifier)
-                    .toggle(widget.station.id),
-              ),
-            ],
+                  )
+                : IconButton(
+                    padding: EdgeInsets.zero,
+                    icon: Icon(
+                      widget.state.isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: compact ? 30 : 34,
+                    ),
+                    onPressed: () => widget.playerService.togglePlayPause(),
+                  ),
           ),
-
-          // Quick Favorite Stations Strip (like reference bottom station strip)
-          if (favoriteStations.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Favorite stations',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
+          IconButton(
+            icon: const Icon(
+              Icons.fast_forward_rounded,
+              color: Colors.white,
+              size: 30,
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 70,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: favoriteStations.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (context, idx) {
-                  final favSt = favoriteStations[idx];
-                  final isCurrent = favSt.id == widget.station.id;
-                  return GestureDetector(
-                    onTap: () {
-                      if (!isCurrent) {
-                        widget.playerService.playStation(favSt);
-                      }
-                    },
-                    child: SizedBox(
-                      width: 54,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 46,
-                            height: 46,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isCurrent
-                                    ? AppColors.neonHighlight
-                                    : AppColors.cardBorder,
-                                width: isCurrent ? 2 : 1,
-                              ),
+            tooltip: 'Next Station',
+            onPressed: () => widget.playerService.nextStation(),
+          ),
+          IconButton(
+            icon: Icon(
+              widget.isFav ? Icons.favorite : Icons.favorite_border,
+              color: widget.isFav ? AppColors.accentPurple : Colors.white,
+              size: 23,
+            ),
+            tooltip: 'Favorite',
+            onPressed: () =>
+                ref.read(favoriteIdsProvider.notifier).toggle(widget.station.id),
+          ),
+        ],
+      );
+    }
+
+    Widget buildFavoritesStrip() {
+      if (favoriteStations.isEmpty) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Favorite stations',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 68,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: favoriteStations.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, idx) {
+                final favSt = favoriteStations[idx];
+                final isCurrent = favSt.id == widget.station.id;
+                final favInfo = resolveStationFrequencyInfo(favSt);
+                return GestureDetector(
+                  onTap: () {
+                    if (!isCurrent) {
+                      widget.playerService.playStation(favSt);
+                    }
+                  },
+                  child: SizedBox(
+                    width: 54,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isCurrent
+                                  ? AppColors.neonHighlight
+                                  : AppColors.cardBorder,
+                              width: isCurrent ? 2 : 1,
                             ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: CachedNetworkImage(
-                                imageUrl: favSt.logoUrl,
-                                memCacheWidth: 110,
-                                memCacheHeight: 110,
-                                fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) => Container(
-                                  color: AppColors.secondaryBackground,
-                                  child: Icon(
-                                    Icons.radio,
-                                    color: AppColors.primaryPurple,
-                                    size: 20,
-                                  ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: CachedNetworkImage(
+                              imageUrl: favSt.logoUrl,
+                              memCacheWidth: 110,
+                              memCacheHeight: 110,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, __, ___) => Container(
+                                color: AppColors.secondaryBackground,
+                                child: Icon(
+                                  Icons.radio,
+                                  color: AppColors.primaryPurple,
+                                  size: 20,
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            resolveStationFrequency(favSt).toStringAsFixed(1),
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: isCurrent
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: isCurrent
-                                  ? AppColors.neonHighlight
-                                  : AppColors.textMuted,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          favInfo.isRealFm
+                              ? favInfo.frequencyMhz.toStringAsFixed(1)
+                              : 'WEB',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight:
+                                isCurrent ? FontWeight.w700 : FontWeight.w500,
+                            color: isCurrent
+                                ? AppColors.neonHighlight
+                                : AppColors.textMuted,
                           ),
-                        ],
-                      ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
-          ] else
-            const Spacer(flex: 1),
+          ),
         ],
-      ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isLandscape =
+            constraints.maxWidth > constraints.maxHeight &&
+            constraints.maxHeight < 520;
+        final isSmallHeight = constraints.maxHeight < 560;
+
+        if (isLandscape) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      buildFrequencyBlock(compact: true),
+                      const SizedBox(height: 12),
+                      buildStationCard(),
+                      const SizedBox(height: 12),
+                      buildControls(compact: true),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 24),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      buildDial(),
+                      if (favoriteStations.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        buildFavoritesStrip(),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (constraints.maxHeight - 18).clamp(0.0, 2000.0),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                SizedBox(height: isSmallHeight ? 4 : 12),
+                buildFrequencyBlock(compact: isSmallHeight),
+                SizedBox(height: isSmallHeight ? 12 : 20),
+                buildStationCard(),
+                SizedBox(height: isSmallHeight ? 12 : 20),
+                buildDial(),
+                SizedBox(height: isSmallHeight ? 12 : 20),
+                buildControls(compact: isSmallHeight),
+                if (favoriteStations.isNotEmpty) ...[
+                  SizedBox(height: isSmallHeight ? 12 : 18),
+                  buildFavoritesStrip(),
+                ] else
+                  const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -576,7 +707,6 @@ class _FmDialPainter extends CustomPainter {
   final Color minorTickColor;
   final Color labelColor;
 
-  // Cached TextPainters for integer MHz labels (87..109) to avoid re-layout per frame
   static final Map<int, TextPainter> _labelCache = {};
   static int? _cachedLabelColorValue;
 

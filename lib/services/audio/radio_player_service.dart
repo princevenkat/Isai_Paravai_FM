@@ -239,10 +239,12 @@ class RadioPlayerService extends ChangeNotifier {
           );
         }
         _retryAttempt = 0;
-        PlaybackBenchmarkService.instance.markFirstAudioPlaying(
-          station.id,
-          station.name,
-        );
+        if (playbackState.processingState == AudioProcessingState.ready) {
+          PlaybackBenchmarkService.instance.markFirstAudioReady(
+            station.id,
+            station.name,
+          );
+        }
         AnalyticsService.instance.startListening(station);
       } else {
         if (newStatus == PlayerStatus.buffering ||
@@ -258,6 +260,7 @@ class RadioPlayerService extends ChangeNotifier {
           _armBufferingWatchdog();
         } else {
           _bufferingWatchdogTimer?.cancel();
+          PlaybackBenchmarkService.instance.endBufferingWindow();
         }
         if (newStatus != PlayerStatus.buffering &&
             newStatus != PlayerStatus.loading &&
@@ -494,6 +497,7 @@ class RadioPlayerService extends ChangeNotifier {
     _retryTimer?.cancel();
     _bufferingWatchdogTimer?.cancel();
     _inFlightStationId = null;
+    PlaybackBenchmarkService.instance.cancelPendingStartup();
     AnalyticsService.instance.stopListening();
     await savePlaybackSession();
     _state = _state.copyWith(status: PlayerStatus.paused);
@@ -506,6 +510,7 @@ class RadioPlayerService extends ChangeNotifier {
     _retryTimer?.cancel();
     _bufferingWatchdogTimer?.cancel();
     _inFlightStationId = null;
+    PlaybackBenchmarkService.instance.cancelPendingStartup();
     AnalyticsService.instance.stopListening();
     await savePlaybackSession();
     _state = _state.copyWith(status: PlayerStatus.idle);
@@ -521,6 +526,7 @@ class RadioPlayerService extends ChangeNotifier {
     _bufferingWatchdogTimer?.cancel();
     _inFlightStationId = null;
     _retryAttempt = 0;
+    PlaybackBenchmarkService.instance.cancelPendingStartup();
     AnalyticsService.instance.stopListening();
     _sleepTimerCountdown?.cancel();
     _sleepTimerStopper?.cancel();
