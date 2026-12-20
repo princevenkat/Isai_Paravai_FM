@@ -166,82 +166,95 @@ class MiniPlayer extends ConsumerWidget {
                 ),
 
                 // Controls
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  constraints: const BoxConstraints(),
-                  icon: Icon(
-                    Icons.skip_previous_rounded,
-                    color: AppColors.textSecondary,
-                    size: 22,
-                  ),
-                  onPressed: () => playerService.hasPlaylist
-                      ? playerService.skipPrevious()
-                      : playerService.previousStation(),
-                ),
-                const SizedBox(width: 4),
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: AppColors.primaryGradient,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryPurple.withAlpha(100),
-                        blurRadius: 6,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: state.isLoading
-                      ? const Padding(
-                          padding: EdgeInsets.all(8.0),
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        )
-                      : IconButton(
-                          padding: EdgeInsets.zero,
+                Builder(
+                  builder: (context) {
+                    final isNarrow = MediaQuery.of(context).size.width < 360;
+                    final playSize = isNarrow ? 34.0 : 38.0;
+                    final gap = isNarrow ? 2.0 : 4.0;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.symmetric(horizontal: gap),
+                          constraints: const BoxConstraints(),
                           icon: Icon(
-                            state.isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            color: Colors.white,
-                            size: 24,
+                            Icons.skip_previous_rounded,
+                            color: AppColors.textSecondary,
+                            size: isNarrow ? 20 : 22,
                           ),
-                          onPressed: () => playerService.togglePlayPause(),
+                          onPressed: () => playerService.hasPlaylist
+                              ? playerService.skipPrevious()
+                              : playerService.previousStation(),
                         ),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  constraints: const BoxConstraints(),
-                  icon: Icon(
-                    Icons.skip_next_rounded,
-                    color: AppColors.textSecondary,
-                    size: 22,
-                  ),
-                  onPressed: () => playerService.hasPlaylist
-                      ? playerService.skipNext()
-                      : playerService.nextStation(),
-                ),
-                const SizedBox(width: 2),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  constraints: const BoxConstraints(),
-                  tooltip: 'Close player',
-                  icon: Icon(
-                    Icons.close_rounded,
-                    color: AppColors.textMuted,
-                    size: 20,
-                  ),
-                  onPressed: () => playerService.closePlayer(),
+                        SizedBox(width: gap),
+                        Container(
+                          width: playSize,
+                          height: playSize,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: AppColors.primaryGradient,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryPurple.withAlpha(100),
+                                blurRadius: 6,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                          child: state.isLoading
+                              ? const Padding(
+                                  padding: EdgeInsets.all(8.0),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : IconButton(
+                                  padding: EdgeInsets.zero,
+                                  icon: Icon(
+                                    state.isPlaying
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    color: Colors.white,
+                                    size: isNarrow ? 22 : 24,
+                                  ),
+                                  onPressed: () =>
+                                      playerService.togglePlayPause(),
+                                ),
+                        ),
+                        SizedBox(width: gap),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.symmetric(horizontal: gap),
+                          constraints: const BoxConstraints(),
+                          icon: Icon(
+                            Icons.skip_next_rounded,
+                            color: AppColors.textSecondary,
+                            size: isNarrow ? 20 : 22,
+                          ),
+                          onPressed: () => playerService.hasPlaylist
+                              ? playerService.skipNext()
+                              : playerService.nextStation(),
+                        ),
+                        SizedBox(width: isNarrow ? 0 : 2),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.symmetric(horizontal: gap),
+                          constraints: const BoxConstraints(),
+                          tooltip: 'Close player',
+                          icon: Icon(
+                            Icons.close_rounded,
+                            color: AppColors.textMuted,
+                            size: isNarrow ? 18 : 20,
+                          ),
+                          onPressed: () => playerService.closePlayer(),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),

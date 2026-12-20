@@ -31,10 +31,12 @@ class PlaybackBenchmarkService {
   Stopwatch? _startupWatch;
   String? _pendingStationId;
   bool _pendingIsRetry = false;
+  bool _currentAttemptRecovered = false;
   DateTime? _rebufferStartedAt;
 
   int totalPlayAttempts = 0;
   int successfulStarts = 0;
+  int recoveredStarts = 0;
   int totalRebuffers = 0;
   int totalBufferingMs = 0;
   int totalReconnectAttempts = 0;
@@ -49,9 +51,11 @@ class PlaybackBenchmarkService {
     _startupWatch = null;
     _pendingStationId = null;
     _pendingIsRetry = false;
+    _currentAttemptRecovered = false;
     _rebufferStartedAt = null;
     totalPlayAttempts = 0;
     successfulStarts = 0;
+    recoveredStarts = 0;
     totalRebuffers = 0;
     totalBufferingMs = 0;
     totalReconnectAttempts = 0;
@@ -69,6 +73,7 @@ class PlaybackBenchmarkService {
     endBufferingWindow();
     if (!isRetry) {
       totalPlayAttempts++;
+      _currentAttemptRecovered = false;
     }
     _pendingStationId = stationId;
     _pendingIsRetry = isRetry;
@@ -88,8 +93,12 @@ class PlaybackBenchmarkService {
       lastStartupLatencyMs = ms;
       if (!wasRetry) {
         successfulStarts++;
+        _currentAttemptRecovered = true;
         _startupSamplesMs.add(ms);
         if (_startupSamplesMs.length > 50) _startupSamplesMs.removeAt(0);
+      } else if (!_currentAttemptRecovered && totalPlayAttempts > 0) {
+        recoveredStarts++;
+        _currentAttemptRecovered = true;
       }
       _record(
         PlaybackMetricEvent(
@@ -187,9 +196,14 @@ class PlaybackBenchmarkService {
     return sorted[idx];
   }
 
-  double get playbackSuccessRate => totalPlayAttempts == 0
+  double get initialPlaySuccessRate => totalPlayAttempts == 0
       ? 100.0
       : (successfulStarts / totalPlayAttempts) * 100.0;
+
+  double get playbackSuccessRate => totalPlayAttempts == 0
+      ? 100.0
+      : (((successfulStarts + recoveredStarts) / totalPlayAttempts) * 100.0)
+          .clamp(0.0, 100.0);
 
   double get reconnectSuccessRate => totalReconnectAttempts == 0
       ? 100.0
@@ -198,6 +212,9 @@ class PlaybackBenchmarkService {
   Map<String, dynamic> getSummaryMap() => {
         'totalPlayAttempts': totalPlayAttempts,
         'successfulStarts': successfulStarts,
+        'recoveredStarts': recoveredStarts,
+        'initialPlaySuccessRate':
+            double.parse(initialPlaySuccessRate.toStringAsFixed(1)),
         'playbackSuccessRate':
             double.parse(playbackSuccessRate.toStringAsFixed(1)),
         'averageStartupLatencyMs': averageStartupLatencyMs,

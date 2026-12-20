@@ -46,10 +46,10 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       handleInterruptions: false,
       audioLoadConfiguration: const AudioLoadConfiguration(
         androidLoadControl: AndroidLoadControl(
-          minBufferDuration: Duration(seconds: 15),
-          maxBufferDuration: Duration(seconds: 45),
-          bufferForPlaybackDuration: Duration(milliseconds: 1200),
-          bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2500),
+          minBufferDuration: Duration(seconds: 12),
+          maxBufferDuration: Duration(seconds: 40),
+          bufferForPlaybackDuration: Duration(milliseconds: 900),
+          bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2000),
         ),
       ),
     );
@@ -61,10 +61,21 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   AndroidLoudnessEnhancer get loudnessEnhancer => _loudnessEnhancer;
 
   Future<void> _init() async {
-    // 1. Configure AudioSession for music playback & interruptions
+    // 1. Configure AudioSession for music playback, Bluetooth & interruptions
     try {
       _session = await AudioSession.instance;
-      await _session?.configure(const AudioSessionConfiguration.music());
+      await _session?.configure(
+        const AudioSessionConfiguration(
+          avAudioSessionCategory: AVAudioSessionCategory.playback,
+          avAudioSessionMode: AVAudioSessionMode.defaultMode,
+          androidAudioAttributes: AndroidAudioAttributes(
+            contentType: AndroidAudioContentType.music,
+            usage: AndroidAudioUsage.media,
+          ),
+          androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
+          androidWillPauseWhenDucked: false,
+        ),
+      );
 
       _interruptionSub = _session?.interruptionEventStream.listen((event) {
         if (event.begin) {
@@ -287,6 +298,12 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       await onNextStation!();
     }
   }
+
+  @override
+  Future<void> fastForward() => skipToNext();
+
+  @override
+  Future<void> rewind() => skipToPrevious();
 
   @override
   Future<void> skipToPrevious() async {
