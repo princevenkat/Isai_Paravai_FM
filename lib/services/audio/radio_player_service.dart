@@ -404,6 +404,7 @@ class RadioPlayerService extends ChangeNotifier {
     PlaybackBenchmarkService.instance.markPlayStarted(
       station.id,
       station.name,
+      isRetry: forceReload,
     );
 
     _state = _state.copyWith(

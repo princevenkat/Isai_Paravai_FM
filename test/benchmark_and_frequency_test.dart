@@ -43,6 +43,23 @@ void main() {
       expect(b.totalRebuffers, 1);
       expect(b.totalBufferingMs, greaterThanOrEqualTo(15));
     });
+
+    test('retries do not inflate user playAttempts or playbackSuccessRate',
+        () async {
+      final b = PlaybackBenchmarkService.instance;
+      b.markPlayStarted('s1', 'Station 1', isRetry: false);
+      b.markReconnectAttempt('s1', 'Station 1', reason: 'timeout');
+      b.markPlayStarted('s1', 'Station 1', isRetry: true);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      b.markFirstAudioReady('s1', 'Station 1');
+      b.markReconnectSuccess('s1', 'Station 1');
+
+      expect(b.totalPlayAttempts, 1);
+      expect(b.successfulStarts, 0); // retry success tracked separately
+      expect(b.totalReconnectAttempts, 1);
+      expect(b.totalReconnectSuccesses, 1);
+      expect(b.reconnectSuccessRate, 100.0);
+    });
   });
 
   group('FM frequency distinction', () {

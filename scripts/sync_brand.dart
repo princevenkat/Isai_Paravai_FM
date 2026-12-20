@@ -37,8 +37,14 @@ void main(List<String> args) async {
         final birdPath = 'assets/images/app_bird_icon.png';
         await File(logoPath).writeAsBytes(imgRes.bodyBytes);
         await File(birdPath).writeAsBytes(imgRes.bodyBytes);
-      } else {}
-    } catch (e) {}
+      } else {
+        stderr.writeln(
+          'Warning: Failed to download brand icon (HTTP ${imgRes.statusCode})',
+        );
+      }
+    } catch (e) {
+      stderr.writeln('Warning: Error downloading brand icon: $e');
+    }
   }
 
   // 2. Update AndroidManifest.xml app label

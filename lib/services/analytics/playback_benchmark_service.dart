@@ -30,6 +30,7 @@ class PlaybackBenchmarkService {
   final List<PlaybackMetricEvent> _events = [];
   Stopwatch? _startupWatch;
   String? _pendingStationId;
+  bool _pendingIsRetry = false;
   DateTime? _rebufferStartedAt;
 
   int totalPlayAttempts = 0;
@@ -47,6 +48,7 @@ class PlaybackBenchmarkService {
     _events.clear();
     _startupWatch = null;
     _pendingStationId = null;
+    _pendingIsRetry = false;
     _rebufferStartedAt = null;
     totalPlayAttempts = 0;
     successfulStarts = 0;
@@ -59,10 +61,17 @@ class PlaybackBenchmarkService {
     _startupSamplesMs.clear();
   }
 
-  void markPlayStarted(String stationId, String stationName) {
+  void markPlayStarted(
+    String stationId,
+    String stationName, {
+    bool isRetry = false,
+  }) {
     endBufferingWindow();
-    totalPlayAttempts++;
+    if (!isRetry) {
+      totalPlayAttempts++;
+    }
     _pendingStationId = stationId;
+    _pendingIsRetry = isRetry;
     _startupWatch = Stopwatch()..start();
   }
 
@@ -72,22 +81,28 @@ class PlaybackBenchmarkService {
     if (_startupWatch != null && _pendingStationId == stationId) {
       _startupWatch!.stop();
       final ms = _startupWatch!.elapsedMilliseconds;
+      final wasRetry = _pendingIsRetry;
       _startupWatch = null;
       _pendingStationId = null;
+      _pendingIsRetry = false;
       lastStartupLatencyMs = ms;
-      successfulStarts++;
-      _startupSamplesMs.add(ms);
-      if (_startupSamplesMs.length > 50) _startupSamplesMs.removeAt(0);
+      if (!wasRetry) {
+        successfulStarts++;
+        _startupSamplesMs.add(ms);
+        if (_startupSamplesMs.length > 50) _startupSamplesMs.removeAt(0);
+      }
       _record(
         PlaybackMetricEvent(
           timestamp: DateTime.now(),
           stationId: stationId,
           stationName: stationName,
-          type: 'startup',
+          type: wasRetry ? 'reconnect_ready' : 'startup',
           latencyMs: ms,
         ),
       );
-      debugPrint('[Benchmark] First ready audio in ${ms}ms ($stationName)');
+      debugPrint(
+        '[Benchmark] ${wasRetry ? "Retry" : "First"} ready audio in ${ms}ms ($stationName)',
+      );
     }
   }
 
@@ -96,6 +111,7 @@ class PlaybackBenchmarkService {
     _startupWatch?.stop();
     _startupWatch = null;
     _pendingStationId = null;
+    _pendingIsRetry = false;
     endBufferingWindow();
   }
 

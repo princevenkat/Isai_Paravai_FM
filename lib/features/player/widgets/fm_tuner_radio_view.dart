@@ -108,26 +108,40 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
             builder: (_, dragFreq, __) {
               final isDragging = dragFreq != null;
               final shown = (dragFreq ?? stationFreq).clamp(87.5, 108.5);
+              final virtualHeroLabel = widget.state.status == PlayerStatus.error
+                  ? 'OFFLINE'
+                  : widget.state.status == PlayerStatus.reconnecting
+                      ? 'TUNING'
+                      : widget.state.isLoading
+                          ? 'LOADING'
+                          : (widget.state.isPlaying ? 'ON AIR' : 'PAUSED');
               final label = (isDragging || isRealFm)
                   ? shown.toStringAsFixed(1)
-                  : 'LIVE';
+                  : virtualHeroLabel;
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: compact ? 42 : 60,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: (isDragging || isRealFm) ? -1.5 : 1.5,
-                      height: 1.0,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: compact ? 42 : 60,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: (isDragging || isRealFm) ? -1.5 : 1.5,
+                        height: 1.0,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   SizedBox(height: compact ? 4 : 6),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       Text(
                         (isDragging || isRealFm) ? 'MHz' : 'INTERNET RADIO',
@@ -138,8 +152,7 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
                           letterSpacing: 1.2,
                         ),
                       ),
-                      if (!isRealFm) ...[
-                        const SizedBox(width: 8),
+                      if (!isRealFm)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -164,7 +177,6 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
                             ),
                           ),
                         ),
-                      ],
                     ],
                   ),
                 ],
@@ -428,7 +440,7 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 68,
+            height: 74,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: favoriteStations.length,
@@ -444,7 +456,7 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
                     }
                   },
                   child: SizedBox(
-                    width: 54,
+                    width: 56,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -479,20 +491,22 @@ class _FmTunerRadioViewState extends ConsumerState<FmTunerRadioView> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          favInfo.isRealFm
-                              ? favInfo.frequencyMhz.toStringAsFixed(1)
-                              : 'WEB',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight:
-                                isCurrent ? FontWeight.w700 : FontWeight.w500,
-                            color: isCurrent
-                                ? AppColors.neonHighlight
-                                : AppColors.textMuted,
+                        Flexible(
+                          child: Text(
+                            favInfo.isRealFm
+                                ? favInfo.frequencyMhz.toStringAsFixed(1)
+                                : 'WEB',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight:
+                                  isCurrent ? FontWeight.w700 : FontWeight.w500,
+                              color: isCurrent
+                                  ? AppColors.neonHighlight
+                                  : AppColors.textMuted,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),

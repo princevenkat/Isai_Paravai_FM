@@ -329,7 +329,6 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       itemBuilder: (context, index) {
         final cat = filteredCategories[index];
         final gradientColors = _getCategoryGradient(index);
-        final count = countMap[cat.id] ?? 0;
         final hasBgImage = cat.imageUrl.isNotEmpty;
 
         return Material(
