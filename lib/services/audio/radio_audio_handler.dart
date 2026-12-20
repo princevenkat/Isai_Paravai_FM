@@ -14,6 +14,14 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   late final AudioPlayer _player;
   AudioSession? _session;
 
+  // Stream subscriptions (disposed in release)
+  StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
+  StreamSubscription<void>? _noisySub;
+  StreamSubscription<int?>? _audioSessionIdSub;
+  StreamSubscription<PlaybackEvent>? _playbackEventSub;
+  StreamSubscription<int?>? _currentIndexSub;
+  String _lastAppliedEqSignature = '';
+
   // Cached EQ settings to re-apply upon station changes
   bool _eqEnabled = true;
   List<double> _eqGains = const [0.0, 0.0, 0.0, 0.0, 0.0];
@@ -36,6 +44,14 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       audioPipeline: _pipeline,
       androidOffloadSchedulingEnabled: false,
       handleInterruptions: false,
+      audioLoadConfiguration: const AudioLoadConfiguration(
+        androidLoadControl: AndroidLoadControl(
+          minBufferDuration: Duration(seconds: 15),
+          maxBufferDuration: Duration(seconds: 45),
+          bufferForPlaybackDuration: Duration(milliseconds: 1200),
+          bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2500),
+        ),
+      ),
     );
     _init();
   }
@@ -50,7 +66,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       _session = await AudioSession.instance;
       await _session?.configure(const AudioSessionConfiguration.music());
 
-      _session?.interruptionEventStream.listen((event) {
+      _interruptionSub = _session?.interruptionEventStream.listen((event) {
         if (event.begin) {
           switch (event.type) {
             case AudioInterruptionType.duck:
@@ -85,7 +101,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
       });
 
       // Handle headphones unplugged (becoming noisy)
-      _session?.becomingNoisyEventStream.listen((_) {
+      _noisySub = _session?.becomingNoisyEventStream.listen((_) {
         _playInterrupted = false;
         _player.pause();
       });
@@ -95,13 +111,14 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
 
     // 2. Re-apply equalizer whenever ExoPlayer allocates a new Android AudioSession ID
     if (!kIsWeb && Platform.isAndroid) {
-      _player.androidAudioSessionIdStream.listen((sessionId) {
+      _audioSessionIdSub = _player.androidAudioSessionIdStream.listen((sessionId) {
         if (sessionId != null) {
           Future.delayed(const Duration(milliseconds: 200), () {
             applyEqualizer(
               enabled: _eqEnabled,
               gains: _eqGains,
               bassBoost: _eqBassBoost,
+              force: true,
             );
           });
         }
@@ -109,7 +126,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
     }
 
     // 3. Broadcast playback events to AudioService for notification and lock screen controls
-    _player.playbackEventStream.listen((PlaybackEvent event) {
+    _playbackEventSub = _player.playbackEventStream.listen((PlaybackEvent event) {
       final playing = _player.playing;
       playbackState.add(playbackState.value.copyWith(
         controls: [
@@ -145,7 +162,7 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
     });
 
     // 4. Update mediaItem on track changes in playlists
-    _player.currentIndexStream.listen((index) {
+    _currentIndexSub = _player.currentIndexStream.listen((index) {
       if (index != null && _player.sequence != null && index < _player.sequence!.length) {
         final currentSource = _player.sequence![index];
         if (currentSource.tag is MediaItem) {
@@ -160,16 +177,24 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
     required bool enabled,
     required List<double> gains,
     required double bassBoost,
+    bool force = false,
   }) async {
+    final sig = '$enabled|${gains.map((g) => g.toStringAsFixed(2)).join(",")}|${bassBoost.toStringAsFixed(2)}';
+    if (!force && sig == _lastAppliedEqSignature) {
+      return;
+    }
+    _lastAppliedEqSignature = sig;
+
     _eqEnabled = enabled;
     _eqGains = List<double>.from(gains);
     _eqBassBoost = bassBoost;
 
     if (!kIsWeb && Platform.isAndroid) {
-      // 1. Apply frequency bands via AndroidEqualizer
+      final hasNonZeroBands = gains.any((g) => g.abs() > 0.05);
+      // 1. Apply frequency bands via AndroidEqualizer (skip band IPC when disabled or completely flat)
       try {
-        await _equalizer.setEnabled(enabled);
-        if (enabled) {
+        await _equalizer.setEnabled(enabled && hasNonZeroBands);
+        if (enabled && hasNonZeroBands) {
           final params = await _equalizer.parameters.timeout(
             const Duration(milliseconds: 1200),
           );
@@ -539,6 +564,11 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> release() async {
+    await _interruptionSub?.cancel();
+    await _noisySub?.cancel();
+    await _audioSessionIdSub?.cancel();
+    await _playbackEventSub?.cancel();
+    await _currentIndexSub?.cancel();
     await _player.dispose();
   }
 }

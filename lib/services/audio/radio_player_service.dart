@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:audio_service/audio_service.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import '../../data/models/radio_station.dart';
 import '../analytics/analytics_service.dart';
+import '../analytics/playback_benchmark_service.dart';
+import '../network/connectivity_service.dart';
 import '../storage/favorites_service.dart';
 import '../storage/settings_service.dart';
 import 'radio_audio_handler.dart';
@@ -69,11 +72,14 @@ class RadioPlayerService extends ChangeNotifier {
   final BaseAudioHandler _audioHandler;
   final FavoritesService? _favoritesService;
   final SettingsService? _settingsService;
+  final ConnectivityService? _connectivityService;
   List<RadioStation> _stations = [];
 
   RadioPlayerState _state = const RadioPlayerState();
   Timer? _sleepTimerCountdown;
   Timer? _sleepTimerStopper;
+  Timer? _retryTimer;
+  Timer? _bufferingWatchdogTimer;
 
   // Playlist & track properties
   MediaItem? _currentMediaItem;
@@ -86,15 +92,31 @@ class RadioPlayerService extends ChangeNotifier {
   int _pendingResumePositionMs = 0;
   int _pendingResumeDurationMs = 0;
   DateTime? _lastSessionSaveAt;
+
+  // Streaming reliability, duplicate guard & reconnect state
+  bool _wantsPlayback = false;
+  int _playRequestSeq = 0;
+  String? _inFlightStationId;
+  int _retryAttempt = 0;
+  static const int _maxRetryAttempts = 4;
+
+  // Stream subscriptions (all cancelled in dispose)
+  StreamSubscription<MediaItem?>? _mediaItemSub;
+  StreamSubscription<List<MediaItem>>? _queueSub;
+  StreamSubscription<PlaybackState>? _playbackSub;
   StreamSubscription<Duration>? _positionSub;
+  StreamSubscription<bool>? _connectivitySub;
+  StreamSubscription<List<ConnectivityResult>>? _transportSub;
 
   RadioPlayerService({
     required BaseAudioHandler audioHandler,
     FavoritesService? favoritesService,
     SettingsService? settingsService,
+    ConnectivityService? connectivityService,
   })  : _audioHandler = audioHandler,
         _favoritesService = favoritesService,
-        _settingsService = settingsService {
+        _settingsService = settingsService,
+        _connectivityService = connectivityService {
     _init();
   }
 
@@ -131,7 +153,7 @@ class RadioPlayerService extends ChangeNotifier {
     }
 
     // Listen to current MediaItem updates (dynamic song title/artist from playlist)
-    _audioHandler.mediaItem.listen((item) {
+    _mediaItemSub = _audioHandler.mediaItem.listen((item) {
       _currentMediaItem = item;
       notifyListeners();
       if (!_needsResumeLoad && _state.currentStation != null) {
@@ -153,16 +175,18 @@ class RadioPlayerService extends ChangeNotifier {
     }
 
     // Listen to queue for full playlist tracklist
-    _audioHandler.queue.listen((trackList) {
+    _queueSub = _audioHandler.queue.listen((trackList) {
       _playlistTracks = trackList;
       notifyListeners();
     });
 
     // Listen to audio_service PlaybackState
-    _audioHandler.playbackState.listen((playbackState) {
+    _playbackSub = _audioHandler.playbackState.listen((playbackState) {
       _currentTrackIndex = playbackState.queueIndex ?? 0;
-      if (_state.currentStation == null) return;
+      final station = _state.currentStation;
+      if (station == null) return;
 
+      final prevStatus = _state.status;
       PlayerStatus newStatus = _state.status;
       if (playbackState.playing) {
         if (playbackState.processingState == AudioProcessingState.buffering ||
@@ -183,14 +207,57 @@ class RadioPlayerService extends ChangeNotifier {
         }
       }
 
-      // Track listen duration when playback state changes
-      if (newStatus == PlayerStatus.playing) {
-        if (_state.currentStation != null) {
-          AnalyticsService.instance.startListening(_state.currentStation!);
+      // Handle stream errors with automatic exponential-backoff reconnect
+      if (newStatus == PlayerStatus.error && _wantsPlayback) {
+        if (_retryAttempt < _maxRetryAttempts) {
+          _scheduleAutoReconnect(
+            reason: playbackState.errorMessage ?? 'Stream error',
+          );
+          return;
         }
-      } else if (newStatus != PlayerStatus.buffering &&
-          newStatus != PlayerStatus.loading) {
-        AnalyticsService.instance.stopListening();
+        PlaybackBenchmarkService.instance.markStreamError(
+          station.id,
+          station.name,
+          playbackState.errorMessage ?? 'Playback error',
+        );
+      }
+
+      // Track listen duration, benchmarks & watchdog when playback state changes
+      if (newStatus == PlayerStatus.playing) {
+        _bufferingWatchdogTimer?.cancel();
+        _retryTimer?.cancel();
+        if (prevStatus == PlayerStatus.reconnecting) {
+          PlaybackBenchmarkService.instance.markReconnectSuccess(
+            station.id,
+            station.name,
+          );
+        }
+        _retryAttempt = 0;
+        PlaybackBenchmarkService.instance.markFirstAudioPlaying(
+          station.id,
+          station.name,
+        );
+        AnalyticsService.instance.startListening(station);
+      } else {
+        if (newStatus == PlayerStatus.buffering ||
+            newStatus == PlayerStatus.loading ||
+            newStatus == PlayerStatus.reconnecting) {
+          if (prevStatus == PlayerStatus.playing &&
+              newStatus == PlayerStatus.buffering) {
+            PlaybackBenchmarkService.instance.markRebuffer(
+              station.id,
+              station.name,
+            );
+          }
+          _armBufferingWatchdog();
+        } else {
+          _bufferingWatchdogTimer?.cancel();
+        }
+        if (newStatus != PlayerStatus.buffering &&
+            newStatus != PlayerStatus.loading &&
+            newStatus != PlayerStatus.reconnecting) {
+          AnalyticsService.instance.stopListening();
+        }
       }
 
       _state = _state.copyWith(
@@ -199,17 +266,117 @@ class RadioPlayerService extends ChangeNotifier {
       );
       notifyListeners();
     });
+
+    // Recover automatically when internet returns or switches Wi-Fi <-> Mobile Data
+    final conn = _connectivityService;
+    if (conn != null) {
+      _connectivitySub = conn.onConnectivityChanged.listen((connected) {
+        if (connected &&
+            _wantsPlayback &&
+            _state.currentStation != null &&
+            (_state.status == PlayerStatus.error ||
+                _state.status == PlayerStatus.reconnecting ||
+                _state.status == PlayerStatus.buffering)) {
+          _retryAttempt = 0;
+          _scheduleAutoReconnect(
+            immediate: true,
+            reason: 'Network connection restored',
+          );
+        }
+      });
+
+      _transportSub = conn.onTransportChanged.listen((_) {
+        if (_wantsPlayback &&
+            _state.currentStation != null &&
+            (_state.status == PlayerStatus.error ||
+                _state.status == PlayerStatus.reconnecting ||
+                _state.status == PlayerStatus.buffering ||
+                _state.status == PlayerStatus.idle)) {
+          _retryAttempt = 0;
+          _scheduleAutoReconnect(
+            immediate: true,
+            reason: 'Network switched (Wi-Fi / Mobile Data)',
+          );
+        }
+      });
+    }
+  }
+
+  void _armBufferingWatchdog() {
+    if (!_wantsPlayback || _state.currentStation == null) return;
+    _bufferingWatchdogTimer?.cancel();
+    _bufferingWatchdogTimer = Timer(const Duration(seconds: 18), () {
+      if (!_wantsPlayback || _state.currentStation == null) return;
+      if (_state.status == PlayerStatus.buffering ||
+          _state.status == PlayerStatus.loading ||
+          _state.status == PlayerStatus.reconnecting) {
+        _scheduleAutoReconnect(reason: 'Stream stalled while buffering');
+      }
+    });
+  }
+
+  void _scheduleAutoReconnect({bool immediate = false, String? reason}) {
+    final station = _state.currentStation;
+    if (station == null || !_wantsPlayback) return;
+    if (_retryAttempt >= _maxRetryAttempts) return;
+
+    _retryTimer?.cancel();
+    _retryAttempt++;
+    final delaySeconds = immediate ? 0 : (1 << (_retryAttempt - 1)); // 1, 2, 4, 8s
+
+    PlaybackBenchmarkService.instance.markReconnectAttempt(
+      station.id,
+      station.name,
+      reason: reason,
+    );
+
+    _state = _state.copyWith(
+      status: PlayerStatus.reconnecting,
+      errorMessage: null,
+    );
+    notifyListeners();
+
+    _retryTimer = Timer(Duration(seconds: delaySeconds), () async {
+      if (!_wantsPlayback || _state.currentStation?.id != station.id) return;
+      await playStation(
+        station,
+        forceReload: true,
+      );
+    });
   }
 
   Future<void> playStation(
     RadioStation station, {
     int? initialIndex,
     Duration? initialPosition,
+    bool forceReload = false,
   }) async {
+    // Prevent duplicate rapid taps from starting overlapping stream/M3U loads
+    if (!forceReload &&
+        _inFlightStationId == station.id &&
+        _state.currentStation?.id == station.id &&
+        (_state.isLoading || _state.status == PlayerStatus.reconnecting)) {
+      return;
+    }
+
+    final reqSeq = ++_playRequestSeq;
+    _inFlightStationId = station.id;
+    _wantsPlayback = true;
+    if (!forceReload) {
+      _retryAttempt = 0;
+    }
+    _retryTimer?.cancel();
+    _bufferingWatchdogTimer?.cancel();
+
     _needsResumeLoad = false;
     _pendingResumeIndex = 0;
     _pendingResumePositionMs = 0;
     _pendingResumeDurationMs = 0;
+
+    PlaybackBenchmarkService.instance.markPlayStarted(
+      station.id,
+      station.name,
+    );
 
     // Track station view event
     AnalyticsService.instance.trackStationView(station);
@@ -270,8 +437,21 @@ class RadioPlayerService extends ChangeNotifier {
       } else {
         await _audioHandler.playMediaItem(mediaItem);
       }
+      if (reqSeq != _playRequestSeq) return;
+      _inFlightStationId = null;
       savePlaybackSession(explicitPosition: initialPosition);
     } catch (e) {
+      if (reqSeq != _playRequestSeq) return;
+      _inFlightStationId = null;
+      if (_wantsPlayback && _retryAttempt < _maxRetryAttempts) {
+        _scheduleAutoReconnect(reason: e.toString());
+        return;
+      }
+      PlaybackBenchmarkService.instance.markStreamError(
+        station.id,
+        station.name,
+        e.toString(),
+      );
       _state = _state.copyWith(
         status: PlayerStatus.error,
         errorMessage: 'இணைப்பு பிழை: ஸ்ட்ரீம் சேவையகம் கிடைக்கவில்லை.',
@@ -283,6 +463,7 @@ class RadioPlayerService extends ChangeNotifier {
   Future<void> play() async {
     if (_state.currentStation != null &&
         _state.currentStation!.status.isPlayable) {
+      _wantsPlayback = true;
       if (_needsResumeLoad) {
         final station = _state.currentStation!;
         final resumeIdx = _pendingResumeIndex;
@@ -299,6 +480,10 @@ class RadioPlayerService extends ChangeNotifier {
   }
 
   Future<void> pause() async {
+    _wantsPlayback = false;
+    _retryTimer?.cancel();
+    _bufferingWatchdogTimer?.cancel();
+    _inFlightStationId = null;
     AnalyticsService.instance.stopListening();
     await savePlaybackSession();
     _state = _state.copyWith(status: PlayerStatus.paused);
@@ -307,6 +492,10 @@ class RadioPlayerService extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    _wantsPlayback = false;
+    _retryTimer?.cancel();
+    _bufferingWatchdogTimer?.cancel();
+    _inFlightStationId = null;
     AnalyticsService.instance.stopListening();
     await savePlaybackSession();
     _state = _state.copyWith(status: PlayerStatus.idle);
@@ -317,6 +506,11 @@ class RadioPlayerService extends ChangeNotifier {
   /// Completely stops audio playback, cancels timers, and clears the active
   /// station/playlist queue so the mini player dismisses cleanly.
   Future<void> closePlayer() async {
+    _wantsPlayback = false;
+    _retryTimer?.cancel();
+    _bufferingWatchdogTimer?.cancel();
+    _inFlightStationId = null;
+    _retryAttempt = 0;
     AnalyticsService.instance.stopListening();
     _sleepTimerCountdown?.cancel();
     _sleepTimerStopper?.cancel();
@@ -571,7 +765,14 @@ class RadioPlayerService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _mediaItemSub?.cancel();
+    _queueSub?.cancel();
+    _playbackSub?.cancel();
     _positionSub?.cancel();
+    _connectivitySub?.cancel();
+    _transportSub?.cancel();
+    _retryTimer?.cancel();
+    _bufferingWatchdogTimer?.cancel();
     AnalyticsService.instance.stopListening();
     cancelSleepTimer();
     super.dispose();

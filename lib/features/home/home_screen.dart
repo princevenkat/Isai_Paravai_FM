@@ -76,12 +76,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             color: AppColors.brightGold,
             backgroundColor: AppColors.midnightPurple,
             onRefresh: () async {
+              final repo = ref.read(radioRepositoryProvider);
               await Future.wait([
-                ref.refresh(allStationsProvider.future),
-                ref.refresh(featuredStationsProvider.future),
-                ref.refresh(categoriesProvider.future),
+                repo.getAllStations(forceRefresh: true),
+                repo.getCategories(forceRefresh: true),
                 ref.read(brandConfigProvider).fetchRemoteConfig(),
               ]);
+              ref.invalidate(allStationsProvider);
+              ref.invalidate(categoriesProvider);
             },
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(

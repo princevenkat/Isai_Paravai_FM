@@ -45,20 +45,25 @@ final radioRepositoryProvider = Provider<RadioRepository>((ref) {
   return RadioRepository();
 });
 
-// Stations list providers
+// Stations list providers (cache-first + automatic background refresh)
 final allStationsProvider = FutureProvider<List<RadioStation>>((ref) async {
   // Auto-refresh when BrandConfigService syncs or receives a live backend broadcast
   ref.watch(brandConfigProvider);
   final repo = ref.watch(radioRepositoryProvider);
-  final stations = await repo.getAllStations();
+  final stations = await repo.getAllStations(
+    onBackgroundRefresh: (fresh) {
+      ref.read(radioPlayerServiceProvider).setStationList(fresh);
+      ref.invalidateSelf();
+    },
+  );
   ref.read(radioPlayerServiceProvider).setStationList(stations);
   return stations;
 });
 
-final featuredStationsProvider = FutureProvider<List<RadioStation>>((ref) async {
-  ref.watch(brandConfigProvider);
-  final repo = ref.watch(radioRepositoryProvider);
-  return repo.getFeaturedStations();
+final featuredStationsProvider = Provider<AsyncValue<List<RadioStation>>>((ref) {
+  return ref.watch(allStationsProvider).whenData(
+        (stations) => stations.where((s) => s.isFeatured).toList(),
+      );
 });
 
 // Category & Filter Providers
@@ -102,10 +107,12 @@ final radioPlayerServiceProvider =
   final handler = ref.watch(audioHandlerProvider);
   final favService = ref.watch(favoritesServiceProvider);
   final settingsService = ref.watch(settingsServiceProvider);
+  final connectivityService = ref.watch(connectivityServiceProvider);
   final service = RadioPlayerService(
     audioHandler: handler,
     favoritesService: favService,
     settingsService: settingsService,
+    connectivityService: connectivityService,
   );
   service.restoreLastSession();
   return service;

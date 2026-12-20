@@ -19,6 +19,7 @@ class AnalyticsService {
   static const MethodChannel _deviceInfoChannel =
       MethodChannel('com.tamilradio.isai.fmradio/device_info');
 
+  final http.Client _httpClient = http.Client();
   String? _deviceId;
   String _deviceModel = '';
   String _osVersion = '';
@@ -26,6 +27,8 @@ class AnalyticsService {
   DateTime? _listeningStartTime;
   Timer? _heartbeatTimer;
   bool _isFlushingQueue = false;
+  String? _lastViewedStationId;
+  DateTime? _lastViewedAt;
 
   /// Initializes the service and loads or generates device ID & mobile model
   Future<void> init() async {
@@ -86,8 +89,17 @@ class AnalyticsService {
     return 'desktop';
   }
 
-  /// Track when a station is viewed / tapped by the user
+  /// Track when a station is viewed / tapped by the user (deduplicated within 10s)
   Future<void> trackStationView(RadioStation station) async {
+    final now = DateTime.now();
+    if (_lastViewedStationId == station.id &&
+        _lastViewedAt != null &&
+        now.difference(_lastViewedAt!).inSeconds < 10) {
+      return;
+    }
+    _lastViewedStationId = station.id;
+    _lastViewedAt = now;
+
     final payload = {
       'type': 'view',
       'stationId': station.id,
@@ -96,7 +108,7 @@ class AnalyticsService {
       'deviceModel': _deviceModel,
       'osVersion': _osVersion,
       'platform': _platformName,
-      'timestamp': DateTime.now().toUtc().toIso8601String(),
+      'timestamp': now.toUtc().toIso8601String(),
     };
     await _sendOrQueueEvent(payload);
   }
@@ -111,10 +123,10 @@ class AnalyticsService {
     _activeListeningStation = station;
     _listeningStartTime = DateTime.now();
 
-    // Start periodic 30-second heartbeat to update real-time active listener metrics
+    // Start periodic 60-second heartbeat to reduce battery & network wakeups
     _heartbeatTimer?.cancel();
     _sendHeartbeat(station.id);
-    _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _heartbeatTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (_activeListeningStation != null) {
         _sendHeartbeat(_activeListeningStation!.id);
       }
@@ -156,7 +168,7 @@ class AnalyticsService {
   Future<void> _sendHeartbeat(String stationId) async {
     try {
       final uri = Uri.parse(ApiConfig.analyticsHeartbeatUrl);
-      await http.post(
+      await _httpClient.post(
         uri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
@@ -175,7 +187,7 @@ class AnalyticsService {
   Future<void> _sendOrQueueEvent(Map<String, dynamic> event) async {
     try {
       final uri = Uri.parse(ApiConfig.analyticsTrackUrl);
-      final response = await http.post(
+      final response = await _httpClient.post(
         uri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(event),
@@ -228,7 +240,7 @@ class AnalyticsService {
       for (final raw in list) {
         try {
           final event = jsonDecode(raw) as Map<String, dynamic>;
-          final res = await http.post(
+          final res = await _httpClient.post(
             uri,
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode(event),
@@ -252,5 +264,6 @@ class AnalyticsService {
 
   void dispose() {
     _heartbeatTimer?.cancel();
+    _httpClient.close();
   }
 }
