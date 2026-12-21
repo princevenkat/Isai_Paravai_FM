@@ -4612,11 +4612,7 @@
     }
 
     function resolveMediaUrl(url) {
-      if (!url) return '';
-      if (url.includes('.private.blob.vercel-storage.com')) {
-        return '/api/media/blob?url=' + encodeURIComponent(url);
-      }
-      return url;
+      return url || '';
     }
 
     function updateImagePreview(inputId, previewImgId) {

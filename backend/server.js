@@ -1344,10 +1344,6 @@ const server = http.createServer(async (req, res) => {
     if (!trimmed) return mediaUrl;
     const baseUrl = getBaseUrl();
 
-    if (trimmed.includes('.private.blob.vercel-storage.com')) {
-      return `${baseUrl}/api/media/blob?url=${encodeURIComponent(trimmed)}`;
-    }
-
     // Rewrite relative backend paths to the active host
     if (trimmed.startsWith('/api/') || trimmed.startsWith('/uploads/')) {
       return `${baseUrl}${trimmed}`;
@@ -1769,35 +1765,6 @@ const server = http.createServer(async (req, res) => {
     // ==========================================
     // 7. FILE UPLOAD (FOR LOGO, LAUNCHER, STATIONS & CATEGORIES)
     // ==========================================
-    if (pathname === '/api/media/blob' && req.method === 'GET') {
-      const blobUrl = query.url;
-      if (!blobUrl) return sendJson(400, { error: 'url parameter required' });
-
-      try {
-        const { get } = require('@vercel/blob');
-        const result = await get(blobUrl, { access: 'private' });
-        if (!result) return sendJson(404, { error: 'Image not found in blob store' });
-
-        const contentType = result.blob?.contentType || 'image/png';
-        res.writeHead(200, {
-          'Content-Type': contentType,
-          'Cache-Control': 'public, max-age=31536000, immutable',
-          'Access-Control-Allow-Origin': '*'
-        });
-
-        const { Readable } = require('stream');
-        if (result.stream && typeof Readable.fromWeb === 'function') {
-          Readable.fromWeb(result.stream).pipe(res);
-        } else {
-          res.end();
-        }
-        return;
-      } catch (err) {
-        console.error('Blob proxy fetch error:', err.message);
-        return sendJson(500, { error: err.message });
-      }
-    }
-
     async function serveStoredMedia(filename, rawBuffer, baseContentType, baseEtag) {
       const reqWidth = query.w ? parseInt(query.w, 10) : 0;
       const reqQuality = query.q ? parseInt(query.q, 10) : 80;
@@ -1894,46 +1861,7 @@ const server = http.createServer(async (req, res) => {
       const cleanBase = path.basename(body.filename, path.extname(body.filename)).replace(/[^a-zA-Z0-9_\-]/g, '_');
       const rawBuffer = Buffer.from(base64Data, 'base64');
 
-      // 1. Vercel Blob Storage Integration (only when BLOB_READ_WRITE_TOKEN is explicitly configured)
-      if (process.env.BLOB_READ_WRITE_TOKEN) {
-        const safeFilename = `${Date.now()}_${cleanBase}${rawExt}`;
-        try {
-          const { put } = require('@vercel/blob');
-          const contentType = MIME_TYPES[rawExt] || 'image/png';
-          let blob;
-          try {
-            blob = await put(`uploads/${safeFilename}`, rawBuffer, {
-              access: 'public',
-              contentType,
-              addRandomSuffix: false
-            });
-          } catch (pubErr) {
-            blob = await put(`uploads/${safeFilename}`, rawBuffer, {
-              access: 'private',
-              contentType,
-              addRandomSuffix: false
-            });
-          }
-
-          let fileUrl = blob.url || blob.downloadUrl;
-          if (fileUrl && fileUrl.includes('.private.blob.vercel-storage.com')) {
-            fileUrl = `${getBaseUrl()}/api/media/blob?url=${encodeURIComponent(fileUrl)}`;
-          }
-
-          return sendJson(200, {
-            success: true,
-            filename: safeFilename,
-            url: fileUrl,
-            fullUrl: fileUrl,
-            storage: 'vercel-blob'
-          });
-        } catch (blobErr) {
-          console.error('Vercel Blob upload failed:', blobErr.message);
-          return sendJson(500, { error: `Vercel Blob storage error: ${blobErr.message}` });
-        }
-      }
-
-      // 2. Persistent MySQL Media Storage + Automatic Resize/Compression (?w=400&q=80)
+      // Persistent MySQL Media Storage + Automatic Resize/Compression (?w=400&q=80)
       try {
         const preserveAlpha = rawExt === '.png' || rawExt === '.webp';
         const optimized = await optimizeImageBuffer(rawBuffer, {
