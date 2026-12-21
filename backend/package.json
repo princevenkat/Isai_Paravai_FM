@@ -21,5 +21,10 @@
     "@vercel/blob": "^2.9.0",
     "mysql2": "^3.26.5",
     "sharp": "^0.35.6"
+  },
+  "overrides": {
+    "cross-spawn": ">=7.1.1",
+    "undici": ">=6.29.2",
+    "zod": ">=4.6.6"
   }
 }
