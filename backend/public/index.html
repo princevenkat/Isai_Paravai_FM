@@ -5600,13 +5600,45 @@
       const removeMissing = fromModal && document.getElementById('sync-remove-missing')?.checked;
 
       try {
-        const res = await authFetch(`/api/collections/${colId}/sync`, {
+        const res = await authFetch(`/api/collections/${colId}/sync?async=1`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url, removeMissing })
         });
-        const data = await res.json();
-        if (res.ok) {
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch (_) {
+          throw new Error(`Server returned HTTP ${res.status} (non-JSON response)`);
+        }
+
+        if (res.status === 202 || data.status === 'running') {
+          const startedAt = Date.now();
+          while (Date.now() - startedAt < 5 * 60 * 1000) {
+            await new Promise(r => setTimeout(r, 2000));
+            const stRes = await authFetch(`/api/collections/${colId}/sync-status`);
+            const stText = await stRes.text();
+            let stData = {};
+            try {
+              stData = stText ? JSON.parse(stText) : {};
+            } catch (_) {
+              continue;
+            }
+            if (stData.status === 'completed') {
+              data = stData;
+              break;
+            }
+            if (stData.status === 'failed') {
+              throw new Error(stData.error || 'Sync failed');
+            }
+          }
+          if (data.status === 'running') {
+            throw new Error('Sync is still running in the background. Refresh in a moment.');
+          }
+        }
+
+        if (res.ok || data.success) {
           const msg = `✅ Synced! +${data.added} new, ${data.skipped} unchanged${data.lyricsUpdated ? `, 🎤 ${data.lyricsUpdated} lyrics matched` : ''}${data.removed ? `, -${data.removed} removed` : ''} (${data.totalTracks} total)`;
           showToast(msg);
           if (fromModal) {

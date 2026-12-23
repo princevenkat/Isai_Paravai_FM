@@ -74,8 +74,9 @@ function setCachedMediaVariant(key, val) {
 
 const AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000;
 const inflightDriveSyncs = new Map();
+const driveSyncJobs = new Map();
 
-async function enrichTracksWithAudioTags(items, collectionName = '') {
+async function enrichTracksWithAudioTags(items, collectionName = '', existingByDriveId = null) {
   if (!Array.isArray(items) || items.length === 0) return 0;
   let authContext = null;
   try {
@@ -89,10 +90,16 @@ async function enrichTracksWithAudioTags(items, collectionName = '') {
   if (!authContext || (!authContext.accessToken && !authContext.apiKey)) return 0;
 
   let enriched = 0;
-  const candidates = items.filter(
-    it => it.gdriveFileId && (!it.artist || !it.album || !it.musicDirector || it.album === collectionName)
-  );
-  const BATCH_SIZE = 6;
+  const candidates = items.filter(it => {
+    if (!it.gdriveFileId) return false;
+    // Skip expensive Drive Range ID3 fetches for tracks already stored in MySQL
+    const existing = existingByDriveId ? existingByDriveId.get(it.gdriveFileId) : null;
+    if (existing && (existing.artist || existing.album || existing.musicDirector)) {
+      return false;
+    }
+    return !it.artist || !it.album || !it.musicDirector || it.album === collectionName;
+  });
+  const BATCH_SIZE = 12;
   for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
     const batch = candidates.slice(i, i + BATCH_SIZE);
     await Promise.all(
@@ -158,7 +165,13 @@ async function syncCollectionFromDrive(idOrSlug, options = {}) {
       : (col.sourceUrl || `https://drive.google.com/drive/folders/${folderId}`);
     const folderRes = await driveStreamer.listDriveFolderContents(folderId, db);
     const remoteItems = folderRes.items || [];
-    await enrichTracksWithAudioTags(remoteItems, folderRes.folderName || col.name);
+    const existingByDriveId = new Map();
+    if (Array.isArray(col.items)) {
+      for (const it of col.items) {
+        if (it.gdriveFileId) existingByDriveId.set(it.gdriveFileId, it);
+      }
+    }
+    await enrichTracksWithAudioTags(remoteItems, folderRes.folderName || col.name, existingByDriveId);
     const result = await db.syncCollectionTracks(col.id, remoteItems, {
       removeMissing,
       sourceUrl: canonicalUrl,
@@ -2432,24 +2445,36 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // Poll background Drive sync status: GET /api/collections/:id/sync-status
+    const colSyncStatusMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/sync-status$/);
+    if (colSyncStatusMatch && req.method === 'GET') {
+      if (!requireAuth()) return;
+      const colId = colSyncStatusMatch[1];
+      const job = driveSyncJobs.get(colId);
+      if (!job) {
+        return sendJson(200, { status: 'idle', collectionId: colId });
+      }
+      return sendJson(200, job);
+    }
+
     // Sync Google Drive folder for an existing collection: POST /api/collections/:id/sync
     const colSyncMatch = pathname.match(/^\/api\/collections\/([a-zA-Z0-9_\-]+)\/sync$/);
     if (colSyncMatch && req.method === 'POST') {
       if (!requireAuth()) return;
+      const colId = colSyncMatch[1];
       const body = await readBody();
-      try {
-        const result = await syncCollectionFromDrive(colSyncMatch[1], {
-          folderUrl: (body.url || '').trim(),
-          removeMissing: Boolean(body.removeMissing)
-        });
-        if (!result) return sendJson(404, { error: 'Collection not found' });
+      const folderUrl = (body.url || '').trim();
+      const removeMissing = Boolean(body.removeMissing);
+      const isAsync = query.async === '1' || body.async === true;
+
+      const formatSyncResponse = (result) => {
         const hostUrl = getBaseUrl();
         if (result.collection) {
           result.collection.coverUrl = sanitizeMediaUrl(result.collection.coverUrl);
           result.collection.m3uUrl = `${hostUrl}/api/collections/${result.collection.id}/playlist.m3u`;
           result.collection.shortM3uUrl = `${hostUrl}/api/m3u/${result.collection.slug}.m3u`;
         }
-        return sendJson(200, {
+        return {
           success: true,
           added: result.added,
           skipped: result.skipped,
@@ -2459,7 +2484,54 @@ const server = http.createServer(async (req, res) => {
           driveFolderId: result.driveFolderId,
           sourceUrl: result.sourceUrl,
           collection: result.collection
+        };
+      };
+
+      if (isAsync) {
+        const existingJob = driveSyncJobs.get(colId);
+        if (existingJob && existingJob.status === 'running') {
+          return sendJson(202, { accepted: true, status: 'running', collectionId: colId });
+        }
+        driveSyncJobs.set(colId, {
+          status: 'running',
+          collectionId: colId,
+          startedAt: Date.now()
         });
+        syncCollectionFromDrive(colId, { folderUrl, removeMissing })
+          .then(result => {
+            if (!result) {
+              driveSyncJobs.set(colId, {
+                status: 'failed',
+                collectionId: colId,
+                error: 'Collection not found'
+              });
+              return;
+            }
+            driveSyncJobs.set(colId, {
+              status: 'completed',
+              collectionId: colId,
+              finishedAt: Date.now(),
+              ...formatSyncResponse(result)
+            });
+          })
+          .catch(err => {
+            driveSyncJobs.set(colId, {
+              status: 'failed',
+              collectionId: colId,
+              finishedAt: Date.now(),
+              error: err.message || 'Sync failed'
+            });
+          });
+        return sendJson(202, { accepted: true, status: 'running', collectionId: colId });
+      }
+
+      try {
+        const result = await syncCollectionFromDrive(colId, {
+          folderUrl,
+          removeMissing
+        });
+        if (!result) return sendJson(404, { error: 'Collection not found' });
+        return sendJson(200, formatSyncResponse(result));
       } catch (err) {
         return sendJson(400, { error: err.message });
       }
