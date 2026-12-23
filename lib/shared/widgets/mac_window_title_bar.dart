@@ -66,6 +66,7 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
     return Material(
       color: const Color(0xFF1B0636),
       child: Container(
+        width: double.infinity,
         height: 36,
         decoration: BoxDecoration(
           color: const Color(0xFF1B0636),
