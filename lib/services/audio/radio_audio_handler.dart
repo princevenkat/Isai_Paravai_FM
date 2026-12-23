@@ -320,6 +320,22 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
     return lower.contains('.m3u') || lower.contains('/api/m3u/') || lower.contains('/playlist.m3u');
   }
 
+  /// Finds the separator comma before the display title on an `#EXTINF:` line,
+  /// ignoring any commas inside quoted attribute values (e.g. `artist="A, B"`).
+  @visibleForTesting
+  static int findExtinfTitleCommaIndex(String line) {
+    bool inQuotes = false;
+    for (int i = 0; i < line.length; i++) {
+      final ch = line.codeUnitAt(i);
+      if (ch == 0x22 /* " */) {
+        inQuotes = !inQuotes;
+      } else if (ch == 0x2C /* , */ && !inQuotes) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
   Future<List<AudioSource>> _resolveM3uTracks(String m3uUrl, MediaItem parentMedia) async {
     final resolvedM3uUrl = _normalizePlayableUrl(m3uUrl);
     try {
@@ -375,8 +391,8 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
             currentMusicDirector = musicDirMatch.group(1)?.trim() ?? '';
           }
 
-          // 4. Title and Movie from track name
-          final commaIdx = line.indexOf(',');
+          // 4. Title and Movie from track name (ignore commas inside quoted attributes)
+          final commaIdx = findExtinfTitleCommaIndex(line);
           if (commaIdx != -1) {
             final raw = line.substring(commaIdx + 1).trim();
 

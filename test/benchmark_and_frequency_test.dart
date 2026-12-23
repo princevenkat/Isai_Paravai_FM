@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fmradio/data/models/radio_station.dart';
 import 'package:fmradio/features/player/widgets/fm_tuner_radio_view.dart';
 import 'package:fmradio/services/analytics/playback_benchmark_service.dart';
+import 'package:fmradio/services/audio/radio_audio_handler.dart';
 
 void main() {
   group('PlaybackBenchmarkService accuracy', () {
@@ -89,6 +90,20 @@ void main() {
       final info = resolveStationFrequencyInfo(stWithFreq(''));
       expect(info.isRealFm, isFalse);
       expect(info.frequencyMhz, inInclusiveRange(88.0, 108.0));
+    });
+  });
+
+  group('M3U EXTINF title comma parsing', () {
+    test('ignores commas inside quoted attributes such as multiple singers', () {
+      const line =
+          '#EXTINF:-1 tvg-name="P.Susheela, K.J.Yesudass - Kannan Oru Kai" '
+          'artist="P.Susheela, K.J.Yesudass",P.Susheela, K.J.Yesudass - Kannan Oru Kai';
+      final idx = RadioAudioHandler.findExtinfTitleCommaIndex(line);
+      expect(idx, isNot(-1));
+      expect(
+        line.substring(idx + 1).trim(),
+        'P.Susheela, K.J.Yesudass - Kannan Oru Kai',
+      );
     });
   });
 }
