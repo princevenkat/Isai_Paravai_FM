@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.tamilradio.isai" "\0"
-            VALUE "FileDescription", "fmradio" "\0"
+            VALUE "CompanyName", "Amigo Websolutions" "\0"
+            VALUE "FileDescription", "Tamil FM Radio & Tamil Songs" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "fmradio" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.tamilradio.isai. All rights reserved." "\0"
+            VALUE "InternalName", "Tamil FM Radio & Tamil Songs" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Amigo Websolutions. All rights reserved." "\0"
             VALUE "OriginalFilename", "fmradio.exe" "\0"
-            VALUE "ProductName", "fmradio" "\0"
+            VALUE "ProductName", "Tamil FM Radio & Tamil Songs" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

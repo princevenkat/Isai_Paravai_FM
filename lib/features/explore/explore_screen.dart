@@ -329,6 +329,18 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           : LayoutBuilder(
                               builder: (context, constraints) {
                                 if (constraints.maxWidth >= 740) {
+                                  final availableWidth =
+                                      constraints.maxWidth - 40;
+                                  final crossAxisCount =
+                                      ((availableWidth + 14) / (196 + 14))
+                                          .floor()
+                                          .clamp(2, 12);
+                                  final cellWidth =
+                                      (availableWidth -
+                                              (crossAxisCount - 1) * 14) /
+                                          crossAxisCount;
+                                  final mainAxisExtent =
+                                      (cellWidth + 80).clamp(276.0, 340.0);
                                   return GridView.builder(
                                     padding: const EdgeInsets.fromLTRB(
                                       20,
@@ -340,18 +352,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                       parent: BouncingScrollPhysics(),
                                     ),
                                     gridDelegate:
-                                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                                      maxCrossAxisExtent: 460,
-                                      mainAxisExtent: 100,
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: crossAxisCount,
+                                      mainAxisExtent: mainAxisExtent,
                                       crossAxisSpacing: 14,
-                                      mainAxisSpacing: 4,
+                                      mainAxisSpacing: 14,
                                     ),
                                     itemCount: list.length,
                                     itemBuilder: (context, index) {
                                       final station = list[index];
                                       return StationCard(
                                         station: station,
-                                        isHorizontal: true,
                                         onTap: () {
                                           final player = ref.read(
                                             radioPlayerServiceProvider,

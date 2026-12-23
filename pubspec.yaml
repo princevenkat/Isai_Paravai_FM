@@ -63,7 +63,7 @@ msix_config:
   display_name: Tamil FM Radio & Tamil Songs
   publisher_display_name: Amigo Websolutions
   identity_name: AmigoWebsolutions.TamilFMRadioTamilSongs
-  msix_version: 1.0.5.0
+  msix_version: 1.0.6.0
   logo_path: assets\images\app_logo_full.png
   capabilities: internetClient
   store: true
