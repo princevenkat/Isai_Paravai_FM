@@ -564,8 +564,12 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= 740) {
+          final availableWidth = constraints.maxWidth - 40;
           final crossAxisCount =
-              ((constraints.maxWidth - 40 + 14) / (196 + 14)).floor().clamp(2, 12);
+              ((availableWidth + 14) / (196 + 14)).floor().clamp(2, 12);
+          final cellWidth =
+              (availableWidth - (crossAxisCount - 1) * 14) / crossAxisCount;
+          final mainAxisExtent = (cellWidth + 80).clamp(276.0, 340.0);
           return GridView.builder(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
             physics: const AlwaysScrollableScrollPhysics(
@@ -573,7 +577,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             ),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              mainAxisExtent: 276,
+              mainAxisExtent: mainAxisExtent,
               crossAxisSpacing: 14,
               mainAxisSpacing: 14,
             ),

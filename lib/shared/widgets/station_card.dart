@@ -173,34 +173,45 @@ class StationCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Stack(
-                  children: [
-                    _buildArtwork(size: artSize, isPlaying: isPlayingThis),
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: LiveBadge(status: station.status, compact: true),
-                    ),
-                    if (isActivelyPlaying)
-                      const Positioned(
-                        top: 6,
-                        right: 6,
-                        child: PlayingMusicIndicator(
-                          isPlaying: true,
-                          compact: true,
-                          showPill: true,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final effectiveArtSize = constraints.hasBoundedWidth &&
+                            constraints.maxWidth.isFinite
+                        ? constraints.maxWidth
+                        : artSize;
+                    return Stack(
+                      children: [
+                        _buildArtwork(
+                          size: effectiveArtSize,
+                          isPlaying: isPlayingThis,
                         ),
-                      ),
-                    Positioned(
-                      bottom: 6,
-                      right: 6,
-                      child: _buildPlayButton(
-                        isPlaying: isPlayingThis,
-                        onTap: onTap,
-                        mini: true,
-                      ),
-                    ),
-                  ],
+                        Positioned(
+                          top: 6,
+                          left: 6,
+                          child: LiveBadge(status: station.status, compact: true),
+                        ),
+                        if (isActivelyPlaying)
+                          const Positioned(
+                            top: 6,
+                            right: 6,
+                            child: PlayingMusicIndicator(
+                              isPlaying: true,
+                              compact: true,
+                              showPill: true,
+                            ),
+                          ),
+                        Positioned(
+                          bottom: 6,
+                          right: 6,
+                          child: _buildPlayButton(
+                            isPlaying: isPlayingThis,
+                            onTap: onTap,
+                            mini: true,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 8),
                 Text(
