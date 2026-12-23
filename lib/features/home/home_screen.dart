@@ -1048,9 +1048,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }) {
     if (stations.isEmpty) return const SizedBox.shrink();
 
-    const double cardHeight = 236;
-    const double rowGap = 12;
     final isWideDesktop = MediaQuery.of(context).size.width >= 820;
+    final double cardHeight = isWideDesktop ? 276 : 236;
+    const double rowGap = 12;
     final effectiveRows =
         (!isWideDesktop && rows == 2 && stations.length >= 4) ? 2 : 1;
     final columnCount = effectiveRows == 2
@@ -1185,7 +1185,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   if (bottomStation != null)
                     buildStationCard(bottomStation)
                   else
-                    const SizedBox(width: 154, height: cardHeight),
+                    SizedBox(width: 154, height: cardHeight),
                 ],
               );
             },
@@ -1217,9 +1217,38 @@ class _DesktopScrollableCarousel extends StatefulWidget {
 class _DesktopScrollableCarouselState
     extends State<_DesktopScrollableCarousel> {
   final ScrollController _controller = ScrollController();
+  bool _canScrollLeft = false;
+  bool _canScrollRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_updateScrollArrows);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateScrollArrows());
+  }
+
+  @override
+  void didUpdateWidget(covariant _DesktopScrollableCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateScrollArrows());
+  }
+
+  void _updateScrollArrows() {
+    if (!mounted || !_controller.hasClients) return;
+    final pos = _controller.position;
+    final left = pos.pixels > 4;
+    final right = pos.pixels < (pos.maxScrollExtent - 4);
+    if (left != _canScrollLeft || right != _canScrollRight) {
+      setState(() {
+        _canScrollLeft = left;
+        _canScrollRight = right;
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _controller.removeListener(_updateScrollArrows);
     _controller.dispose();
     super.dispose();
   }
@@ -1237,17 +1266,23 @@ class _DesktopScrollableCarouselState
 
   @override
   Widget build(BuildContext context) {
-    final list = ListView.separated(
-      controller: _controller,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      cacheExtent: 300,
-      addAutomaticKeepAlives: false,
-      addRepaintBoundaries: true,
-      itemCount: widget.itemCount,
-      separatorBuilder: (_, __) => const SizedBox(width: 14),
-      itemBuilder: widget.itemBuilder,
+    final list = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _updateScrollArrows();
+        return false;
+      },
+      child: ListView.separated(
+        controller: _controller,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        cacheExtent: 300,
+        addAutomaticKeepAlives: false,
+        addRepaintBoundaries: true,
+        itemCount: widget.itemCount,
+        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        itemBuilder: widget.itemBuilder,
+      ),
     );
 
     if (!widget.enableArrows) {
@@ -1260,20 +1295,22 @@ class _DesktopScrollableCarouselState
         alignment: Alignment.center,
         children: [
           list,
-          Positioned(
-            left: 6,
-            child: _carouselArrowButton(
-              icon: Icons.chevron_left_rounded,
-              onTap: () => _scrollBy(-480),
+          if (_canScrollLeft)
+            Positioned(
+              left: 6,
+              child: _carouselArrowButton(
+                icon: Icons.chevron_left_rounded,
+                onTap: () => _scrollBy(-520),
+              ),
             ),
-          ),
-          Positioned(
-            right: 6,
-            child: _carouselArrowButton(
-              icon: Icons.chevron_right_rounded,
-              onTap: () => _scrollBy(480),
+          if (_canScrollRight)
+            Positioned(
+              right: 6,
+              child: _carouselArrowButton(
+                icon: Icons.chevron_right_rounded,
+                onTap: () => _scrollBy(520),
+              ),
             ),
-          ),
         ],
       ),
     );
