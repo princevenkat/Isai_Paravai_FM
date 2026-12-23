@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,7 +55,8 @@ class ReviewService {
     await showPlayStoreStyleReviewSheet(context);
   }
 
-  /// Directly opens the app's Google Play Store listing.
+  /// Directly opens the app's store listing (Microsoft Store on Windows,
+  /// Google Play on Android).
   static Future<void> openStoreForReview() async {
     try {
       await InAppReview.instance.openStoreListing();
@@ -62,7 +64,11 @@ class ReviewService {
     } catch (_) {}
 
     try {
-      final uri = Uri.parse(AppStrings.playStoreUrl);
+      final isWindows =
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+      final uri = Uri.parse(
+        isWindows ? 'ms-windows-store://home' : AppStrings.playStoreUrl,
+      );
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {}
   }

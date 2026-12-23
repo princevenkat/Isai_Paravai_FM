@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -99,12 +100,16 @@ class _PlayStoreStyleReviewSheetState
         Navigator.of(context).pop();
       }
 
+      final storeName =
+          (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+              ? 'Microsoft Store'
+              : 'Google Play';
       messenger?.showSnackBar(
         SnackBar(
           content: Text(
             reviewText.isNotEmpty
-                ? 'Review copied! Opening Google Play to post your $_selectedStars★ rating...'
-                : 'Opening Google Play to post your $_selectedStars★ rating...',
+                ? 'Review copied! Opening $storeName to post your $_selectedStars★ rating...'
+                : 'Opening $storeName to post your $_selectedStars★ rating...',
           ),
           backgroundColor: AppColors.primaryPurple,
           behavior: SnackBarBehavior.floating,
@@ -392,7 +397,11 @@ class _PlayStoreStyleReviewSheetState
                               )
                             : Text(
                                 _selectedStars >= 4
-                                    ? 'Post on Google Play'
+                                    ? ((!kIsWeb &&
+                                            defaultTargetPlatform ==
+                                                TargetPlatform.windows)
+                                        ? 'Post on Microsoft Store'
+                                        : 'Post on Google Play')
                                     : 'Submit Feedback',
                                 style: const TextStyle(fontWeight: FontWeight.w700),
                               ),

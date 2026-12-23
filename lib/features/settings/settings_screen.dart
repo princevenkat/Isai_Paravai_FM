@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -39,6 +40,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settingsService = ref.watch(settingsServiceProvider);
     final playerService = ref.watch(radioPlayerServiceProvider);
     final sleepRemaining = playerService.state.sleepTimerRemaining;
+    final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
     return Scaffold(
       body: Container(
@@ -62,6 +64,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 parent: BouncingScrollPhysics(),
               ),
               children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 820),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
               Text(
                 'Settings',
                 style: TextStyle(
@@ -188,7 +196,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       color: AppColors.neonHighlight),
                   title: const Text('Rate & Review App'),
                   subtitle: Text(
-                    'Enjoying ${BrandConfigService.instance.appName}? Leave a 5-star review on Google Play',
+                    isWindows
+                        ? 'Enjoying ${BrandConfigService.instance.appName}? Leave a 5-star review on Microsoft Store'
+                        : 'Enjoying ${BrandConfigService.instance.appName}? Leave a 5-star review on Google Play',
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                   trailing: const Icon(Icons.chevron_right, color: Colors.white),
@@ -210,7 +220,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     final origin = box != null
                         ? box.localToGlobal(Offset.zero) & box.size
                         : null;
-                    const appUrl = AppStrings.playStoreUrl;
+                    final appUrl = isWindows
+                        ? AppStrings.officialWebsiteUrl
+                        : AppStrings.playStoreUrl;
                     final shareText = '🎵 ${brand.appFullName}\n'
                         '${brand.appTagline} • ${brand.appTaglineEn}\n\n'
                         'Tune in to 24x7 non-stop Tamil FM radio stations live:\n'
@@ -228,11 +240,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       color: AppColors.primaryPurple),
                   title: Text(BrandConfigService.instance.appFullName),
                   subtitle: Text(
-                    'Version ${BrandConfigService.instance.version} • ${BrandConfigService.instance.author}\n${BrandConfigService.instance.appTagline}',
+                    'Version ${BrandConfigService.instance.version} • ${BrandConfigService.instance.author}\n${isWindows ? 'Microsoft Store Edition • ' : ''}${BrandConfigService.instance.appTagline}',
                     style: TextStyle(color: AppColors.textSecondary),
                   ),
                 ),
               ]),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
