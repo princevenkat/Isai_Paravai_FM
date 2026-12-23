@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
-import '../../core/constants/app_colors.dart';
 
 /// macOS-style integrated dark title bar for desktop windows.
 class MacWindowTitleBar extends StatefulWidget {
@@ -34,10 +33,12 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
   }
 
   Future<void> _syncMaximizedState() async {
-    final max = await windowManager.isMaximized();
-    if (mounted && max != _isMaximized) {
-      setState(() => _isMaximized = max);
-    }
+    try {
+      final max = await windowManager.isMaximized();
+      if (mounted && max != _isMaximized) {
+        setState(() => _isMaximized = max);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -51,24 +52,26 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
   }
 
   Future<void> _toggleMaximize() async {
-    if (await windowManager.isMaximized()) {
-      await windowManager.unmaximize();
-    } else {
-      await windowManager.maximize();
-    }
+    try {
+      if (await windowManager.isMaximized()) {
+        await windowManager.unmaximize();
+      } else {
+        await windowManager.maximize();
+      }
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.mainBackground,
+      color: const Color(0xFF1B0636),
       child: Container(
         height: 36,
         decoration: BoxDecoration(
-          color: AppColors.mainBackground,
+          color: const Color(0xFF1B0636),
           border: Border(
             bottom: BorderSide(
-              color: AppColors.cardBorder.withAlpha(90),
+              color: Colors.white.withAlpha(24),
               width: 1,
             ),
           ),
@@ -80,7 +83,11 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
-                onPanStart: (_) => windowManager.startDragging(),
+                onPanStart: (_) {
+                  try {
+                    windowManager.startDragging();
+                  } catch (_) {}
+                },
                 onDoubleTap: _toggleMaximize,
                 child: const SizedBox.expand(),
               ),
@@ -103,7 +110,7 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
                   Text(
                     widget.title,
                     style: TextStyle(
-                      color: AppColors.textPrimary.withAlpha(220),
+                      color: Colors.white.withAlpha(235),
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
@@ -117,41 +124,53 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
             // macOS traffic-light window controls on the left
             Positioned(
               left: 14,
-              child: MouseRegion(
-                onEnter: (_) => setState(() => _hoveringControls = true),
-                onExit: (_) => setState(() => _hoveringControls = false),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _TrafficLightButton(
-                      color: const Color(0xFFFF5F57),
-                      borderColor: const Color(0xFFE0443E),
-                      icon: Icons.close_rounded,
-                      showIcon: _hoveringControls,
-                      tooltip: 'Close',
-                      onTap: () => windowManager.close(),
-                    ),
-                    const SizedBox(width: 8),
-                    _TrafficLightButton(
-                      color: const Color(0xFFFEBC2E),
-                      borderColor: const Color(0xFFD89E24),
-                      icon: Icons.remove_rounded,
-                      showIcon: _hoveringControls,
-                      tooltip: 'Minimize',
-                      onTap: () => windowManager.minimize(),
-                    ),
-                    const SizedBox(width: 8),
-                    _TrafficLightButton(
-                      color: const Color(0xFF28C840),
-                      borderColor: const Color(0xFF1AAB29),
-                      icon: _isMaximized
-                          ? Icons.close_fullscreen_rounded
-                          : Icons.open_in_full_rounded,
-                      showIcon: _hoveringControls,
-                      tooltip: _isMaximized ? 'Restore' : 'Maximize',
-                      onTap: _toggleMaximize,
-                    ),
-                  ],
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: MouseRegion(
+                  onEnter: (_) => setState(() => _hoveringControls = true),
+                  onExit: (_) => setState(() => _hoveringControls = false),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _TrafficLightButton(
+                        color: const Color(0xFFFF5F57),
+                        borderColor: const Color(0xFFE0443E),
+                        icon: Icons.close_rounded,
+                        showIcon: _hoveringControls,
+                        tooltip: 'Close',
+                        onTap: () {
+                          try {
+                            windowManager.close();
+                          } catch (_) {}
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _TrafficLightButton(
+                        color: const Color(0xFFFEBC2E),
+                        borderColor: const Color(0xFFD89E24),
+                        icon: Icons.remove_rounded,
+                        showIcon: _hoveringControls,
+                        tooltip: 'Minimize',
+                        onTap: () {
+                          try {
+                            windowManager.minimize();
+                          } catch (_) {}
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _TrafficLightButton(
+                        color: const Color(0xFF28C840),
+                        borderColor: const Color(0xFF1AAB29),
+                        icon: _isMaximized
+                            ? Icons.close_fullscreen_rounded
+                            : Icons.open_in_full_rounded,
+                        showIcon: _hoveringControls,
+                        tooltip: _isMaximized ? 'Restore' : 'Maximize',
+                        onTap: _toggleMaximize,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
