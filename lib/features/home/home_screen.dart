@@ -1297,16 +1297,24 @@ class _DesktopScrollableCarouselState
           list,
           if (_canScrollLeft)
             Positioned(
-              left: 6,
-              child: _carouselArrowButton(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 72,
+              child: _edgeArrowStripe(
+                isLeft: true,
                 icon: Icons.chevron_left_rounded,
                 onTap: () => _scrollBy(-520),
               ),
             ),
           if (_canScrollRight)
             Positioned(
-              right: 6,
-              child: _carouselArrowButton(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 72,
+              child: _edgeArrowStripe(
+                isLeft: false,
                 icon: Icons.chevron_right_rounded,
                 onTap: () => _scrollBy(520),
               ),
@@ -1316,25 +1324,58 @@ class _DesktopScrollableCarouselState
     );
   }
 
-  Widget _carouselArrowButton({
+  Widget _edgeArrowStripe({
+    required bool isLeft,
     required IconData icon,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: AppColors.mainBackground.withAlpha(205),
-      shape: const CircleBorder(),
-      elevation: 4,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.cardBorder),
+    return IgnorePointer(
+      ignoring: false,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+            end: isLeft ? Alignment.centerRight : Alignment.centerLeft,
+            colors: [
+              AppColors.mainBackground.withAlpha(242),
+              AppColors.mainBackground.withAlpha(175),
+              AppColors.mainBackground.withAlpha(0),
+            ],
+            stops: const [0.0, 0.55, 1.0],
           ),
-          child: Icon(icon, color: Colors.white, size: 22),
+        ),
+        alignment: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+        padding: EdgeInsets.only(left: isLeft ? 8 : 0, right: isLeft ? 0 : 8),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: AppColors.primaryGradient,
+                border: Border.all(
+                  color: AppColors.neonHighlight.withAlpha(210),
+                  width: 1.3,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(160),
+                    blurRadius: 12,
+                  ),
+                  BoxShadow(
+                    color: AppColors.primaryPurple.withAlpha(120),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: Icon(icon, color: Colors.white, size: 26),
+            ),
+          ),
         ),
       ),
     );
