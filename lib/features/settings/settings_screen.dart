@@ -58,28 +58,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ref.refresh(allStationsProvider.future),
               ]);
             },
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isDesktopWide = constraints.maxWidth >= 740;
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: isDesktopWide
-                          ? (constraints.maxHeight - 116).clamp(0.0, double.infinity)
-                          : 0.0,
-                    ),
-                    child: Center(
-                      heightFactor: isDesktopWide ? null : 1.0,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              child: Center(
+                heightFactor: 1.0,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
               Text(
                 'Settings',
                 style: TextStyle(
@@ -253,13 +244,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ]),
               ],
-                          ],
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
-                );
-              },
+                ),
+              ),
             ),
         ),
       ),
