@@ -122,9 +122,9 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
                 ],
               ),
             ),
-            // macOS traffic-light window controls on the left
+            // Window controls on the right side (Minimize, Maximize, Close)
             Positioned(
-              left: 14,
+              right: 14,
               top: 0,
               bottom: 0,
               child: Center(
@@ -134,19 +134,6 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _TrafficLightButton(
-                        color: const Color(0xFFFF5F57),
-                        borderColor: const Color(0xFFE0443E),
-                        icon: Icons.close_rounded,
-                        showIcon: _hoveringControls,
-                        tooltip: 'Close',
-                        onTap: () {
-                          try {
-                            windowManager.close();
-                          } catch (_) {}
-                        },
-                      ),
-                      const SizedBox(width: 8),
                       _TrafficLightButton(
                         color: const Color(0xFFFEBC2E),
                         borderColor: const Color(0xFFD89E24),
@@ -169,6 +156,19 @@ class _MacWindowTitleBarState extends State<MacWindowTitleBar>
                         showIcon: _hoveringControls,
                         tooltip: _isMaximized ? 'Restore' : 'Maximize',
                         onTap: _toggleMaximize,
+                      ),
+                      const SizedBox(width: 8),
+                      _TrafficLightButton(
+                        color: const Color(0xFFFF5F57),
+                        borderColor: const Color(0xFFE0443E),
+                        icon: Icons.close_rounded,
+                        showIcon: _hoveringControls,
+                        tooltip: 'Close',
+                        onTap: () {
+                          try {
+                            windowManager.close();
+                          } catch (_) {}
+                        },
                       ),
                     ],
                   ),
