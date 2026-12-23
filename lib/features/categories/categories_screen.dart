@@ -564,23 +564,24 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= 740) {
+          final crossAxisCount =
+              ((constraints.maxWidth - 40 + 14) / (196 + 14)).floor().clamp(2, 12);
           return GridView.builder(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 460,
-              mainAxisExtent: 100,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              mainAxisExtent: 276,
               crossAxisSpacing: 14,
-              mainAxisSpacing: 4,
+              mainAxisSpacing: 14,
             ),
             itemCount: stations.length,
             itemBuilder: (context, index) {
               final station = stations[index];
               return StationCard(
                 station: station,
-                isHorizontal: true,
                 onTap: () {
                   final player = ref.read(radioPlayerServiceProvider);
                   if (player.state.currentStation?.id == station.id) {
