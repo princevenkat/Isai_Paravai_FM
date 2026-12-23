@@ -200,9 +200,9 @@ class _TrafficLightButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      waitDuration: const Duration(milliseconds: 500),
+    return Semantics(
+      button: true,
+      label: tooltip,
       child: GestureDetector(
         onTap: onTap,
         child: Container(
