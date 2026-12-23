@@ -39,24 +39,29 @@ class RadioAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> Function()? onPreviousStation;
 
   RadioAudioHandler() {
-    _pipeline = AudioPipeline(
-      androidAudioEffects: [_equalizer, _loudnessEnhancer],
-    );
-    // Explicitly disable offload scheduling so Android audio effects are not bypassed by DSP offload.
-    // Also disable handleInterruptions so just_audio does not auto-play on focus restoration when paused.
-    _player = AudioPlayer(
-      audioPipeline: _pipeline,
-      androidOffloadSchedulingEnabled: false,
-      handleInterruptions: false,
-      audioLoadConfiguration: const AudioLoadConfiguration(
-        androidLoadControl: AndroidLoadControl(
-          minBufferDuration: Duration(seconds: 12),
-          maxBufferDuration: Duration(seconds: 40),
-          bufferForPlaybackDuration: Duration(milliseconds: 900),
-          bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2000),
+    if (!kIsWeb && Platform.isAndroid) {
+      _pipeline = AudioPipeline(
+        androidAudioEffects: [_equalizer, _loudnessEnhancer],
+      );
+      // Explicitly disable offload scheduling so Android audio effects are not bypassed by DSP offload.
+      // Also disable handleInterruptions so just_audio does not auto-play on focus restoration when paused.
+      _player = AudioPlayer(
+        audioPipeline: _pipeline,
+        androidOffloadSchedulingEnabled: false,
+        handleInterruptions: false,
+        audioLoadConfiguration: const AudioLoadConfiguration(
+          androidLoadControl: AndroidLoadControl(
+            minBufferDuration: Duration(seconds: 12),
+            maxBufferDuration: Duration(seconds: 40),
+            bufferForPlaybackDuration: Duration(milliseconds: 900),
+            bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2000),
+          ),
         ),
-      ),
-    );
+      );
+    } else {
+      _pipeline = AudioPipeline();
+      _player = AudioPlayer(handleInterruptions: false);
+    }
     _init();
   }
 

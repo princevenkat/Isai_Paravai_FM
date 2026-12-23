@@ -157,8 +157,9 @@ class _ScaffoldWithBottomNavState extends ConsumerState<ScaffoldWithBottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(brandConfigProvider);
+    final brand = ref.watch(brandConfigProvider);
     final selectedIndex = _calculateSelectedIndex(context);
+    final isWideDesktop = MediaQuery.of(context).size.width >= 820;
 
     return PopScope(
       canPop: false,
@@ -167,62 +168,145 @@ class _ScaffoldWithBottomNavState extends ConsumerState<ScaffoldWithBottomNav> {
         _handleSystemBack(selectedIndex);
       },
       child: Scaffold(
-        body: Stack(
+        body: Row(
           children: [
-            Positioned.fill(child: widget.child),
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: MiniPlayer(),
+            if (isWideDesktop)
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.secondaryBackground,
+                  border: Border(
+                    right: BorderSide(color: AppColors.cardBorder, width: 1),
+                  ),
+                ),
+                child: NavigationRail(
+                  backgroundColor: Colors.transparent,
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: (idx) => _onItemTapped(idx, context),
+                  labelType: NavigationRailLabelType.all,
+                  indicatorColor: AppColors.primaryPurple.withAlpha(70),
+                  selectedIconTheme: IconThemeData(color: AppColors.brightGold),
+                  unselectedIconTheme:
+                      IconThemeData(color: AppColors.textSecondary),
+                  selectedLabelTextStyle: TextStyle(
+                    color: AppColors.brightGold,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelTextStyle: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
+                  leading: Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 16),
+                    child: Tooltip(
+                      message: brand.appFullName,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset(
+                          'assets/images/app_logo_full.png',
+                          width: 40,
+                          height: 40,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Icon(
+                            Icons.radio,
+                            color: AppColors.brightGold,
+                            size: 30,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  destinations: const [
+                    NavigationRailDestination(
+                      icon: Icon(Icons.radio_outlined),
+                      selectedIcon: Icon(Icons.radio),
+                      label: Text(AppStrings.navHome),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.grid_view_outlined),
+                      selectedIcon: Icon(Icons.grid_view_rounded),
+                      label: Text(AppStrings.navCategories),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.explore_outlined),
+                      selectedIcon: Icon(Icons.explore),
+                      label: Text(AppStrings.navExplore),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.favorite_outline_rounded),
+                      selectedIcon: Icon(Icons.favorite_rounded),
+                      label: Text(AppStrings.navFavorites),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings),
+                      label: Text(AppStrings.navSettings),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: widget.child),
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: MiniPlayer(),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.secondaryBackground,
-          border: Border(
-            top: BorderSide(color: AppColors.cardBorder, width: 1),
-          ),
-        ),
-        child: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: AppColors.secondaryBackground,
-          selectedItemColor: AppColors.brightGold,
-          unselectedItemColor: AppColors.textSecondary,
-          selectedFontSize: 11,
-          unselectedFontSize: 11,
-          currentIndex: selectedIndex,
-          onTap: (index) => _onItemTapped(index, context),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.radio_outlined),
-              activeIcon: Icon(Icons.radio),
-              label: AppStrings.navHome,
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.grid_view_outlined),
-              activeIcon: Icon(Icons.grid_view_rounded),
-              label: AppStrings.navCategories,
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.explore_outlined),
-              activeIcon: Icon(Icons.explore),
-              label: AppStrings.navExplore,
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.favorite_outline_rounded),
-              activeIcon: Icon(Icons.favorite_rounded),
-              label: AppStrings.navFavorites,
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
-              activeIcon: Icon(Icons.settings),
-              label: AppStrings.navSettings,
-            ),
-          ],
-        ),
-      ),
+        bottomNavigationBar: isWideDesktop
+            ? null
+            : Container(
+                decoration: BoxDecoration(
+                  color: AppColors.secondaryBackground,
+                  border: Border(
+                    top: BorderSide(color: AppColors.cardBorder, width: 1),
+                  ),
+                ),
+                child: BottomNavigationBar(
+                  type: BottomNavigationBarType.fixed,
+                  backgroundColor: AppColors.secondaryBackground,
+                  selectedItemColor: AppColors.brightGold,
+                  unselectedItemColor: AppColors.textSecondary,
+                  selectedFontSize: 11,
+                  unselectedFontSize: 11,
+                  currentIndex: selectedIndex,
+                  onTap: (index) => _onItemTapped(index, context),
+                  items: const [
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.radio_outlined),
+                      activeIcon: Icon(Icons.radio),
+                      label: AppStrings.navHome,
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.grid_view_outlined),
+                      activeIcon: Icon(Icons.grid_view_rounded),
+                      label: AppStrings.navCategories,
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.explore_outlined),
+                      activeIcon: Icon(Icons.explore),
+                      label: AppStrings.navExplore,
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.favorite_outline_rounded),
+                      activeIcon: Icon(Icons.favorite_rounded),
+                      label: AppStrings.navFavorites,
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(Icons.settings_outlined),
+                      activeIcon: Icon(Icons.settings),
+                      label: AppStrings.navSettings,
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }

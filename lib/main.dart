@@ -1,7 +1,10 @@
+import 'dart:io';
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'app/app.dart';
 import 'services/analytics/analytics_service.dart';
 import 'services/audio/radio_audio_handler.dart';
@@ -12,6 +15,14 @@ import 'shared/providers/radio_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize desktop audio engine (Windows / Linux) for just_audio
+  if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
+    JustAudioMediaKit.ensureInitialized(
+      windows: true,
+      linux: true,
+    );
+  }
 
   // Bound in-memory decoded bitmap cache to avoid RAM spikes from high-res station art
   PaintingBinding.instance.imageCache.maximumSize = 100;
