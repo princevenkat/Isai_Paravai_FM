@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:window_manager/window_manager.dart';
 import 'app/app.dart';
 import 'services/analytics/analytics_service.dart';
 import 'services/audio/radio_audio_handler.dart';
@@ -16,12 +17,26 @@ import 'shared/providers/radio_providers.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize desktop audio engine (Windows / Linux) for just_audio
+  // Initialize desktop audio engine (Windows / Linux) and Mac-style window
   if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
     JustAudioMediaKit.ensureInitialized(
       windows: true,
       linux: true,
     );
+  }
+  if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+    await windowManager.ensureInitialized();
+    const windowOptions = WindowOptions(
+      minimumSize: Size(420, 680),
+      center: true,
+      backgroundColor: Color(0xFF140426),
+      titleBarStyle: TitleBarStyle.hidden,
+      windowButtonVisibility: false,
+    );
+    await windowManager.waitUntilReadyToShow(windowOptions, () async {
+      await windowManager.show();
+      await windowManager.focus();
+    });
   }
 
   // Bound in-memory decoded bitmap cache to avoid RAM spikes from high-res station art

@@ -1,0 +1,209 @@
+import 'package:flutter/material.dart';
+import 'package:window_manager/window_manager.dart';
+import '../../core/constants/app_colors.dart';
+
+/// macOS-style integrated dark title bar for desktop windows.
+class MacWindowTitleBar extends StatefulWidget {
+  final String title;
+
+  const MacWindowTitleBar({
+    super.key,
+    required this.title,
+  });
+
+  @override
+  State<MacWindowTitleBar> createState() => _MacWindowTitleBarState();
+}
+
+class _MacWindowTitleBarState extends State<MacWindowTitleBar>
+    with WindowListener {
+  bool _hoveringControls = false;
+  bool _isMaximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    _syncMaximizedState();
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  Future<void> _syncMaximizedState() async {
+    final max = await windowManager.isMaximized();
+    if (mounted && max != _isMaximized) {
+      setState(() => _isMaximized = max);
+    }
+  }
+
+  @override
+  void onWindowMaximize() {
+    if (mounted) setState(() => _isMaximized = true);
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    if (mounted) setState(() => _isMaximized = false);
+  }
+
+  Future<void> _toggleMaximize() async {
+    if (await windowManager.isMaximized()) {
+      await windowManager.unmaximize();
+    } else {
+      await windowManager.maximize();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.mainBackground,
+      child: Container(
+        height: 36,
+        decoration: BoxDecoration(
+          color: AppColors.mainBackground,
+          border: Border(
+            bottom: BorderSide(
+              color: AppColors.cardBorder.withAlpha(90),
+              width: 1,
+            ),
+          ),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Full-width drag & double-click maximize area
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onPanStart: (_) => windowManager.startDragging(),
+                onDoubleTap: _toggleMaximize,
+                child: const SizedBox.expand(),
+              ),
+            ),
+            // Centered app title & icon (non-interactive so dragging works)
+            IgnorePointer(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.asset(
+                      'assets/images/app_logo_full.png',
+                      width: 16,
+                      height: 16,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.title,
+                    style: TextStyle(
+                      color: AppColors.textPrimary.withAlpha(220),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            // macOS traffic-light window controls on the left
+            Positioned(
+              left: 14,
+              child: MouseRegion(
+                onEnter: (_) => setState(() => _hoveringControls = true),
+                onExit: (_) => setState(() => _hoveringControls = false),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _TrafficLightButton(
+                      color: const Color(0xFFFF5F57),
+                      borderColor: const Color(0xFFE0443E),
+                      icon: Icons.close_rounded,
+                      showIcon: _hoveringControls,
+                      tooltip: 'Close',
+                      onTap: () => windowManager.close(),
+                    ),
+                    const SizedBox(width: 8),
+                    _TrafficLightButton(
+                      color: const Color(0xFFFEBC2E),
+                      borderColor: const Color(0xFFD89E24),
+                      icon: Icons.remove_rounded,
+                      showIcon: _hoveringControls,
+                      tooltip: 'Minimize',
+                      onTap: () => windowManager.minimize(),
+                    ),
+                    const SizedBox(width: 8),
+                    _TrafficLightButton(
+                      color: const Color(0xFF28C840),
+                      borderColor: const Color(0xFF1AAB29),
+                      icon: _isMaximized
+                          ? Icons.close_fullscreen_rounded
+                          : Icons.open_in_full_rounded,
+                      showIcon: _hoveringControls,
+                      tooltip: _isMaximized ? 'Restore' : 'Maximize',
+                      onTap: _toggleMaximize,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TrafficLightButton extends StatelessWidget {
+  final Color color;
+  final Color borderColor;
+  final IconData icon;
+  final bool showIcon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _TrafficLightButton({
+    required this.color,
+    required this.borderColor,
+    required this.icon,
+    required this.showIcon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 500),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 13,
+          height: 13,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: borderColor, width: 0.7),
+          ),
+          alignment: Alignment.center,
+          child: showIcon
+              ? Icon(
+                  icon,
+                  size: 9,
+                  color: const Color(0xFF3A0E0E).withAlpha(210),
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+}

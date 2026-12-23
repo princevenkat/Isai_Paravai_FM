@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -5,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../services/storage/review_service.dart';
 import '../shared/providers/radio_providers.dart';
 import '../shared/widgets/mac_scroll_behavior.dart';
+import '../shared/widgets/mac_window_title_bar.dart';
 import 'router.dart';
 
 class TamilRadioApp extends ConsumerStatefulWidget {
@@ -71,6 +73,20 @@ class _TamilRadioAppState extends ConsumerState<TamilRadioApp> with WidgetsBindi
       debugShowCheckedModeBanner: false,
       theme: AppTheme.getThemeWithBranding(brand),
       scrollBehavior: const MacLikeScrollBehavior(),
+      builder: (context, child) {
+        if (child == null) return const SizedBox.shrink();
+        final isDesktop = !kIsWeb &&
+            (defaultTargetPlatform == TargetPlatform.windows ||
+                defaultTargetPlatform == TargetPlatform.linux ||
+                defaultTargetPlatform == TargetPlatform.macOS);
+        if (!isDesktop) return child;
+        return Column(
+          children: [
+            MacWindowTitleBar(title: brand.appFullName),
+            Expanded(child: child),
+          ],
+        );
+      },
       routerConfig: appRouter,
     );
   }
