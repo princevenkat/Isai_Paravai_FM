@@ -326,26 +326,76 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                 ),
                               ),
                             )
-                          : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
-                              physics: const AlwaysScrollableScrollPhysics(
-                                parent: BouncingScrollPhysics(),
-                              ),
-                              itemCount: list.length,
-                              itemBuilder: (context, index) {
-                                final station = list[index];
-                                return StationCard(
-                                  station: station,
-                                  isHorizontal: true,
-                                  onTap: () {
-                                    final player =
-                                        ref.read(radioPlayerServiceProvider);
-                                    if (player.state.currentStation?.id ==
-                                        station.id) {
-                                      player.togglePlayPause();
-                                    } else {
-                                      player.playStation(station);
-                                    }
+                          : LayoutBuilder(
+                              builder: (context, constraints) {
+                                if (constraints.maxWidth >= 740) {
+                                  return GridView.builder(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      20,
+                                      10,
+                                      20,
+                                      100,
+                                    ),
+                                    physics: const AlwaysScrollableScrollPhysics(
+                                      parent: BouncingScrollPhysics(),
+                                    ),
+                                    gridDelegate:
+                                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                                      maxCrossAxisExtent: 460,
+                                      mainAxisExtent: 100,
+                                      crossAxisSpacing: 14,
+                                      mainAxisSpacing: 4,
+                                    ),
+                                    itemCount: list.length,
+                                    itemBuilder: (context, index) {
+                                      final station = list[index];
+                                      return StationCard(
+                                        station: station,
+                                        isHorizontal: true,
+                                        onTap: () {
+                                          final player = ref.read(
+                                            radioPlayerServiceProvider,
+                                          );
+                                          if (player.state.currentStation?.id ==
+                                              station.id) {
+                                            player.togglePlayPause();
+                                          } else {
+                                            player.playStation(station);
+                                          }
+                                        },
+                                      );
+                                    },
+                                  );
+                                }
+
+                                return ListView.builder(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    10,
+                                    20,
+                                    100,
+                                  ),
+                                  physics: const AlwaysScrollableScrollPhysics(
+                                    parent: BouncingScrollPhysics(),
+                                  ),
+                                  itemCount: list.length,
+                                  itemBuilder: (context, index) {
+                                    final station = list[index];
+                                    return StationCard(
+                                      station: station,
+                                      isHorizontal: true,
+                                      onTap: () {
+                                        final player = ref.read(
+                                          radioPlayerServiceProvider,
+                                        );
+                                        if (player.state.currentStation?.id ==
+                                            station.id) {
+                                          player.togglePlayPause();
+                                        } else {
+                                          player.playStation(station);
+                                        }
+                                      },
+                                    );
                                   },
                                 );
                               },
