@@ -314,19 +314,31 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-      physics: const AlwaysScrollableScrollPhysics(
-        parent: BouncingScrollPhysics(),
-      ),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        childAspectRatio: 2.8,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-      ),
-      itemCount: filteredCategories.length,
-      itemBuilder: (context, index) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktopWide = constraints.maxWidth >= 740;
+        final gridDelegate = isDesktopWide
+            ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 320,
+                childAspectRatio: 2.55,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 14,
+              )
+            : const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 2.8,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              );
+
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          gridDelegate: gridDelegate,
+          itemCount: filteredCategories.length,
+          itemBuilder: (context, index) {
         final cat = filteredCategories[index];
         final gradientColors = _getCategoryGradient(index);
         final hasBgImage = cat.imageUrl.isNotEmpty;
@@ -486,6 +498,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             ),
           ),
         );
+          },
+        );
       },
     );
   }
@@ -547,24 +561,59 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 100),
-      physics: const AlwaysScrollableScrollPhysics(
-        parent: BouncingScrollPhysics(),
-      ),
-      itemCount: stations.length,
-      itemBuilder: (context, index) {
-        final station = stations[index];
-        return StationCard(
-          station: station,
-          isHorizontal: true,
-          onTap: () {
-            final player = ref.read(radioPlayerServiceProvider);
-            if (player.state.currentStation?.id == station.id) {
-              player.togglePlayPause();
-            } else {
-              player.playStation(station);
-            }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 740) {
+          return GridView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 460,
+              mainAxisExtent: 100,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 4,
+            ),
+            itemCount: stations.length,
+            itemBuilder: (context, index) {
+              final station = stations[index];
+              return StationCard(
+                station: station,
+                isHorizontal: true,
+                onTap: () {
+                  final player = ref.read(radioPlayerServiceProvider);
+                  if (player.state.currentStation?.id == station.id) {
+                    player.togglePlayPause();
+                  } else {
+                    player.playStation(station);
+                  }
+                },
+              );
+            },
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 100),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          itemCount: stations.length,
+          itemBuilder: (context, index) {
+            final station = stations[index];
+            return StationCard(
+              station: station,
+              isHorizontal: true,
+              onTap: () {
+                final player = ref.read(radioPlayerServiceProvider);
+                if (player.state.currentStation?.id == station.id) {
+                  player.togglePlayPause();
+                } else {
+                  player.playStation(station);
+                }
+              },
+            );
           },
         );
       },
