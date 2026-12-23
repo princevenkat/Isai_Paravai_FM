@@ -138,8 +138,12 @@ class StationCard extends ConsumerWidget {
     }
 
     // Vertical card layout for grids / horizontal carousels
+    final isDesktopWide = MediaQuery.of(context).size.width >= 820;
+    final double cardWidth = isDesktopWide ? 196 : 154;
+    final double artSize = isDesktopWide ? 172 : 134;
+
     return Container(
-      width: 154,
+      width: cardWidth,
       decoration: BoxDecoration(
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(18),
@@ -164,14 +168,14 @@ class StationCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.all(isDesktopWide ? 12 : 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Stack(
                   children: [
-                    _buildArtwork(size: 134, isPlaying: isPlayingThis),
+                    _buildArtwork(size: artSize, isPlaying: isPlayingThis),
                     Positioned(
                       top: 6,
                       left: 6,
