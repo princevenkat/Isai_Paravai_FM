@@ -1048,14 +1048,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }) {
     if (stations.isEmpty) return const SizedBox.shrink();
 
-    final isWideDesktop = MediaQuery.of(context).size.width >= 820;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isWideDesktop = screenWidth >= 820;
     final double cardHeight = isWideDesktop ? 276 : 236;
+    final double cardWidth = isWideDesktop ? 196 : 154;
     const double rowGap = 12;
     final effectiveRows =
         (!isWideDesktop && rows == 2 && stations.length >= 4) ? 2 : 1;
     final columnCount = effectiveRows == 2
         ? (stations.length / 2).ceil()
         : stations.length;
+    final availableListWidth = screenWidth - (isWideDesktop ? 80 : 0) - 40;
+    final requiredListWidth =
+        columnCount * cardWidth + (columnCount > 1 ? (columnCount - 1) * 14 : 0);
+    final hasOverflow = requiredListWidth > availableListWidth;
 
     Widget buildStationCard(RadioStation station) {
       return SizedBox(
@@ -1149,17 +1155,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ],
                   ),
                 ),
-                TextButton(
-                  onPressed: onSeeAll,
-                  child: Text(
-                    'See all',
-                    style: TextStyle(
-                      color: accentColor ?? AppColors.neonHighlight,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                if (hasOverflow)
+                  TextButton(
+                    onPressed: onSeeAll,
+                    child: Text(
+                      'See all',
+                      style: TextStyle(
+                        color: accentColor ?? AppColors.neonHighlight,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
