@@ -570,31 +570,80 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       background: radial-gradient(circle at 50% -20%, #3D005E 0%, #0D001A 70%);
       font-family: 'Plus Jakarta Sans', sans-serif;
       color: var(--text);
-      min-height: 100vh;
+      height: 100vh;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 20px 16px 120px;
+      padding: 18px 22px 96px;
     }
     .player-container {
       width: 100%;
-      max-width: 760px;
+      max-width: 1240px;
+      height: 100%;
       margin: 0 auto;
-      transition: max-width 0.25s ease;
-    }
-    .player-container.with-lyrics {
-      max-width: 1120px;
     }
     .content-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: 360px minmax(0, 1fr);
       gap: 20px;
-      align-items: start;
+      height: 100%;
+      align-items: stretch;
     }
-    @media (min-width: 980px) {
-      .player-container.with-lyrics .content-grid {
-        grid-template-columns: 1.05fr 0.95fr;
-      }
+    .player-container.with-lyrics .content-grid {
+      grid-template-columns: 310px minmax(0, 1fr) 390px;
+    }
+    .left-pane {
+      height: 100%;
+      min-height: 0;
+      display: flex;
+    }
+    .right-pane {
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      backdrop-filter: blur(16px);
+      overflow: hidden;
+    }
+    .track-search-bar {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: rgba(13, 0, 26, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .track-search-input {
+      flex: 1;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+    .track-search-input:focus { border-color: var(--pink); }
+    .track-search-count {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    .track-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .track-list::-webkit-scrollbar { width: 6px; }
+    .track-list::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.16);
+      border-radius: 3px;
     }
     .lyrics-panel {
       display: none;
@@ -605,12 +654,28 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       box-shadow: 0 10px 40px rgba(0,0,0,0.45);
       overflow: hidden;
       flex-direction: column;
-      height: 520px;
-      position: sticky;
-      top: 20px;
+      height: 100%;
+      min-height: 0;
     }
     .lyrics-panel.open {
       display: flex;
+    }
+    @media (max-width: 920px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+        padding: 16px 14px 115px;
+      }
+      .player-container { height: auto; }
+      .content-grid,
+      .player-container.with-lyrics .content-grid {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+      .left-pane, .right-pane { height: auto; }
+      .track-list { max-height: 55vh; }
+      .lyrics-panel { height: 420px; }
     }
     .lyrics-header {
       padding: 16px 20px;
@@ -748,32 +813,36 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       box-shadow: 0 0 12px rgba(230,0,126,0.45);
     }
     .header-card {
+      width: 100%;
+      height: 100%;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 24px;
+      padding: 22px;
       backdrop-filter: blur(16px);
       box-shadow: 0 10px 40px rgba(0,0,0,0.5), 0 0 30px rgba(230,0,126,0.15);
       display: flex;
-      gap: 20px;
+      flex-direction: column;
       align-items: center;
-      margin-bottom: 20px;
-      flex-wrap: wrap;
+      text-align: center;
+      gap: 16px;
+      overflow-y: auto;
     }
     .album-art {
-      width: 110px;
-      height: 110px;
-      border-radius: 16px;
+      width: 100%;
+      max-width: 240px;
+      aspect-ratio: 1 / 1;
+      border-radius: 18px;
       object-fit: cover;
       background: linear-gradient(135deg, #E6007E, #FFD21F);
-      box-shadow: 0 8px 24px rgba(230,0,126,0.4);
+      box-shadow: 0 10px 28px rgba(230,0,126,0.4);
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 40px;
+      font-size: 56px;
     }
-    .header-info { flex: 1; min-width: 200px; }
+    .header-info { width: 100%; }
     .badge {
       display: inline-block;
       padding: 4px 10px;
@@ -786,9 +855,9 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       text-transform: uppercase;
       margin-bottom: 8px;
     }
-    h1 { font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 6px; }
-    p.desc { font-size: 13px; color: var(--text-muted); line-height: 1.4; margin-bottom: 14px; }
-    .actions-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+    h1 { font-size: 21px; font-weight: 800; color: #fff; margin-bottom: 6px; line-height: 1.25; }
+    p.desc { font-size: 12.5px; color: var(--text-muted); line-height: 1.45; margin-bottom: 16px; }
+    .actions-bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
     .btn {
       padding: 9px 18px;
       border-radius: 12px;
@@ -813,13 +882,6 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       border: 1px solid rgba(255,255,255,0.15);
     }
     .btn-secondary:hover { background: rgba(255,255,255,0.15); }
-    .track-list {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      backdrop-filter: blur(16px);
-      overflow: hidden;
-    }
     .track-row {
       display: flex;
       align-items: center;
@@ -947,34 +1009,42 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
   <div id="toast" class="toast">Link Copied!</div>
 
   <div class="player-container" id="player-container">
-    <div class="header-card">
-      ${col.coverUrl ? `<img src="${col.coverUrl}" class="album-art" alt="Cover">` : `<div class="album-art">🎵</div>`}
-      <div class="header-info">
-        <span class="badge">🔥 ${col.genre || 'Collection'} • ${tracks.length} Tracks</span>
-        <h1>${colName}</h1>
-        <p class="desc">${col.description || 'Continuous playlist powered by Isai Paravai FM.'}</p>
-        <div class="actions-bar">
-          <button class="btn btn-primary" onclick="playTrack(0)">▶ Play All</button>
-          <button class="btn btn-secondary" id="header-lyrics-btn" onclick="toggleLyricsPanel()">📝 Lyrics</button>
-          <button class="btn btn-secondary" onclick="copyM3uUrl()">📋 Copy M3U URL</button>
-          <a href="${rawM3uUrl}" download="${col.slug || 'playlist'}.m3u" class="btn btn-secondary" style="text-decoration:none;">⬇️ Download M3U</a>
+    <div class="content-grid">
+      <div class="left-pane">
+        <div class="header-card">
+          ${col.coverUrl ? `<img src="${col.coverUrl}" class="album-art" alt="Cover">` : `<div class="album-art">🎵</div>`}
+          <div class="header-info">
+            <span class="badge">🔥 ${col.genre || 'Collection'} • ${tracks.length} Tracks</span>
+            <h1>${colName}</h1>
+            <p class="desc">${col.description || 'Continuous playlist powered by Isai Paravai FM.'}</p>
+            <div class="actions-bar">
+              <button class="btn btn-primary" onclick="playTrack(0)">▶ Play All</button>
+              <button class="btn btn-secondary" id="header-lyrics-btn" onclick="toggleLyricsPanel()">📝 Lyrics</button>
+              <button class="btn btn-secondary" onclick="copyM3uUrl()">📋 Copy M3U</button>
+              <a href="${rawM3uUrl}" download="${col.slug || 'playlist'}.m3u" class="btn btn-secondary" style="text-decoration:none;">⬇️ Download</a>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="content-grid">
-      <div class="track-list" id="tracklist-container">
-        ${tracks.map((t, i) => `
-          <div class="track-row" id="track-row-${i}" onclick="playTrack(${i})">
-            <div class="track-num">${i + 1}</div>
-            <div class="track-meta">
-              <div class="track-title">${t.title}</div>
-              <div class="track-artist">${t.artist || 'Isai Paravai'}</div>
+      <div class="right-pane">
+        <div class="track-search-bar">
+          <input type="text" class="track-search-input" id="web-track-search" placeholder="Search ${tracks.length} songs or singers..." oninput="filterWebTracks(this.value)">
+          <span class="track-search-count" id="web-track-count">${tracks.length} songs</span>
+        </div>
+        <div class="track-list" id="tracklist-container">
+          ${tracks.map((t, i) => `
+            <div class="track-row" id="track-row-${i}" onclick="playTrack(${i})">
+              <div class="track-num">${i + 1}</div>
+              <div class="track-meta">
+                <div class="track-title">${t.title}</div>
+                <div class="track-artist">${t.artist || 'Isai Paravai'}</div>
+              </div>
+              ${t.hasLyrics ? `<span class="track-lyrics-tag">Lyrics</span>` : ''}
+              <div class="track-play-btn" id="btn-play-${i}">▶</div>
             </div>
-            ${t.hasLyrics ? `<span class="track-lyrics-tag">Lyrics</span>` : ''}
-            <div class="track-play-btn" id="btn-play-${i}">▶</div>
-          </div>
-        `).join('')}
+          `).join('')}
+        </div>
       </div>
 
       <aside class="lyrics-panel" id="lyrics-panel">
@@ -1189,6 +1259,21 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
           lyricsBody.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
         }
       }
+    }
+
+    function filterWebTracks(query) {
+      const q = (query || '').toLowerCase().trim();
+      let shown = 0;
+      document.querySelectorAll('.track-row').forEach((row, i) => {
+        const t = tracks[i];
+        const match = !q ||
+          (t.title && t.title.toLowerCase().includes(q)) ||
+          (t.artist && t.artist.toLowerCase().includes(q));
+        row.style.display = match ? 'flex' : 'none';
+        if (match) shown++;
+      });
+      const cnt = document.getElementById('web-track-count');
+      if (cnt) cnt.innerText = shown === tracks.length ? tracks.length + ' songs' : shown + ' / ' + tracks.length;
     }
 
     function escapeWebHtml(str) {
