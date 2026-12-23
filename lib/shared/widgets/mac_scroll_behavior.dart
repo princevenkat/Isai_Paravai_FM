@@ -37,7 +37,33 @@ class MacLikeScrollBehavior extends MaterialScrollBehavior {
     Widget child,
     ScrollableDetails details,
   ) {
-    final scrollbar = super.buildScrollbar(context, child, details);
+    final isDesktop = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    if (!isDesktop) {
+      return super.buildScrollbar(context, child, details);
+    }
+
+    final isHorizontal = details.direction == AxisDirection.left ||
+        details.direction == AxisDirection.right;
+    final scrollbar = isHorizontal
+        ? child
+        : RawScrollbar(
+            controller: details.controller,
+            thumbVisibility: false,
+            trackVisibility: false,
+            interactive: true,
+            thickness: 5.0,
+            radius: const Radius.circular(999),
+            crossAxisMargin: 3.0,
+            mainAxisMargin: 6.0,
+            thumbColor: Colors.white.withAlpha(85),
+            fadeDuration: const Duration(milliseconds: 250),
+            timeToFade: const Duration(milliseconds: 900),
+            child: child,
+          );
+
     final isDesktopWheelPlatform = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux);
