@@ -136,24 +136,73 @@ class FavoritesScreen extends ConsumerWidget {
                         );
                       }
 
-                      return ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        itemCount: favorites.length,
-                        itemBuilder: (context, index) {
-                          final station = favorites[index];
-                          return StationCard(
-                            station: station,
-                            isHorizontal: true,
-                            onTap: () {
-                              final player = ref.read(radioPlayerServiceProvider);
-                              if (player.state.currentStation?.id == station.id) {
-                                player.togglePlayPause();
-                              } else {
-                                player.playStation(station);
-                              }
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth >= 740) {
+                            final availableWidth = constraints.maxWidth - 40;
+                            final crossAxisCount =
+                                ((availableWidth + 14) / (196 + 14))
+                                    .floor()
+                                    .clamp(2, 12);
+                            final cellWidth =
+                                (availableWidth - (crossAxisCount - 1) * 14) /
+                                    crossAxisCount;
+                            final mainAxisExtent =
+                                (cellWidth + 80).clamp(276.0, 340.0);
+                            return GridView.builder(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: BouncingScrollPhysics(),
+                              ),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: crossAxisCount,
+                                mainAxisExtent: mainAxisExtent,
+                                crossAxisSpacing: 14,
+                                mainAxisSpacing: 14,
+                              ),
+                              itemCount: favorites.length,
+                              itemBuilder: (context, index) {
+                                final station = favorites[index];
+                                return StationCard(
+                                  station: station,
+                                  onTap: () {
+                                    final player =
+                                        ref.read(radioPlayerServiceProvider);
+                                    if (player.state.currentStation?.id ==
+                                        station.id) {
+                                      player.togglePlayPause();
+                                    } else {
+                                      player.playStation(station);
+                                    }
+                                  },
+                                );
+                              },
+                            );
+                          }
+
+                          return ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            itemCount: favorites.length,
+                            itemBuilder: (context, index) {
+                              final station = favorites[index];
+                              return StationCard(
+                                station: station,
+                                isHorizontal: true,
+                                onTap: () {
+                                  final player =
+                                      ref.read(radioPlayerServiceProvider);
+                                  if (player.state.currentStation?.id ==
+                                      station.id) {
+                                    player.togglePlayPause();
+                                  } else {
+                                    player.playStation(station);
+                                  }
+                                },
+                              );
                             },
                           );
                         },
