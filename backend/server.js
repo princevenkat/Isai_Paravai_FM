@@ -1012,7 +1012,7 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
     <div class="content-grid">
       <div class="left-pane">
         <div class="header-card">
-          ${col.coverUrl ? `<img src="${col.coverUrl}" class="album-art" alt="Cover">` : `<div class="album-art">🎵</div>`}
+          ${col.coverUrl ? `<img id="left-cover-art" src="${col.coverUrl}" class="album-art" alt="Cover" onerror="this.onerror=null;this.src='/assets/logo.png';">` : `<img id="left-cover-art" src="/assets/logo.png" class="album-art" alt="Cover">`}
           <div class="header-info">
             <span class="badge">🔥 ${col.genre || 'Collection'} • ${tracks.length} Tracks</span>
             <h1>${colName}</h1>
@@ -1117,6 +1117,8 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
     const lyricsTrackSub = document.getElementById('lyrics-track-sub');
     const barLyricsBtn = document.getElementById('bar-lyrics-btn');
     const headerLyricsBtn = document.getElementById('header-lyrics-btn');
+    const leftCoverArt = document.getElementById('left-cover-art');
+    const defaultCoverUrl = '${col.coverUrl || '/assets/logo.png'}';
 
     lyricsBody.addEventListener('wheel', () => { lastManualScrollAt = Date.now(); }, { passive: true });
     lyricsBody.addEventListener('touchmove', () => { lastManualScrollAt = Date.now(); }, { passive: true });
@@ -1290,6 +1292,9 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       barTitle.innerText = t.title;
       barArtist.innerText = t.artist || '${colName}';
       playPauseBtn.innerText = '⏸';
+      if (leftCoverArt) {
+        leftCoverArt.src = t.coverUrl || defaultCoverUrl;
+      }
       if (t.hasLyrics && !lyricsOpen) {
         toggleLyricsPanel(true);
       } else if (lyricsOpen) {
@@ -2371,7 +2376,29 @@ const server = http.createServer(async (req, res) => {
         }
         const col = await db.getCollectionByIdOrSlug(idOrSlug, true);
         if (col) {
-          col.coverUrl = sanitizeMediaUrl(col.coverUrl);
+          let resolvedCover = (col.coverUrl || '').trim();
+          if (!resolvedCover && Array.isArray(col.items)) {
+            const withCover = col.items.find(it => (it.coverUrl || '').trim());
+            if (withCover) resolvedCover = withCover.coverUrl.trim();
+          }
+          if (!resolvedCover) {
+            try {
+              const stations = await db.getAllStations();
+              const slugLower = (col.slug || '').toLowerCase();
+              const idLower = (col.id || '').toLowerCase();
+              const nameLower = (col.name || '').toLowerCase().trim();
+              const matchedStation = stations.find(s => {
+                const su = (s.streamUrl || '').toLowerCase();
+                return (slugLower && su.includes(slugLower)) ||
+                  (idLower && su.includes(idLower)) ||
+                  (nameLower && (s.name || '').toLowerCase().trim() === nameLower);
+              });
+              if (matchedStation && matchedStation.logoUrl) {
+                resolvedCover = matchedStation.logoUrl.trim();
+              }
+            } catch (_) {}
+          }
+          col.coverUrl = sanitizeMediaUrl(resolvedCover) || `${getBaseUrl()}/assets/logo.png`;
           const rawUrl = `${getBaseUrl()}${rawRoutePath}?format=raw`;
           const html = renderM3uWebPlayer(col, getBaseUrl(), rawUrl);
           res.writeHead(200, {
