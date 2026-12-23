@@ -227,7 +227,7 @@ class StationCard extends ConsumerWidget {
                       child: Text(
                         station.frequency.isNotEmpty
                             ? station.frequency
-                            : station.category,
+                            : _formatCategoryLabel(station.category),
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 10,
@@ -257,6 +257,14 @@ class StationCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String _formatCategoryLabel(String raw) {
+    final norm = raw.trim().toLowerCase();
+    if (norm == 'my_playlists' || norm == 'my_playlist') return 'Playlist';
+    if (norm == 'tamil_fm') return 'Tamil FM';
+    if (norm == 'old_is_gold') return 'Old is Gold';
+    return raw.replaceAll('_', ' ');
   }
 
   Widget _buildArtwork({required double size, required bool isPlaying}) {

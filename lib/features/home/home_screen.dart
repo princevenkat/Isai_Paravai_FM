@@ -324,31 +324,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Expanded(
                 child: Row(
                   children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primaryPurple.withAlpha(120),
-                            blurRadius: 12,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: logo.isNotEmpty
-                            ? CachedNetworkImage(
-                                imageUrl: logo,
-                                width: 46,
-                                height: 46,
-                                memCacheWidth: 120,
-                                memCacheHeight: 120,
-                                maxWidthDiskCache: 240,
-                                maxHeightDiskCache: 240,
-                                fit: BoxFit.cover,
-                                placeholder: (_, __) => Image.asset(
+                    if (MediaQuery.of(context).size.width < 820) ...[
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primaryPurple.withAlpha(120),
+                              blurRadius: 12,
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: logo.isNotEmpty
+                              ? CachedNetworkImage(
+                                  imageUrl: logo,
+                                  width: 46,
+                                  height: 46,
+                                  memCacheWidth: 120,
+                                  memCacheHeight: 120,
+                                  maxWidthDiskCache: 240,
+                                  maxHeightDiskCache: 240,
+                                  fit: BoxFit.cover,
+                                  placeholder: (_, __) => Image.asset(
+                                    'assets/images/app_logo_full.png',
+                                    width: 46,
+                                    height: 46,
+                                    cacheWidth: 120,
+                                    cacheHeight: 120,
+                                    fit: BoxFit.cover,
+                                  ),
+                                  errorWidget: (_, __, ___) => Image.asset(
+                                    'assets/images/app_logo_full.png',
+                                    width: 46,
+                                    height: 46,
+                                    cacheWidth: 120,
+                                    cacheHeight: 120,
+                                    fit: BoxFit.cover,
+                                  ),
+                                )
+                              : Image.asset(
                                   'assets/images/app_logo_full.png',
                                   width: 46,
                                   height: 46,
@@ -356,26 +374,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   cacheHeight: 120,
                                   fit: BoxFit.cover,
                                 ),
-                                errorWidget: (_, __, ___) => Image.asset(
-                                  'assets/images/app_logo_full.png',
-                                  width: 46,
-                                  height: 46,
-                                  cacheWidth: 120,
-                                  cacheHeight: 120,
-                                  fit: BoxFit.cover,
-                                ),
-                              )
-                            : Image.asset(
-                                'assets/images/app_logo_full.png',
-                                width: 46,
-                                height: 46,
-                                cacheWidth: 120,
-                                cacheHeight: 120,
-                                fit: BoxFit.cover,
-                              ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
+                      const SizedBox(width: 12),
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1048,7 +1050,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     const double cardHeight = 236;
     const double rowGap = 12;
-    final effectiveRows = (rows == 2 && stations.length >= 4) ? 2 : 1;
+    final isWideDesktop = MediaQuery.of(context).size.width >= 820;
+    final effectiveRows =
+        (!isWideDesktop && rows == 2 && stations.length >= 4) ? 2 : 1;
     final columnCount = effectiveRows == 2
         ? (stations.length / 2).ceil()
         : stations.length;
@@ -1160,41 +1164,141 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          SizedBox(
+          _DesktopScrollableCarousel(
             height: effectiveRows == 2 ? (cardHeight * 2 + rowGap) : cardHeight,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              cacheExtent: 300,
-              addAutomaticKeepAlives: false,
-              addRepaintBoundaries: true,
-              itemCount: columnCount,
-              separatorBuilder: (context, index) => const SizedBox(width: 14),
-              itemBuilder: (context, index) {
-                if (effectiveRows == 1) {
-                  return buildStationCard(stations[index]);
-                }
-                final topStation = stations[index * 2];
-                final bottomIdx = index * 2 + 1;
-                final bottomStation = bottomIdx < stations.length
-                    ? stations[bottomIdx]
-                    : null;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    buildStationCard(topStation),
-                    const SizedBox(height: rowGap),
-                    if (bottomStation != null)
-                      buildStationCard(bottomStation)
-                    else
-                      const SizedBox(width: 154, height: cardHeight),
-                  ],
-                );
-              },
+            enableArrows: isWideDesktop && columnCount > 5,
+            itemCount: columnCount,
+            itemBuilder: (context, index) {
+              if (effectiveRows == 1) {
+                return buildStationCard(stations[index]);
+              }
+              final topStation = stations[index * 2];
+              final bottomIdx = index * 2 + 1;
+              final bottomStation = bottomIdx < stations.length
+                  ? stations[bottomIdx]
+                  : null;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  buildStationCard(topStation),
+                  const SizedBox(height: rowGap),
+                  if (bottomStation != null)
+                    buildStationCard(bottomStation)
+                  else
+                    const SizedBox(width: 154, height: cardHeight),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DesktopScrollableCarousel extends StatefulWidget {
+  final double height;
+  final bool enableArrows;
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  const _DesktopScrollableCarousel({
+    required this.height,
+    required this.enableArrows,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  @override
+  State<_DesktopScrollableCarousel> createState() =>
+      _DesktopScrollableCarouselState();
+}
+
+class _DesktopScrollableCarouselState
+    extends State<_DesktopScrollableCarousel> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scrollBy(double delta) {
+    if (!_controller.hasClients) return;
+    final max = _controller.position.maxScrollExtent;
+    final target = (_controller.offset + delta).clamp(0.0, max);
+    _controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = ListView.separated(
+      controller: _controller,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      cacheExtent: 300,
+      addAutomaticKeepAlives: false,
+      addRepaintBoundaries: true,
+      itemCount: widget.itemCount,
+      separatorBuilder: (_, __) => const SizedBox(width: 14),
+      itemBuilder: widget.itemBuilder,
+    );
+
+    if (!widget.enableArrows) {
+      return SizedBox(height: widget.height, child: list);
+    }
+
+    return SizedBox(
+      height: widget.height,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          list,
+          Positioned(
+            left: 6,
+            child: _carouselArrowButton(
+              icon: Icons.chevron_left_rounded,
+              onTap: () => _scrollBy(-480),
+            ),
+          ),
+          Positioned(
+            right: 6,
+            child: _carouselArrowButton(
+              icon: Icons.chevron_right_rounded,
+              onTap: () => _scrollBy(480),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _carouselArrowButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.mainBackground.withAlpha(205),
+      shape: const CircleBorder(),
+      elevation: 4,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.cardBorder),
+          ),
+          child: Icon(icon, color: Colors.white, size: 22),
+        ),
       ),
     );
   }
