@@ -574,24 +574,23 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      padding: 18px 22px 96px;
+      padding: 14px 16px 86px;
     }
     .player-container {
       width: 100%;
-      max-width: 1240px;
+      max-width: none;
       height: 100%;
-      margin: 0 auto;
+      margin: 0;
     }
     .content-grid {
       display: grid;
-      grid-template-columns: 360px minmax(0, 1fr);
-      gap: 20px;
+      grid-template-columns: minmax(320px, 24vw) minmax(0, 1fr);
+      gap: 16px;
       height: 100%;
       align-items: stretch;
     }
     .player-container.with-lyrics .content-grid {
-      grid-template-columns: 310px minmax(0, 1fr) 390px;
+      grid-template-columns: minmax(280px, 21vw) minmax(0, 1fr) minmax(340px, 26vw);
     }
     .left-pane {
       height: 100%;
