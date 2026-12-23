@@ -58,18 +58,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ref.refresh(allStationsProvider.future),
               ]);
             },
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              children: [
-                Center(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isDesktopWide = constraints.maxWidth >= 740;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 820),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                    constraints: BoxConstraints(
+                      minHeight: isDesktopWide
+                          ? (constraints.maxHeight - 116).clamp(0.0, double.infinity)
+                          : 0.0,
+                    ),
+                    child: Center(
+                      heightFactor: isDesktopWide ? null : 1.0,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
               Text(
                 'Settings',
                 style: TextStyle(
@@ -186,71 +196,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ]),
 
-              const SizedBox(height: 20),
+              if (!isWindows) ...[
+                const SizedBox(height: 20),
 
-              // About Section
-              _buildSectionHeader('About'),
-              _buildSettingsCard([
-                ListTile(
-                  leading: Icon(Icons.star_rate_rounded,
-                      color: AppColors.neonHighlight),
-                  title: const Text('Rate & Review App'),
-                  subtitle: Text(
-                    isWindows
-                        ? 'Enjoying ${BrandConfigService.instance.appName}? Leave a 5-star review on Microsoft Store'
-                        : 'Enjoying ${BrandConfigService.instance.appName}? Leave a 5-star review on Google Play',
-                    style: TextStyle(color: AppColors.textSecondary),
+                // About Section
+                _buildSectionHeader('About'),
+                _buildSettingsCard([
+                  ListTile(
+                    leading: Icon(Icons.star_rate_rounded,
+                        color: AppColors.neonHighlight),
+                    title: const Text('Rate & Review App'),
+                    subtitle: Text(
+                      'Enjoying ${BrandConfigService.instance.appName}? Leave a 5-star review on Google Play',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.white),
+                    onTap: () => ReviewService.showRatePopup(context),
                   ),
-                  trailing: const Icon(Icons.chevron_right, color: Colors.white),
-                  onTap: () => ReviewService.showRatePopup(context),
-                ),
-                Divider(color: AppColors.cardBorder, height: 1),
-                ListTile(
-                  leading: Icon(Icons.share_outlined,
-                      color: AppColors.neonHighlight),
-                  title: const Text('Share App'),
-                  subtitle: Text(
-                    'Share ${BrandConfigService.instance.appName} with friends and family',
-                    style: TextStyle(color: AppColors.textSecondary),
+                  Divider(color: AppColors.cardBorder, height: 1),
+                  ListTile(
+                    leading: Icon(Icons.share_outlined,
+                        color: AppColors.neonHighlight),
+                    title: const Text('Share App'),
+                    subtitle: Text(
+                      'Share ${BrandConfigService.instance.appName} with friends and family',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.white),
+                    onTap: () async {
+                      final brand = BrandConfigService.instance;
+                      final box = context.findRenderObject() as RenderBox?;
+                      final origin = box != null
+                          ? box.localToGlobal(Offset.zero) & box.size
+                          : null;
+                      const appUrl = AppStrings.playStoreUrl;
+                      final shareText = '🎵 ${brand.appFullName}\n'
+                          '${brand.appTagline} • ${brand.appTaglineEn}\n\n'
+                          'Tune in to 24x7 non-stop Tamil FM radio stations live:\n'
+                          '$appUrl';
+                      await Share.share(
+                        shareText,
+                        subject: brand.appFullName,
+                        sharePositionOrigin: origin,
+                      );
+                    },
                   ),
-                  trailing: const Icon(Icons.chevron_right, color: Colors.white),
-                  onTap: () async {
-                    final brand = BrandConfigService.instance;
-                    final box = context.findRenderObject() as RenderBox?;
-                    final origin = box != null
-                        ? box.localToGlobal(Offset.zero) & box.size
-                        : null;
-                    final appUrl = isWindows
-                        ? AppStrings.officialWebsiteUrl
-                        : AppStrings.playStoreUrl;
-                    final shareText = '🎵 ${brand.appFullName}\n'
-                        '${brand.appTagline} • ${brand.appTaglineEn}\n\n'
-                        'Tune in to 24x7 non-stop Tamil FM radio stations live:\n'
-                        '$appUrl';
-                    await Share.share(
-                      shareText,
-                      subject: brand.appFullName,
-                      sharePositionOrigin: origin,
-                    );
-                  },
-                ),
-                Divider(color: AppColors.cardBorder, height: 1),
-                ListTile(
-                  leading: Icon(Icons.info_outline_rounded,
-                      color: AppColors.primaryPurple),
-                  title: Text(BrandConfigService.instance.appFullName),
-                  subtitle: Text(
-                    'Version ${BrandConfigService.instance.version} • ${BrandConfigService.instance.author}\n${isWindows ? 'Microsoft Store Edition • ' : ''}${BrandConfigService.instance.appTagline}',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                ),
-              ]),
-                      ],
+                  Divider(color: AppColors.cardBorder, height: 1),
+                  ListTile(
+                    leading: Icon(Icons.info_outline_rounded,
+                        color: AppColors.primaryPurple),
+                    title: Text(BrandConfigService.instance.appFullName),
+                    subtitle: Text(
+                      'Version ${BrandConfigService.instance.version} • ${BrandConfigService.instance.author}\n${BrandConfigService.instance.appTagline}',
+                      style: TextStyle(color: AppColors.textSecondary),
                     ),
                   ),
-                ),
-            ],
-          ),
+                ]),
+              ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
         ),
       ),
     ),
