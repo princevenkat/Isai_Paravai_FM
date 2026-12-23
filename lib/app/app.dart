@@ -1,10 +1,10 @@
-import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../core/theme/app_theme.dart';
 import '../services/storage/review_service.dart';
 import '../shared/providers/radio_providers.dart';
+import '../shared/widgets/mac_scroll_behavior.dart';
 import 'router.dart';
 
 class TamilRadioApp extends ConsumerStatefulWidget {
@@ -70,14 +70,7 @@ class _TamilRadioAppState extends ConsumerState<TamilRadioApp> with WidgetsBindi
       title: brand.appFullName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.getThemeWithBranding(brand),
-      scrollBehavior: const MaterialScrollBehavior().copyWith(
-        dragDevices: {
-          PointerDeviceKind.touch,
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.trackpad,
-          PointerDeviceKind.stylus,
-        },
-      ),
+      scrollBehavior: const MacLikeScrollBehavior(),
       routerConfig: appRouter,
     );
   }
