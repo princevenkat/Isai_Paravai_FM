@@ -1133,6 +1133,9 @@ function renderM3uWebPlayer(col, baseUrl, rawM3uUrl) {
       }
     }
 
+    // Open lyrics panel by default
+    toggleLyricsPanel(true);
+
     function normalizeSyncedLines(lines) {
       const out = [];
       if (lines.length > 0 && lines[0].timeMs >= 7000 && !lines[0].isBreak) {
